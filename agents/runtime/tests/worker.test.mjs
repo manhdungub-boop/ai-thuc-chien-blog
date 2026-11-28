@@ -1202,11 +1202,11 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     eventName: "workflow_dispatch",
     environment: "agent-runtime-preview",
   };
-  const fetchedJwks = await fetchGitHubActionsJwks();
   const verifiedToken = await verifyGitHubActionsOidcToken(token, {
-    jwks: fetchedJwks, expected: expectedOidcClaims, nowSeconds: now,
+    jwks, expected: expectedOidcClaims, nowSeconds: now,
   });
-  assert.equal(verifiedToken.ok, true, "test JWT must satisfy the exact route trust policy: " + verifiedToken.error);
+  assert.equal(verifiedToken.ok, true, "test JWT must satisfy the exact route trust policy: " +
+    verifiedToken.error + " jwks=" + JSON.stringify(jwks));
   const env = {
     AGENT_OIDC_ENABLED: "true",
     AGENT_OIDC_RUN_ENABLED: "true",
