@@ -888,7 +888,7 @@ if (url.pathname === "/task" && request.method === "GET") {
         Object.keys(body).some((key) => !["taskId", "deadlineAt"].includes(key)) ||
         !Object.hasOwn(body, "taskId") || typeof body.taskId !== "string" ||
         body.taskId.length < 1 || body.taskId.length > 64 ||
-        !validOptionalExecutionDeadline(body)) {
+        !validOptionalExecutionDeadline(body, now)) {
       return { status: 400, body: { ok: false, error: "claim_request_invalid" } };
     }
     if (executionDeadlineExpired(body, now)) {
@@ -1001,7 +1001,7 @@ if (url.pathname === "/task" && request.method === "GET") {
     if (!isObject(body) || Object.keys(body).some((key) => !["taskId","leaseOwner","leaseGeneration","deadlineAt"].includes(key)) ||
         !Object.hasOwn(body, "taskId") || !Object.hasOwn(body, "leaseOwner") || !Object.hasOwn(body, "leaseGeneration") ||
         typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64 ||
-        !validOptionalExecutionDeadline(body)) {
+        !validOptionalExecutionDeadline(body, now)) {
       return { status: 400, body: { ok: false, error: "heartbeat_request_invalid" } };
     }
     try {
@@ -1036,7 +1036,7 @@ if (url.pathname === "/task" && request.method === "GET") {
     if (!isObject(body) || Object.keys(body).some((key) => !["taskId","leaseOwner","leaseGeneration","status","errorCode","result","deadlineAt"].includes(key)) ||
         !["taskId","leaseOwner","leaseGeneration","status"].every((key) => Object.hasOwn(body, key)) ||
         typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64 ||
-        !validOptionalExecutionDeadline(body)) {
+        !validOptionalExecutionDeadline(body, now)) {
       return { status: 400, body: { ok: false, error: "complete_request_invalid" } };
     }
     if (executionDeadlineExpired(body, now)) {
