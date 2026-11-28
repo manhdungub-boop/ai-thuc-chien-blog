@@ -181,9 +181,10 @@ function validatePersistedResult(value) {
   if (new TextEncoder().encode(json).byteLength > 4096) return null;
   return json;
 }
-function validOptionalExecutionDeadline(body) {
+function validOptionalExecutionDeadline(body, now) {
   return body.deadlineAt === undefined ||
-    (Number.isSafeInteger(body.deadlineAt) && body.deadlineAt > 0);
+    (Number.isSafeInteger(body.deadlineAt) && body.deadlineAt > 0 &&
+      Number.isSafeInteger(now) && body.deadlineAt <= now + 60_000);
 }
 function executionDeadlineExpired(body, now) {
   return body.deadlineAt !== undefined && now >= body.deadlineAt;
@@ -830,7 +831,7 @@ if (url.pathname === "/task" && request.method === "GET") {
     }
     if (!isObject(body) ||
         Object.keys(body).some((key) => !["task", "deadlineAt"].includes(key)) ||
-        !("task" in body) || !validOptionalExecutionDeadline(body)) {
+        !("task" in body) || !validOptionalExecutionDeadline(body, now)) {
       return { status: 400, body: { ok: false, error: "reserve_request_invalid" } };
     }
     if (executionDeadlineExpired(body, now)) {
