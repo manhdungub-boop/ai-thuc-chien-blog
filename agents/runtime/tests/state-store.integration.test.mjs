@@ -914,6 +914,48 @@ test("SQLite Durable Object reserves once and rejects idempotency payload confli
   });
 });
 
+test("one-shot execution deadlines fence late reserve, claim, heartbeat, and completion writes", async () => {
+  await withRuntime({}, async ({ stub }) => {
+    const expiredDeadline = Date.now() - 1;
+    const expiredReserve = await call(stub, "/reserve", {
+      ...task("deadline-reserve"), deadlineAt: expiredDeadline,
+    });
+    assert.equal(expiredReserve.status, 409);
+    assert.equal(expiredReserve.body.error, "execution_deadline_exceeded");
+
+    const created = await call(stub, "/reserve", task("deadline-claim-complete"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const expiredClaim = await call(stub, "/claim", { taskId, deadlineAt: expiredDeadline });
+    assert.equal(expiredClaim.status, 409);
+    assert.equal(expiredClaim.body.error, "execution_deadline_exceeded");
+
+    const claimed = await call(stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+    const lease = {
+      taskId,
+      leaseOwner: claimed.body.lease.owner,
+      leaseGeneration: claimed.body.lease.generation,
+    };
+    const expiredHeartbeat = await call(stub, "/heartbeat", {
+      ...lease, deadlineAt: expiredDeadline,
+    });
+    assert.equal(expiredHeartbeat.status, 409);
+    assert.equal(expiredHeartbeat.body.error, "execution_deadline_exceeded");
+
+    const expiredCompletion = await call(stub, "/complete", {
+      ...lease, deadlineAt: expiredDeadline, status: "succeeded",
+      result: { taskType: "seo.audit", status: "ok", findingCount: 0, findings: [] },
+    });
+    assert.equal(expiredCompletion.status, 409);
+    assert.equal(expiredCompletion.body.error, "execution_deadline_exceeded");
+
+    const persisted = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(persisted.body.task.state, "running",
+      "expired deadline must prevent the terminal result from committing");
+  });
+});
+
 test("concurrent duplicate reservations admit one task and reject conflicting payloads", async () => {
   await withRuntime({}, async ({ stub }) => {
     const input = task("parallel-dedupe");
