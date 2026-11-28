@@ -28,7 +28,7 @@ function removeMarkdownLinks(markdown) {
 }
 
 function proseCitationText(markdown) {
-  return removeMarkdownLinks(removeInlineCodeSpans(markdown.replace(/<!--[\\s\\S]*?-->/g, " ")));
+  return removeMarkdownLinks(removeInlineCodeSpans(markdown.replace(/<!--[\s\S]*?-->/g, " ")));
 }
 
 function splitAssertionBlock(block) {
@@ -50,7 +50,7 @@ function splitAssertionBlock(block) {
 }
 
 function splitProseAssertions(markdown) {
-  const prose = removeFencedCode(markdown).replace(/<!--[\\s\\S]*?-->/g, " ");
+  const prose = removeFencedCode(markdown).replace(/<!--[\s\S]*?-->/g, " ");
   return prose.split(/\n{2,}/).flatMap(paragraph => {
     const blocks = [];
     let current = "";
@@ -88,7 +88,7 @@ function normalizeClaimText(value) {
 function findUnmanifestedQuantitativeCandidates(markdown, reviewedClaims) {
   const reviewed = reviewedClaims.map(normalizeClaimText).filter(Boolean);
   const candidates = [];
-  const prose = removeFencedCode(markdown).replace(/<!--[\\s\\S]*?-->/g, " ");
+  const prose = removeFencedCode(markdown).replace(/<!--[\s\S]*?-->/g, " ");
   const paragraphs = prose.split(/\n{2,}/);
   for (const [paragraphIndex, paragraph] of paragraphs.entries()) {
     const withoutListMarkers = paragraph.split("\n")
