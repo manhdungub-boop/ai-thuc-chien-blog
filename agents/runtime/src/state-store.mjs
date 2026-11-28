@@ -770,7 +770,7 @@ if (url.pathname === "/task" && request.method === "GET") {
         typeof body.requestId !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(body.requestId) ||
         body.reason !== "one-shot OIDC Preview E2E" ||
         !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0 ||
-        !Number.isSafeInteger(body.startDeadlineAt) || body.startDeadlineAt > now + 365 * 24 * 60 * 60 * 1000) {
+        !Number.isSafeInteger(body.startDeadlineAt)) {
       return { status: 400, body: { ok: false, error: "oidc_run_start_request_invalid" } };
     }
     if (body.startDeadlineAt <= now) {
