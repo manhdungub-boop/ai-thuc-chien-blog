@@ -830,6 +830,7 @@ const worker = {
         let draftStoreSync = { ok: true, pre_fence_succeeded: true };
         let resumeWasRequested = false;
         let resumeRejectedConflict = false;
+        let expectedPauseVersion = null;
         try {
           let observedControl;
           try { observedControl = await readStateStore(env, "/control"); }
@@ -845,7 +846,7 @@ const worker = {
           if (observedControl.control.paused) {
             return json({ ok: false, error: "oidc_run_blocked_by_existing_pause" }, 409);
           }
-          const expectedPauseVersion = observedControl.control.version;
+          expectedPauseVersion = observedControl.control.version;
           resumeWasRequested = true;
           pauseVerified = false;
 
