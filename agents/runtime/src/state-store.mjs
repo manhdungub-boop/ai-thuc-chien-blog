@@ -99,7 +99,7 @@ function parseControlJson(text) {
   skipWhitespace();
   if (text[index++] !== "{") throw new Error("control_json_invalid");
   const result = {};
-  const allowedKeys = new Set(["reason", "actor", "requestId", "jti", "expiresAt", "expectedVersion", "internalCleanup"]);
+  const allowedKeys = new Set(["reason", "actor", "requestId", "jti", "expiresAt", "expectedVersion", "startDeadlineAt", "expectedStartVersion", "internalCleanup"]);
   skipWhitespace();
   if (text[index] === "}") {
     index++;
@@ -116,7 +116,7 @@ function parseControlJson(text) {
     skipWhitespace();
     if (text[index++] !== ":") throw new Error("control_json_invalid");
     skipWhitespace();
-    if (key === "expectedVersion") {
+    if (["expectedVersion", "startDeadlineAt", "expectedStartVersion"].includes(key)) {
       const match = /^(?:0|[1-9][0-9]*)/.exec(text.slice(index));
       if (!match) throw new Error("control_json_invalid");
       index += match[0].length;
