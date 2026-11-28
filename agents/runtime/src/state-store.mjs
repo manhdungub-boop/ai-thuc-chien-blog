@@ -774,9 +774,8 @@ if (url.pathname === "/task" && request.method === "GET") {
           // Idempotent retry after a committed start; a different one-shot
           // request cannot overlap the active GitHub Actions execution.
           if (latestEvent?.action === "resume" &&
-              latestEvent.actor === body.actor &&
               latestEvent.reason === "one-shot OIDC Preview E2E") {
-            if (latestEvent.request_id !== body.requestId) {
+            if (latestEvent.actor !== body.actor || latestEvent.request_id !== body.requestId) {
               return { status: 409, body: { ok: false, error: "oidc_run_already_active" } };
             }
           }
