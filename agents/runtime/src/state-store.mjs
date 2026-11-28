@@ -765,9 +765,11 @@ if (url.pathname === "/task" && request.method === "GET") {
         typeof body.requestId !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(body.requestId) ||
         body.reason !== "one-shot OIDC Preview E2E" ||
         !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0 ||
-        !Number.isSafeInteger(body.startDeadlineAt) || body.startDeadlineAt <= now ||
-        body.startDeadlineAt > now + 5_000) {
+        !Number.isSafeInteger(body.startDeadlineAt) || body.startDeadlineAt > now + 5_000) {
       return { status: 400, body: { ok: false, error: "oidc_run_start_request_invalid" } };
+    }
+    if (body.startDeadlineAt <= now) {
+      return { status: 408, body: { ok: false, error: "execution_deadline_exceeded" } };
     }
     if (this.env.AGENT_ENABLED !== "true" || this.env.AGENT_PAUSED !== "false") {
       return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
