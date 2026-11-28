@@ -142,7 +142,7 @@ describe("read-only AI Bank release discovery", () => {
     });
 
     const candidates = result.catalog_candidates;
-    expect(candidates).toHaveLength(5);
+    expect(candidates).toHaveLength(10);
     expect(new Set(candidates.map(item => item.candidate_id)).size).toBe(candidates.length);
     const first = candidates.find(item => item.repository === AI_BANK_RELEASE_SOURCES[0].repo);
     expect(first).toMatchObject({
