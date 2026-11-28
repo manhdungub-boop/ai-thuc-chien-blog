@@ -834,25 +834,29 @@ const worker = {
           let observedControl;
           try { observedControl = await readStateStore(env, "/control"); }
           catch { return json({ ok: false, error: "oidc_run_control_state_unavailable" }, 503); }
-          if (observedControl?.control?.paused !== true ||
+          if (!observedControl?.control ||
+              typeof observedControl.control.paused !== "boolean" ||
               !Number.isSafeInteger(observedControl.control.version) ||
               observedControl.control.version < 0) {
             return json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
           }
+          // OIDC is never allowed to clear an existing pause. An operator or
+          // circuit-breaker stop must be explicitly released by an operator.
+          if (observedControl.control.paused) {
+            return json({ ok: false, error: "oidc_run_blocked_by_existing_pause" }, 409);
+          }
+          const expectedPauseVersion = observedControl.control.version;
           resumeWasRequested = true;
           pauseVerified = false;
-          await writeStateStore(env, "/control/resume", {
-            actor, requestId: requestId(), reason: "one-shot OIDC Preview E2E",
-            expectedVersion: observedControl.control.version,
-          });
 
-          // This fixed read-only review is capped at 18 seconds, leaving time
-          // for durable Pause and verification within the post-disconnect window.
+          // Bound the whole one-shot operation. Durable State Store mutations
+          // also carry this deadline and reject late commits transactionally.
           const runDeadlineMs = 18_000;
+          const deadlineAt = Date.now() + runDeadlineMs;
           const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ tasks: [validation.task] }),
+            body: JSON.stringify({ tasks: [validation.task], deadlineAt }),
             signal: AbortSignal.timeout(runDeadlineMs),
           }), env, INTERNAL_OIDC_RUN);
           // Await the request after its timeout signal fires. /run propagates
@@ -917,12 +921,31 @@ const worker = {
             try {
               const pauseResult = await pauseRuntimeControl(env, {
                 actor, requestId: requestId(),
-                reason: "one-shot OIDC Preview E2E complete", internalCleanup: true,
+                reason: "one-shot OIDC Preview E2E complete",
+                expectedVersion: expectedPauseVersion,
+                internalCleanup: true,
               });
               draftStoreSync = pauseResult.draftStoreSync;
               const control = await readStateStore(env, "/control");
               pauseVerified = control?.control?.paused === true;
-            } catch { pauseVerified = false; }
+            } catch (error) {
+              // If a newer emergency Pause won, preserve it and verify its
+              // matching Draft Store fence instead of overwriting its audit origin.
+              try {
+                const control = await readStateStore(env, "/control");
+                if (error?.status === 409 && control?.control?.paused === true) {
+                  const synced = await syncDraftStoreControl(env, control.control);
+                  draftStoreSync = {
+                    ok: true, pre_fence_succeeded: true,
+                    emergency_pause_preserved: true,
+                    draft_store_version: synced.version,
+                  };
+                  pauseVerified = true;
+                } else {
+                  pauseVerified = false;
+                }
+              } catch { pauseVerified = false; }
+            }
           }
         }
         if (!pauseVerified) return json({ ok: false, error: "oidc_run_pause_verification_failed", draft_store_sync: draftStoreSync }, 503);
@@ -1163,17 +1186,26 @@ const worker = {
         return json({ ok: false, error: parsed.status === 413 ? "request_body_too_large" : "request_invalid" }, parsed.status);
       }
       const body = parsed.value;
+      const expectedBodyKeys = context === INTERNAL_OIDC_RUN ? ["deadlineAt", "tasks"] : ["tasks"];
       if (!body || typeof body !== "object" || Array.isArray(body) ||
-          Object.keys(body).length !== 1 || !Array.isArray(body.tasks) ||
-          body.tasks.length < 1 || body.tasks.length > 5) {
+          Object.keys(body).sort().join(",") !== expectedBodyKeys.join(",") ||
+          !Array.isArray(body.tasks) || body.tasks.length < 1 || body.tasks.length > 5 ||
+          (context === INTERNAL_OIDC_RUN &&
+            (!Number.isSafeInteger(body.deadlineAt) ||
+             body.deadlineAt <= Date.now() || body.deadlineAt > Date.now() + 19_000))) {
         return json({ ok: false, error: "request_invalid" }, 400);
       }
+      const executionDeadlineAt = context === INTERNAL_OIDC_RUN ? body.deadlineAt : undefined;
       try {
         const snapshotAdapter = createReadOnlyTaskSnapshotAdapter(createPreviewReadOnlyReaders());
         const manager = createReadOnlyAgentManager({ snapshotAdapter });
         const items = [];
         for (const task of body.tasks) {
-          const reserved = await writeStateStore(env, "/reserve", { task });
+          const deadlineFields = executionDeadlineAt === undefined ? {} : { deadlineAt: executionDeadlineAt };
+          const stateStoreOptions = context === INTERNAL_OIDC_RUN
+            ? { signal: request.signal, timeoutMs: 3_000 }
+            : {};
+          const reserved = await writeStateStore(env, "/reserve", { task, ...deadlineFields }, stateStoreOptions);
           const stored = reserved.task;
           if (!stored || typeof stored.taskId !== "string") {
             throw new Error("state_store_reservation_invalid");
@@ -1190,7 +1222,7 @@ const worker = {
 
           let claimed;
           try {
-            claimed = await writeStateStore(env, "/claim", { taskId: stored.taskId });
+            claimed = await writeStateStore(env, "/claim", { taskId: stored.taskId, ...deadlineFields }, stateStoreOptions);
           } catch (error) {
             if (error?.status === 409) {
               items.push({ ok: false, taskId: stored.taskId, state: "queued", error: "task_not_claimable" });
@@ -1204,11 +1236,12 @@ const worker = {
           }
           const report = await runWithLeaseHeartbeat(
             (signal) => manager.reviewBatch([task], { signal }),
-            () => writeStateStore(env, "/heartbeat", {
+            (signal) => writeStateStore(env, "/heartbeat", {
               taskId: stored.taskId,
               leaseOwner: lease.owner,
               leaseGeneration: lease.generation,
-            }),
+              ...deadlineFields,
+            }, { ...stateStoreOptions, signal }), 
             LEASE_HEARTBEAT_INTERVAL_MS,
             request.signal,
           );
@@ -1219,6 +1252,7 @@ const worker = {
             taskId: stored.taskId,
             leaseOwner: lease.owner,
             leaseGeneration: lease.generation,
+            ...deadlineFields,
             status: reviewSucceeded ? "succeeded" : "failed",
             ...(reviewSucceeded ? {
               result: {
@@ -1228,7 +1262,7 @@ const worker = {
                 findings: result.findings,
               },
             } : { errorCode: result.errorCode }),
-          });
+          }, stateStoreOptions);
           items.push({
             ok: reviewSucceeded,
             taskId: stored.taskId,
@@ -1260,6 +1294,9 @@ const worker = {
           ],
         });
       } catch (error) {
+        if (context === INTERNAL_OIDC_RUN && request.signal?.aborted) {
+          return json({ ok: false, error: "oidc_run_execution_timeout" }, 503);
+        }
         const status = [400, 401, 409, 429, 503].includes(error?.status) ? error.status : 503;
         return json({ ok: false, error: status === 429 ? "runtime_capacity_limited" : "durable_review_unavailable" }, status);
       }
