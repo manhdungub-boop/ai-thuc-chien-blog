@@ -365,7 +365,12 @@ export class AgentDraftStore extends DurableObject {
     // A successful revision clears the previous evidence ledger. Rebuild it
     // against the newly committed content version and the already stored
     // trusted research snapshot; never trust evidence supplied by the browser.
-    const ledger = await this.storeEvidenceLedger(id, result.artifact.version);
+    let ledger;
+    try {
+      ledger = await this.storeEvidenceLedger(id, result.artifact.version);
+    } catch {
+      ledger = { stored: false, reason: "evidence_ledger_unavailable" };
+    }
     if (ledger.stored === true && ledger.artifact) {
       return {
         authorized: true,
