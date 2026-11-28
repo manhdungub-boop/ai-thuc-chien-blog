@@ -962,6 +962,8 @@ if (url.pathname === "/task" && request.method === "GET") {
         (body.internalCleanup !== undefined && (body.internalCleanup !== true || !paused ||
           !/^github-actions:[0-9]{1,20}$/.test(body.actor) ||
           body.reason !== "one-shot OIDC Preview E2E complete")) ||
+        (body.internalCleanup === true &&
+          (!Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0)) ||
         (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 160 ||
           [...body.reason].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)))) {
       return { status: 400, body: { ok: false, error: "runtime_control_request_invalid" } };
