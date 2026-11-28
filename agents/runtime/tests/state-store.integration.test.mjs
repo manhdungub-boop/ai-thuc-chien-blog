@@ -396,7 +396,8 @@ test("claim rolls back safely when the initial recovery alarm cannot be persiste
     assert.equal(persisted.body.task.state, "queued");
     assert.equal(persisted.body.task.attemptCount, 0);
     assert.equal(persisted.body.task.leaseExpiresAt, null);
-    assert.equal((await call(stub, "/usage")).body.inFlight, 0);
+    assert.equal((await call(stub, "/usage")).body.inFlight, 1,
+      "the rolled-back task remains queued but no running lease or attempt is retained");
     assert.equal((await call(stub, "/__test/alarm-state")).body.alarmAt, null);
   });
 });
@@ -505,7 +506,9 @@ test("recovery alarm surfaces a transient re-arm failure so the platform can ret
     const alarmBefore = await call(stub, "/__test/alarm-state");
     assert.equal(typeof alarmBefore.body.alarmAt, "number");
 
-    const failedAlarm = await call(stub, "/__test/fail-next-alarm-schedule", {});
+    const armedFailure = await call(stub, "/__test/fail-next-alarm-schedule", {});
+    assert.equal(armedFailure.status, 200);
+    const failedAlarm = await call(stub, "/__test/fire-alarm", {});
     assert.equal(failedAlarm.status, 503);
     assert.equal(failedAlarm.body.error, "alarm_retry_required");
 
