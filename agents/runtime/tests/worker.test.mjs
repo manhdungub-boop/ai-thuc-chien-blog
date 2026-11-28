@@ -1,7 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
+import worker, { registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
+
+test("protected execution registers waitUntil before starting and survives caller disconnect", async () => {
+  let registered = null;
+  let started = false;
+  let finish;
+  const context = {
+    waitUntil(promise) {
+      assert.equal(started, false, "lifetime must be registered before protected work starts");
+      registered = promise;
+    },
+  };
+  const lifetime = registerProtectedExecution(context, async () => {
+    started = true;
+    await new Promise((resolve) => { finish = resolve; });
+    return "completed";
+  });
+  assert.equal(lifetime, registered);
+  assert.equal(started, false);
+  await Promise.resolve();
+  assert.equal(started, true);
+  // Simulate the caller disconnecting: only the execution-context lifetime
+  // promise remains to observe the protected operation.
+  finish();
+  assert.equal(await registered, "completed");
+});
+
+test("protected execution fails closed when waitUntil cannot be registered", () => {
+  assert.equal(registerProtectedExecution({}, async () => "must-not-run"), null);
+  assert.equal(registerProtectedExecution({ waitUntil() { throw new Error("context_unavailable"); } }, async () => "must-not-run"), null);
+});
 
 test("safe review results stay within the Durable Object 4 KiB persistence limit", () => {
   const valid = safeReviewResult({
