@@ -917,7 +917,7 @@ test("SQLite Durable Object reserves once and rejects idempotency payload confli
 
 test("one-shot execution deadlines fence late reserve, claim, heartbeat, and completion writes", async () => {
   await withRuntime({}, async ({ stub }) => {
-    const expiredDeadline = TEST_RUNTIME_NOW - 1;
+    const expiredDeadline = 0;
     const expiredReserve = await call(stub, "/reserve", {
       ...task("deadline-reserve"), deadlineAt: expiredDeadline,
     });
@@ -967,7 +967,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const firstStart = await call(stub, "/control/oidc-run/start", {
       actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: 0,
     });
     assert.equal(firstStart.status, 200);
@@ -977,7 +977,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const idempotentRetry = await call(stub, "/control/oidc-run/start", {
       actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: 0,
     });
     assert.equal(idempotentRetry.status, 200);
@@ -986,7 +986,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const overlappingRun = await call(stub, "/control/oidc-run/start", {
       actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: 1,
     });
     assert.equal(overlappingRun.status, 409);
@@ -1003,7 +1003,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const nextStart = await call(stub, "/control/oidc-run/start", {
       actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: 2,
     });
     assert.equal(nextStart.status, 200);
@@ -1028,7 +1028,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
     assert.equal(preserved.body.control.version, 4);
     const blocked = await call(stub, "/control/oidc-run/start", {
       actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: 4,
     });
     assert.equal(blocked.status, 409);
@@ -1052,7 +1052,7 @@ test("OIDC one-shot start cannot bypass a circuit-breaker pause", async () => {
       actor: "github-actions:12345",
       requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: paused.body.control.version,
     });
     assert.equal(blocked.status, 409);
@@ -1076,7 +1076,7 @@ test("OIDC one-shot start accepts a durable Resume explicitly performed by an op
       actor: "github-actions:12345",
       requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Date.now() + 2_500,
       expectedVersion: resumed.body.control.version,
     });
     assert.equal(started.status, 200);
@@ -1099,7 +1099,7 @@ test("OIDC finish atomically cancels a start that has not committed", async () =
 
     const delayedStart = await call(stub, "/control/oidc-run/start", {
       actor, requestId, reason: "one-shot OIDC Preview E2E",
-      expectedVersion: 0, startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      expectedVersion: 0, startDeadlineAt: Date.now() + 2_500,
     });
     assert.equal(delayedStart.status, 409);
     assert.equal(delayedStart.body.error, "oidc_run_start_cancelled");
@@ -1115,7 +1115,7 @@ test("OIDC finish does not pause a newer operator Resume", async () => {
     const requestId = crypto.randomUUID();
     const start = await call(stub, "/control/oidc-run/start", {
       actor, requestId, reason: "one-shot OIDC Preview E2E",
-      expectedVersion: 0, startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      expectedVersion: 0, startDeadlineAt: Date.now() + 2_500,
     });
     assert.equal(start.status, 200);
     const operatorPause = await call(stub, "/control/pause", {
@@ -1145,7 +1145,7 @@ test("OIDC start rejects an expired start deadline before changing control state
     const result = await call(stub, "/control/oidc-run/start", {
       actor: "github-actions:12345", requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E", expectedVersion: 0,
-      startDeadlineAt: TEST_RUNTIME_NOW - 1,
+      startDeadlineAt: 0,
     });
     assert.equal(result.status, 408);
     assert.equal(result.body.error, "execution_deadline_exceeded");
