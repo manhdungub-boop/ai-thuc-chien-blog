@@ -43,6 +43,33 @@ export function canStartOidcOneShot(control) {
     Number.isSafeInteger(control.version) && control.version >= 0;
 }
 
+function linkAbortSignals(entries) {
+  const controller = new AbortController();
+  const listeners = [];
+  for (const entry of entries) {
+    const signal = entry?.signal;
+    if (!signal || typeof signal.addEventListener !== "function") continue;
+    const abort = () => {
+      if (!controller.signal.aborted) {
+        controller.abort(entry.reason instanceof Error ? entry.reason :
+          (signal.reason instanceof Error ? signal.reason : new Error("request_aborted")));
+      }
+    };
+    if (signal.aborted) {
+      abort();
+      break;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    listeners.push([signal, abort]);
+  }
+  return {
+    signal: controller.signal,
+    dispose() {
+      for (const [signal, listener] of listeners) signal.removeEventListener("abort", listener);
+    },
+  };
+}
+
 export function registerProtectedExecution(context, operation) {
   if (typeof context?.waitUntil !== "function" || typeof operation !== "function") return null;
   let resolveLifetime;
@@ -927,15 +954,25 @@ const worker = {
           // Bound the whole one-shot operation, including control reads and
           // the transactional start. Reserve time for durable Pause afterwards.
           const remainingRunMs = Math.max(1, deadlineAt - Date.now());
-          const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ tasks: [validation.task], deadlineAt }),
-            signal: AbortSignal.timeout(remainingRunMs),
-          }), env, INTERNAL_OIDC_RUN);
-          // Await cancellation and bounded adapter cleanup before attempting
-          // the version-fenced Pause. Durable writes reject after deadlineAt.
-          const runResponse = await runPromise;
+          const deadlineSignal = AbortSignal.timeout(remainingRunMs);
+          const runAbort = linkAbortSignals([
+            { signal: request.signal, reason: new Error("oidc_run_caller_disconnected") },
+            { signal: deadlineSignal, reason: new Error("oidc_run_execution_timeout") },
+          ]);
+          let runResponse;
+          try {
+            const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ tasks: [validation.task], deadlineAt }),
+              signal: runAbort.signal,
+            }), env, INTERNAL_OIDC_RUN);
+            // Caller disconnect and the fixed deadline both cancel the same
+            // lease-owned request; waitUntil still owns cleanup Pause.
+            runResponse = await runPromise;
+          } finally {
+            runAbort.dispose();
+          }
           if (!runResponse.ok) {
             response = runResponse;
           } else {
@@ -1361,8 +1398,12 @@ const worker = {
           ],
         });
       } catch (error) {
-        if (context === INTERNAL_OIDC_RUN &&
-            (request.signal?.aborted || error?.code === "execution_deadline_exceeded")) {
+        if (context === INTERNAL_OIDC_RUN && request.signal?.aborted) {
+          const errorCode = request.signal.reason?.message === "oidc_run_caller_disconnected"
+            ? "oidc_run_caller_disconnected" : "oidc_run_execution_timeout";
+          return json({ ok: false, error: errorCode }, 503);
+        }
+        if (context === INTERNAL_OIDC_RUN && error?.code === "execution_deadline_exceeded") {
           return json({ ok: false, error: "oidc_run_execution_timeout" }, 503);
         }
         const status = [400, 401, 409, 429, 503].includes(error?.status) ? error.status : 503;
