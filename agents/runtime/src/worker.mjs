@@ -402,7 +402,7 @@ export async function runWithLeaseHeartbeat(work, heartbeat, intervalMs = 10_000
       if (timer !== undefined) clearTimeout(timer);
       if (finished || controller.signal.aborted) break;
       try {
-        await heartbeat();
+        await heartbeat(controller.signal);
       } catch {
         heartbeatFailed = true;
         controller.abort(new Error("task_lease_heartbeat_unavailable"));
@@ -1241,7 +1241,7 @@ const worker = {
           try {
             claimed = await writeStateStore(env, "/claim", { taskId: stored.taskId, ...deadlineFields() }, stateStoreOptions);
           } catch (error) {
-            if (error?.status === 409) {
+            if (error?.status === 409 && error?.code !== "execution_deadline_exceeded") {
               items.push({ ok: false, taskId: stored.taskId, state: "queued", error: "task_not_claimable" });
               continue;
             }
