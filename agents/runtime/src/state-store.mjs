@@ -627,6 +627,30 @@ if (url.pathname === "/task" && request.method === "GET") {
     }
   }
 
+  rollbackClaimAfterAlarmFailure(taskId, leaseOwner, leaseGeneration, now) {
+    return this.ctx.storage.transactionSync(() => {
+      const row = readRow(this.sql, "SELECT * FROM tasks WHERE task_id = ?", taskId);
+      if (!row || row.state !== "running" || row.lease_owner !== leaseOwner ||
+          row.lease_generation !== leaseGeneration) return false;
+      this.sql.exec(
+        "UPDATE tasks SET state='queued', attempt_count=MAX(0, attempt_count - 1), " +
+        "lease_owner=NULL, lease_expires_at=NULL, lease_max_expires_at=NULL, " +
+        "next_attempt_at=NULL, updated_at=?, terminal_at=NULL, error_code=NULL, " +
+        "last_error_code='lease_recovery_alarm_unavailable' " +
+        "WHERE task_id=? AND state='running' AND lease_owner=? AND lease_generation=?",
+        now, taskId, leaseOwner, leaseGeneration,
+      );
+      const updated = readRow(this.sql, "SELECT state, lease_owner, lease_generation FROM tasks WHERE task_id = ?", taskId);
+      if (updated?.state !== "queued" || updated.lease_owner !== null ||
+          updated.lease_generation !== leaseGeneration) return false;
+      this.audit(taskId, "task.claim_rolled_back", now, {
+        leaseGeneration,
+        reason: "lease_recovery_alarm_unavailable",
+      });
+      return true;
+    });
+  }
+
   async alarm() {
     // Do not swallow initialization/storage failures: an alarm invocation that
     // cannot inspect durable state must be eligible for platform retry.
@@ -1173,7 +1197,23 @@ if (url.pathname === "/task" && request.method === "GET") {
           },
         };
       });
-      if (result.status === 200) await this.scheduleRecoveryAlarm(now);
+      if (result.status === 200 && this.env.AGENT_RECOVERY_ALARM_ENABLED === "true") {
+        try {
+          await this.scheduleRecoveryAlarm(now, { throwOnError: true });
+        } catch {
+          const lease = result.body.lease;
+          const rolledBack = this.rollbackClaimAfterAlarmFailure(
+            body.taskId, lease.owner, lease.generation, now,
+          );
+          return { status: 503, body: {
+            ok: false,
+            error: "lease_recovery_alarm_unavailable",
+            claim_rolled_back: rolledBack,
+          } };
+        }
+      } else if (result.status === 200) {
+        await this.scheduleRecoveryAlarm(now);
+      }
       return result;
     } catch {
       return { status: 503, body: { ok: false, error: "state_store_unavailable" } };
@@ -1230,7 +1270,23 @@ if (url.pathname === "/task" && request.method === "GET") {
           },
         };
       });
-      if (result.status === 200) await this.scheduleRecoveryAlarm(now);
+      if (result.status === 200 && this.env.AGENT_RECOVERY_ALARM_ENABLED === "true") {
+        try {
+          await this.scheduleRecoveryAlarm(now, { throwOnError: true });
+        } catch {
+          const lease = result.body.lease;
+          const rolledBack = this.rollbackClaimAfterAlarmFailure(
+            result.body.task.taskId, lease.owner, lease.generation, now,
+          );
+          return { status: 503, body: {
+            ok: false,
+            error: "lease_recovery_alarm_unavailable",
+            claim_rolled_back: rolledBack,
+          } };
+        }
+      } else if (result.status === 200) {
+        await this.scheduleRecoveryAlarm(now);
+      }
       return result;
     } catch {
       return { status: 503, body: { ok: false, error: "state_store_unavailable" } };
