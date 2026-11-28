@@ -173,6 +173,7 @@ jobs:
             if .success != true then "invalid"
             else
               [.result[]? |
+                select((.state // "" | ascii_downcase) as $state | $state != "cancelled" and $state != "failed" and $state != "expired") |
                 [
                   (.rate_plan // {} | [.id // "", .public_name // "", .name // ""] | map(tostring) | join(" ")),
                   (.product // "" | if type == "object" then (.name // .id // "") else . end | tostring)
