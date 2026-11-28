@@ -613,45 +613,39 @@ async function pauseRuntimeControl(env, body) {
   return { ...result, draftStoreSync };
 }
 async function finishOidcRuntimeControl(env, body) {
-  const observed = await readStateStore(env, "/control", { timeoutMs: 2_500 });
-  const control = observed?.control;
-  if (!control || typeof control.paused !== "boolean" ||
-      !Number.isSafeInteger(control.version) || control.version < 0) {
-    throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
-  }
-
-  // Pre-fence the Draft Store before asking the State Store to close this
-  // exact OIDC-owned start. A competing operator transition is reconciled
-  // to its authoritative State Store version below.
-  if (!control.paused) {
-    await syncDraftStoreControl(env, { paused: true, version: control.version + 1 });
-  }
-
+  // Close admission in the authoritative State Store first. A Draft Store
+  // pre-fence must never block this durable, ownership-checked transition.
   let finishResult;
   try {
     finishResult = await writeStateStore(env, "/control/oidc-run/finish", body, { timeoutMs: 2_500 });
   } catch (error) {
-    const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
-    if (latest?.control) {
-      const synced = await syncDraftStoreControl(env, latest.control);
-      if (latest.control.paused) {
-        return { ok: true, preservedPause: true, control: latest.control, draftStoreSync: synced };
-      }
-    }
+    // The finish may have committed before a response was lost, or a newer
+    // operator transition may have won. Reconcile only to the authoritative
+    // snapshot, best-effort, and never replace the original State Store error.
+    try {
+      const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+      if (latest?.control) await syncDraftStoreControl(env, latest.control);
+    } catch {}
     throw error;
   }
 
   const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
-  if (!latest?.control) throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
+  if (!latest?.control || typeof latest.control.paused !== "boolean" ||
+      !Number.isSafeInteger(latest.control.version) || latest.control.version < 0) {
+    throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
+  }
   const synced = await syncDraftStoreControl(env, latest.control);
-  if (finishResult?.ok !== true && finishResult?.error !== "oidc_run_ownership_lost") {
+  if (finishResult?.ok !== true) {
     throw Object.assign(new Error("oidc_run_finish_failed"), { status: 503 });
   }
   return {
-    ok: finishResult.ok === true,
-    ownershipLost: finishResult.error === "oidc_run_ownership_lost",
+    ok: true,
     control: latest.control,
-    draftStoreSync: synced,
+    draftStoreSync: {
+      ok: true,
+      paused: synced.paused,
+      version: synced.version,
+    },
   };
 }
 
