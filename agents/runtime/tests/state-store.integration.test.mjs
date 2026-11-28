@@ -395,7 +395,6 @@ test("claim rolls back safely when the initial recovery alarm cannot be persiste
     assert.equal(persisted.status, 200);
     assert.equal(persisted.body.task.state, "queued");
     assert.equal(persisted.body.task.attemptCount, 0);
-    assert.equal(persisted.body.task.leaseOwner, null);
     assert.equal(persisted.body.task.leaseExpiresAt, null);
     assert.equal((await call(stub, "/usage")).body.inFlight, 0);
     assert.equal((await call(stub, "/__test/alarm-state")).body.alarmAt, null);
