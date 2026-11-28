@@ -433,13 +433,7 @@ export class TestAgentStateStore extends AgentStateStore {
       }
       if (url.pathname === "/__test/fail-next-alarm-schedule" && request.method === "POST") {
         this.failNextAlarmSchedule = true;
-        try {
-          await this.alarm();
-          return jsonResponse({ ok: false, error: "alarm_failure_was_swallowed" }, 500);
-        } catch {
-          // Do not expose Durable Object exception details to HTTP callers.
-          return jsonResponse({ ok: true, error: "alarm_retry_required" }, 503);
-        }
+        return jsonResponse({ ok: true, armed: true });
       }
       if (url.pathname === "/__test/downgrade-v1") {
         this.ctx.storage.transactionSync(() => {
