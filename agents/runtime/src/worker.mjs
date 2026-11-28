@@ -400,9 +400,20 @@ export async function runWithLeaseHeartbeat(work, heartbeat, intervalMs = 10_000
       }
     }
     if (controller.signal.aborted) {
-      // Do not let the dispatcher or the OIDC cleanup finish while a cooperative
-      // adapter is still unwinding an in-flight source read.
-      try { await workPromise; } catch {}
+      // Give cooperative adapters a bounded cleanup window. Any late State
+      // Store mutation is independently fenced by the durable execution deadline.
+      let cleanupTimer;
+      const cleanedUp = await Promise.race([
+        workPromise.then(() => true, () => true),
+        new Promise((resolve) => {
+          cleanupTimer = setTimeout(() => resolve(false), 2_500);
+        }),
+      ]);
+      clearTimeout(cleanupTimer);
+      if (!cleanedUp) {
+        workPromise.catch(() => {});
+        throw new Error("task_execution_cleanup_timeout");
+      }
       if (heartbeatFailed) throw new Error("task_lease_heartbeat_unavailable");
       throw controller.signal.reason ?? new Error("task_execution_aborted");
     }
@@ -831,10 +842,13 @@ const worker = {
         let resumeWasRequested = false;
         let resumeRejectedConflict = false;
         let expectedPauseVersion = null;
+        const runDeadlineMs = 14_000;
+        const deadlineAt = Date.now() + runDeadlineMs;
         try {
           let observedControl;
-          try { observedControl = await readStateStore(env, "/control"); }
-          catch { return json({ ok: false, error: "oidc_run_control_state_unavailable" }, 503); }
+          try {
+            observedControl = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+          } catch { return json({ ok: false, error: "oidc_run_control_state_unavailable" }, 503); }
           if (!observedControl?.control ||
               typeof observedControl.control.paused !== "boolean" ||
               !Number.isSafeInteger(observedControl.control.version) ||
@@ -850,15 +864,14 @@ const worker = {
           resumeWasRequested = true;
           pauseVerified = false;
 
-          // Bound the whole one-shot operation. Durable State Store mutations
-          // also carry this deadline and reject late commits transactionally.
-          const runDeadlineMs = 18_000;
-          const deadlineAt = Date.now() + runDeadlineMs;
+          // Bound the whole one-shot operation, including the initial control
+          // read. Reserve time for durable Pause and its verification afterwards.
+          const remainingRunMs = Math.max(1, deadlineAt - Date.now());
           const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ tasks: [validation.task], deadlineAt }),
-            signal: AbortSignal.timeout(runDeadlineMs),
+            signal: AbortSignal.timeout(remainingRunMs),
           }), env, INTERNAL_OIDC_RUN);
           // Await the request after its timeout signal fires. /run propagates
           // request.signal to its lease-owned adapter and waits for cooperative
@@ -1193,7 +1206,7 @@ const worker = {
           !Array.isArray(body.tasks) || body.tasks.length < 1 || body.tasks.length > 5 ||
           (context === INTERNAL_OIDC_RUN &&
             (!Number.isSafeInteger(body.deadlineAt) ||
-             body.deadlineAt <= Date.now() || body.deadlineAt > Date.now() + 19_000))) {
+             body.deadlineAt <= Date.now() || body.deadlineAt > Date.now() + 15_000))) {
         return json({ ok: false, error: "request_invalid" }, 400);
       }
       const executionDeadlineAt = context === INTERNAL_OIDC_RUN ? body.deadlineAt : undefined;
