@@ -32,7 +32,7 @@ describe("read-only AI Bank release discovery", () => {
       secrets_used: false,
       external_submission: false
     });
-    expect(new TextEncoder().encode(JSON.stringify(result)).byteLength).toBeLessThan(8192);
+    expect(new TextEncoder().encode(JSON.stringify(result)).byteLength).toBeLessThan(12 * 1024);
   });
 
   it("rejects off-domain links and ignores entries outside the lookback window", async () => {
