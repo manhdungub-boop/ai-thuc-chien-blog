@@ -183,7 +183,7 @@ function validatePersistedResult(value) {
 }
 function validOptionalExecutionDeadline(body, now) {
   return body.deadlineAt === undefined ||
-    (Number.isSafeInteger(body.deadlineAt) && body.deadlineAt > 0 &&
+    (Number.isSafeInteger(body.deadlineAt) &&
       Number.isSafeInteger(now) && body.deadlineAt <= now + 60_000);
 }
 function executionDeadlineExpired(body, now) {
