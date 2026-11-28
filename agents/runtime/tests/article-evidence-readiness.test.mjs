@@ -173,6 +173,33 @@ describe("article evidence readiness", () => {
       citation_index: 2
     });
   });
+  it("distinguishes reviewed claims when inline-code values change", async () => {
+    const originalClaim = ledger.claims[0].claim;
+    ledger.claims[0].claim = "Mô hình `alpha` hỗ trợ tiếng Việt.";
+    try {
+      const reviewRecord = await makeReview();
+      const draft = makeDraft();
+      draft.body_markdown = draft.body_markdown.replace(
+        ledger.claims[0].claim,
+        "Mô hình `beta` hỗ trợ tiếng Việt [1] [2] [3]."
+      );
+      const result = await assessArticleEvidenceReadiness({
+        draft,
+        ledger,
+        reviewRecord,
+        authenticatedReviewer: { authenticated: true, reviewer_ref: reviewRecord.reviewer_ref },
+        now
+      });
+      expect(result.status).toBe("article_claim_evidence_not_ready");
+      expect(result.issues).toContainEqual({
+        code: "reviewed_claim_missing_from_article_body",
+        claim_id: "claim-1"
+      });
+    } finally {
+      ledger.claims[0].claim = originalClaim;
+    }
+  });
+
   it("preserves Markdown link labels when matching reviewed prose claims", async () => {
     const reviewRecord = await makeReview();
     const draft = makeDraft();
