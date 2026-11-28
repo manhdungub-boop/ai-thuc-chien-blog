@@ -298,6 +298,42 @@ describe("authenticated reviewer draft read routes", () => {
     expect(await response.json()).toEqual({ artifact, publication_authorized: false });
   });
 
+  it("decodes an encoded draft ID segment before validating and reading the artifact", async () => {
+    const token = await createReviewerSessionToken();
+    let received;
+    const artifact = { id: "draft:001", version: 1, draft: { body_markdown: "private draft" } };
+    const env = {
+      ...reviewerAuthEnv,
+      AGENT_DRAFT_STORE: draftStoreNamespace({
+        async getDraftForReviewer(...args) {
+          received = args;
+          return { authorized: true, artifact };
+        }
+      })
+    };
+    const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts/draft%3A001", {
+      headers: { origin: base, cookie: "__Host-ai_reviewer_session=" + token }
+    }), env);
+    expect(received).toEqual(["draft:001", token]);
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects encoded draft IDs that decode to path separators", async () => {
+    const token = await createReviewerSessionToken();
+    let called = false;
+    const env = {
+      ...reviewerAuthEnv,
+      AGENT_DRAFT_STORE: draftStoreNamespace({
+        async getDraftForReviewer() { called = true; return { authorized: true, artifact: null }; }
+      })
+    };
+    const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts/draft%2F001", {
+      headers: { origin: base, cookie: "__Host-ai_reviewer_session=" + token }
+    }), env);
+    expect(response.status).toBe(400);
+    expect(called).toBe(false);
+  });
+
   it("rejects invalid queue limits before reading the Durable Object", async () => {
     const token = await createReviewerSessionToken();
     let called = false;
