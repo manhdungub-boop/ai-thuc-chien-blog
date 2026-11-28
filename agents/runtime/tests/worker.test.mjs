@@ -1247,7 +1247,15 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
       },
     };
     const routePromise = worker.fetch(request, env, context);
-    await waitUntilRegistered;
+    const registrationOutcome = await Promise.race([
+      waitUntilRegistered.then(() => ({ registered: true })),
+      routePromise.then(async response => ({
+        registered: false,
+        earlyResponse: { status: response.status, body: await response.json() },
+      })),
+    ]);
+    assert.equal(registrationOutcome.registered, true,
+      "route must register waitUntil before returning: " + JSON.stringify(registrationOutcome.earlyResponse));
     assert.ok(protectedLifetime, "waitUntil must own the route lifetime before control changes");
     await startCommitted;
     startCommittedBeforeRegistration = true;
