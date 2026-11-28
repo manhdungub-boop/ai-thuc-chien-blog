@@ -436,8 +436,18 @@ export class TestAgentStateStore extends AgentStateStore {
         return jsonResponse({ ok: true });
       }
       if (url.pathname === "/__test/fail-next-alarm-schedule" && request.method === "POST") {
+        const body = await request.json();
+        if (!body || !["arm", "fire"].includes(body.mode)) {
+          return jsonResponse({ ok: false, error: "test_alarm_fault_mode_invalid" }, 400);
+        }
         this.failNextAlarmSchedule = true;
-        return jsonResponse({ ok: true, armed: true });
+        if (body.mode === "arm") return jsonResponse({ ok: true, armed: true });
+        try {
+          await this.alarm();
+          return jsonResponse({ ok: false, error: "alarm_failure_was_swallowed" }, 500);
+        } catch {
+          return jsonResponse({ ok: true, error: "alarm_retry_required" }, 503);
+        }
       }
       if (url.pathname === "/__test/downgrade-v1") {
         this.ctx.storage.transactionSync(() => {
