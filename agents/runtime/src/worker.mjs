@@ -38,6 +38,11 @@ function json(data, status = 200) {
  * starting protected work. The operation itself must be bounded and cleanup
  * must remain durable and idempotent.
  */
+export function canStartOidcOneShot(control) {
+  return !!control && control.paused === false &&
+    Number.isSafeInteger(control.version) && control.version >= 0;
+}
+
 export function registerProtectedExecution(context, operation) {
   if (typeof context?.waitUntil !== "function" || typeof operation !== "function") return null;
   let resolveLifetime;
@@ -861,7 +866,7 @@ const worker = {
           }
           // OIDC is never allowed to clear an existing pause. An operator or
           // circuit-breaker stop must be explicitly released by an operator.
-          if (observedControl.control.paused) {
+          if (!canStartOidcOneShot(observedControl.control)) {
             return json({ ok: false, error: "oidc_run_blocked_by_existing_pause" }, 409);
           }
           expectedPauseVersion = observedControl.control.version;
