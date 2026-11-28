@@ -71,7 +71,7 @@ async function fetchSource(source, fetchImpl, cutoff) {
         accept: "application/atom+xml",
         "user-agent": "DUNG-AI-AI-Bank-Discovery/1.0"
       },
-      redirect: "error",
+      redirect: "manual",
       signal: controller.signal
     });
     if (!response.ok) throw new Error("http_" + response.status);
