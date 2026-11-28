@@ -172,9 +172,7 @@ async function handleOperatorControl(request, env, url, operatorControlAction) {
 
   if (request.method === "GET") {
     const usageController = new AbortController();
-    let usageTimedOut = false;
     const usageTimer = setTimeout(() => {
-      usageTimedOut = true;
       usageController.abort();
     }, 1500);
     const [controlResult, usageResult] = await Promise.all([
