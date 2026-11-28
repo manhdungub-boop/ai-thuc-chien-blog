@@ -1236,14 +1236,18 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
       signal: caller.signal,
     });
     let protectedLifetime = null;
+    let markRegistered;
+    const waitUntilRegistered = new Promise(resolve => { markRegistered = resolve; });
     let startCommittedBeforeRegistration = false;
     const context = {
       waitUntil(promise) {
         assert.equal(startCommittedBeforeRegistration, false);
         protectedLifetime = promise;
+        markRegistered();
       },
     };
     const routePromise = worker.fetch(request, env, context);
+    await waitUntilRegistered;
     assert.ok(protectedLifetime, "waitUntil must own the route lifetime before control changes");
     await startCommitted;
     startCommittedBeforeRegistration = true;
