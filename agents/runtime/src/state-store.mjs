@@ -181,6 +181,14 @@ function validatePersistedResult(value) {
   if (new TextEncoder().encode(json).byteLength > 4096) return null;
   return json;
 }
+function validOptionalExecutionDeadline(body) {
+  return body.deadlineAt === undefined ||
+    (Number.isSafeInteger(body.deadlineAt) && body.deadlineAt > 0);
+}
+function executionDeadlineExpired(body, now) {
+  return body.deadlineAt !== undefined && now >= body.deadlineAt;
+}
+
 function safeTask(row) {
   if (!row) return null;
   return {
@@ -820,8 +828,13 @@ if (url.pathname === "/task" && request.method === "GET") {
     if (this.env.AGENT_ENABLED !== "true" || this.env.AGENT_PAUSED !== "false") {
       return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
     }
-    if (!isObject(body) || Object.keys(body).length !== 1 || !("task" in body)) {
+    if (!isObject(body) ||
+        Object.keys(body).some((key) => !["task", "deadlineAt"].includes(key)) ||
+        !("task" in body) || !validOptionalExecutionDeadline(body)) {
       return { status: 400, body: { ok: false, error: "reserve_request_invalid" } };
+    }
+    if (executionDeadlineExpired(body, now)) {
+      return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
     }
     const validation = validateTaskRequest(body.task);
     if (!validation.ok) return { status: 400, body: { ok: false, error: validation.error } };
@@ -836,6 +849,9 @@ if (url.pathname === "/task" && request.method === "GET") {
 
     try {
       return this.ctx.storage.transactionSync(() => {
+        if (executionDeadlineExpired(body, now)) {
+          return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
+        }
         if (this.controlState().paused) return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
         const existing = readRow(this.sql, "SELECT * FROM tasks WHERE idempotency_key = ?", task.idempotencyKey);
         if (existing) {
@@ -867,12 +883,21 @@ if (url.pathname === "/task" && request.method === "GET") {
     if (this.env.AGENT_ENABLED !== "true" || this.env.AGENT_PAUSED !== "false") {
       return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
     }
-    if (!isObject(body) || Object.keys(body).length !== 1 ||
-        typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64) {
+    if (!isObject(body) ||
+        Object.keys(body).some((key) => !["taskId", "deadlineAt"].includes(key)) ||
+        !Object.hasOwn(body, "taskId") || typeof body.taskId !== "string" ||
+        body.taskId.length < 1 || body.taskId.length > 64 ||
+        !validOptionalExecutionDeadline(body)) {
       return { status: 400, body: { ok: false, error: "claim_request_invalid" } };
+    }
+    if (executionDeadlineExpired(body, now)) {
+      return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
     }
     try {
       const result = this.ctx.storage.transactionSync(() => {
+        if (executionDeadlineExpired(body, now)) {
+          return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
+        }
         if (this.controlState().paused) return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
         const row = readRow(this.sql, "SELECT * FROM tasks WHERE task_id = ?", body.taskId);
         if (!row) return { status: 404, body: { ok: false, error: "task_not_found" } };
@@ -972,13 +997,17 @@ if (url.pathname === "/task" && request.method === "GET") {
   }
 
   heartbeat(body, now) {
-    if (!isObject(body) || Object.keys(body).some((key) => !["taskId","leaseOwner","leaseGeneration"].includes(key)) ||
+    if (!isObject(body) || Object.keys(body).some((key) => !["taskId","leaseOwner","leaseGeneration","deadlineAt"].includes(key)) ||
         !Object.hasOwn(body, "taskId") || !Object.hasOwn(body, "leaseOwner") || !Object.hasOwn(body, "leaseGeneration") ||
-        typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64) {
+        typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64 ||
+        !validOptionalExecutionDeadline(body)) {
       return { status: 400, body: { ok: false, error: "heartbeat_request_invalid" } };
     }
     try {
       return this.ctx.storage.transactionSync(() => {
+        if (executionDeadlineExpired(body, now)) {
+          return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
+        }
         const row = readRow(this.sql, "SELECT * FROM tasks WHERE task_id = ?", body.taskId);
         if (!row) return { status: 404, body: { ok: false, error: "task_not_found" } };
         const decision = heartbeatLease(row, {
@@ -1003,10 +1032,14 @@ if (url.pathname === "/task" && request.method === "GET") {
   }
 
   complete(body, now) {
-    if (!isObject(body) || Object.keys(body).some((key) => !["taskId","leaseOwner","leaseGeneration","status","errorCode","result"].includes(key)) ||
+    if (!isObject(body) || Object.keys(body).some((key) => !["taskId","leaseOwner","leaseGeneration","status","errorCode","result","deadlineAt"].includes(key)) ||
         !["taskId","leaseOwner","leaseGeneration","status"].every((key) => Object.hasOwn(body, key)) ||
-        typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64) {
+        typeof body.taskId !== "string" || body.taskId.length < 1 || body.taskId.length > 64 ||
+        !validOptionalExecutionDeadline(body)) {
       return { status: 400, body: { ok: false, error: "complete_request_invalid" } };
+    }
+    if (executionDeadlineExpired(body, now)) {
+      return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
     }
     const resultJson = Object.hasOwn(body, "result") ? validatePersistedResult(body.result) : null;
     if (Object.hasOwn(body, "result") && resultJson === null) {
@@ -1017,6 +1050,9 @@ if (url.pathname === "/task" && request.method === "GET") {
     }
     try {
       return this.ctx.storage.transactionSync(() => {
+        if (executionDeadlineExpired(body, now)) {
+          return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
+        }
         const row = readRow(this.sql, "SELECT * FROM tasks WHERE task_id = ?", body.taskId);
         if (!row) return { status: 404, body: { ok: false, error: "task_not_found" } };
         const decision = completeLeasedTask(row, {
