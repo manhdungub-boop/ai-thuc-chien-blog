@@ -38,6 +38,7 @@ export class TestAgentStateStore extends AgentStateStore {
     super(ctx, testEnv);
     this.faultSuiteMode = faultSuiteMode;
     this.failNextAlarmSchedule = false;
+    this.testClockReads = new WeakMap();
   }
 
   async scheduleRecoveryAlarm(now, options) {
@@ -49,10 +50,15 @@ export class TestAgentStateStore extends AgentStateStore {
   }
 
   requestTime(request) {
-    const value = request.headers.get("x-test-now");
+    const value = request?.headers?.get("x-test-now");
     if (value) {
       const parsed = Date.parse(value);
-      if (Number.isFinite(parsed)) return parsed;
+      if (Number.isFinite(parsed)) {
+        const advance = Number(request.headers.get("x-test-advance-ms") ?? 0);
+        const reads = this.testClockReads.get(request) ?? 0;
+        this.testClockReads.set(request, reads + 1);
+        return parsed + (reads > 0 && Number.isSafeInteger(advance) && advance > 0 ? advance : 0);
+      }
     }
     return Date.now();
   }
