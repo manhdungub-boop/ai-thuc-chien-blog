@@ -898,6 +898,32 @@ if (url.pathname === "/task" && request.method === "GET") {
                 body.requestId, body.actor, now,
               );
             }
+          } else if (ownsStart) {
+            // An operator may win the Pause race after this one-shot reserved
+            // its task but before claim. Cancel only the task owned by this
+            // recorded OIDC request; retain the operator's control/audit state.
+            const latestPause = readRow(this.sql,
+              "SELECT action, request_id FROM runtime_control_audit ORDER BY rowid DESC LIMIT 1");
+            if (latestPause?.action === "pause" && latestPause.request_id !== body.requestId) {
+              const interruptedTask = readRow(this.sql,
+                "SELECT task_id, task_type, lease_generation FROM tasks WHERE idempotency_key = ? AND state IN ('queued','running') LIMIT 1",
+                "oidc-preview-e2e:" + body.requestId);
+              if (interruptedTask) {
+                this.sql.exec(
+                  "UPDATE tasks SET state='cancelled', updated_at=?, terminal_at=?, error_code='oidc_run_interrupted', lease_owner=NULL, lease_expires_at=NULL, lease_max_expires_at=NULL, next_attempt_at=NULL, last_error_code='oidc_run_interrupted' WHERE task_id=? AND state IN ('queued','running')",
+                  now, now, interruptedTask.task_id,
+                );
+                const cancelledTask = readRow(this.sql,
+                  "SELECT state FROM tasks WHERE task_id = ?", interruptedTask.task_id);
+                if (cancelledTask?.state === "cancelled") {
+                  this.audit(interruptedTask.task_id, "task.cancelled", now, {
+                    taskType: interruptedTask.task_type,
+                    leaseGeneration: interruptedTask.lease_generation,
+                    reason: "oidc_run_interrupted",
+                  });
+                }
+              }
+            }
           }
           return { status: 200, body: { ok: true, changed: false, preservedPause: true, control: this.controlState(now) } };
         }
