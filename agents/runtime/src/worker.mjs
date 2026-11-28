@@ -852,19 +852,27 @@ const worker = {
         // the preflight control read fails, finds an already-open latch, or a
         // competing Pause has invalidated this request's observed version.
         if (resumeWasRequested && !resumeRejectedConflict) {
-          try {
-            const pauseResult = await pauseRuntimeControl(env, {
-              actor,
-              requestId: requestId(),
-              reason: "one-shot OIDC Preview E2E complete",
-              internalCleanup: true,
-            });
-            draftStoreSync = pauseResult.draftStoreSync;
-            const control = await readStateStore(env, "/control");
-            pauseVerified = control?.control?.paused === true;
-          } catch {
-            pauseVerified = false;
-          }
+          const cleanupPromise = (async () => {
+            try {
+              const pauseResult = await pauseRuntimeControl(env, {
+                actor,
+                requestId: requestId(),
+                reason: "one-shot OIDC Preview E2E complete",
+                internalCleanup: true,
+              });
+              draftStoreSync = pauseResult.draftStoreSync;
+              const control = await readStateStore(env, "/control");
+              pauseVerified = control?.control?.paused === true;
+            } catch {
+              pauseVerified = false;
+            }
+          })();
+          // Register cleanup with the Worker execution context before awaiting
+          // it. If the caller disconnects, waitUntil keeps the durable Pause
+          // running; the conditional control-version guard still protects a
+          // newer competing Pause from being overwritten.
+          if (typeof context?.waitUntil === "function") context.waitUntil(cleanupPromise);
+          await cleanupPromise;
         }
       }
       if (!pauseVerified) return json({ ok: false, error: "oidc_run_pause_verification_failed", draft_store_sync: draftStoreSync }, 503);
