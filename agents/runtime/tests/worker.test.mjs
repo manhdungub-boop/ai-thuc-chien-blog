@@ -260,6 +260,24 @@ test("lease heartbeat propagates caller cancellation and waits for cooperative c
   assert.equal(cleanupFinished, true, "the protected operation waits for adapter cleanup");
 });
 
+test("lease heartbeat bounds cleanup when an adapter ignores cancellation", async () => {
+  const caller = new AbortController();
+  let markStarted;
+  const started = new Promise((resolve) => { markStarted = resolve; });
+  const pending = runWithLeaseHeartbeat(
+    () => {
+      markStarted();
+      return new Promise(() => {});
+    },
+    async () => {},
+    1_000,
+    caller.signal,
+  );
+  await started;
+  caller.abort(new Error("caller_disconnected"));
+  await assert.rejects(pending, /task_execution_cleanup_timeout/);
+});
+
 test("lease heartbeat fails closed when renewal fails", async () => {
   await assert.rejects(
     runWithLeaseHeartbeat(
