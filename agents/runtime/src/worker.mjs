@@ -284,7 +284,12 @@ async function readBoundedJsonValueRequest(request, maxBytes) {
   }
 }
 
-async function writeStateStore(env, pathname, payload) {
+async function boundedStateStoreCall(env, pathname, {
+  method = "GET", payload, signal, timeoutMs = 4_000,
+} = {}) {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 15_000) {
+    throw new Error("state_store_timeout_invalid");
+  }
   if (!await hasValidStateStoreBearer(
     new Request("https://state-store.internal/", {
       headers: { Authorization: "Bearer " + (env.AGENT_STATE_STORE_TOKEN || "") },
@@ -297,21 +302,57 @@ async function writeStateStore(env, pathname, payload) {
   }
   const stub = namespace.get(namespace.idFromName("agent-runtime-global"));
   if (!stub || typeof stub.fetch !== "function") throw new Error("state_store_binding_unavailable");
-  const response = await stub.fetch(new Request("https://state-store.internal" + pathname, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + env.AGENT_STATE_STORE_TOKEN,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  }));
-  const body = await readBoundedJson(response);
-  if (!response.ok || body?.ok !== true) {
-    const allowedStatus = [400, 401, 404, 409, 429, 503];
-    const status = allowedStatus.includes(response.status) ? response.status : 503;
-    throw Object.assign(new Error("state_store_request_failed"), { status });
+
+  const controller = new AbortController();
+  let timeoutId;
+  let abortListener;
+  let rejectAbort;
+  const abortPromise = new Promise((_, reject) => { rejectAbort = reject; });
+  const abort = (reason, fallback) => {
+    const error = reason instanceof Error ? reason : new Error(fallback);
+    if (!controller.signal.aborted) controller.abort(error);
+    rejectAbort(error);
+  };
+  if (signal?.aborted) abort(signal.reason, "state_store_request_aborted");
+  else if (signal) {
+    abortListener = () => abort(signal.reason, "state_store_request_aborted");
+    signal.addEventListener("abort", abortListener, { once: true });
   }
-  return body;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      const error = Object.assign(new Error("state_store_request_timeout"), {
+        status: 503, code: "state_store_request_timeout",
+      });
+      if (!controller.signal.aborted) controller.abort(error);
+      reject(error);
+    }, timeoutMs);
+  });
+  const headers = { Authorization: "Bearer " + env.AGENT_STATE_STORE_TOKEN };
+  const init = { method, headers, signal: controller.signal };
+  if (method === "POST") {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(payload);
+  }
+  const operation = (async () => {
+    const response = await stub.fetch(new Request("https://state-store.internal" + pathname, init));
+    const body = await readBoundedJson(response);
+    if (!response.ok || body?.ok !== true) {
+      const allowedStatus = [400, 401, 404, 409, 429, 503];
+      const status = allowedStatus.includes(response.status) ? response.status : 503;
+      throw Object.assign(new Error("state_store_request_failed"), { status });
+    }
+    return body;
+  })();
+  operation.catch(() => {});
+  try {
+    return await Promise.race([operation, abortPromise, timeoutPromise]);
+  } finally {
+    clearTimeout(timeoutId);
+    if (signal && abortListener) signal.removeEventListener("abort", abortListener);
+  }
+}
+async function writeStateStore(env, pathname, payload, options = {}) {
+  return boundedStateStoreCall(env, pathname, { ...options, method: "POST", payload });
 }
 
 export async function runWithLeaseHeartbeat(work, heartbeat, intervalMs = 10_000, externalSignal) {
@@ -380,31 +421,8 @@ async function readBoundedJson(response) {
   return parsed.value;
 }
 /** Fixed-identity, allowlisted, server-to-DO call. Never forwards caller headers. */
-async function readStateStore(env, pathname) {
-  if (!await hasValidStateStoreBearer(
-    new Request("https://state-store.internal/", {
-      headers: { Authorization: "Bearer " + (env.AGENT_STATE_STORE_TOKEN || "") },
-    }),
-    env,
-  )) throw new Error("internal_auth_unavailable");
-  const namespace = env.AGENT_STATE_STORE;
-  if (!namespace || typeof namespace.idFromName !== "function" || typeof namespace.get !== "function") {
-    throw new Error("state_store_binding_unavailable");
-  }
-  const stub = namespace.get(namespace.idFromName("agent-runtime-global"));
-  if (!stub || typeof stub.fetch !== "function") throw new Error("state_store_binding_unavailable");
-  const internalRequest = new Request("https://state-store.internal" + pathname, {
-    method: "GET",
-    headers: { Authorization: "Bearer " + env.AGENT_STATE_STORE_TOKEN },
-  });
-  const response = await stub.fetch(internalRequest);
-  const body = await readBoundedJson(response);
-  if (!response.ok || body?.ok !== true) {
-    const allowedStatus = [400, 401, 404, 409, 429, 503];
-    const status = allowedStatus.includes(response.status) ? response.status : 503;
-    throw Object.assign(new Error("state_store_request_failed"), { status });
-  }
-  return body;
+async function readStateStore(env, pathname, options = {}) {
+  return boundedStateStoreCall(env, pathname, { ...options, method: "GET" });
 }
 
 async function getDraftStoreStub(env) {
@@ -414,9 +432,26 @@ async function getDraftStoreStub(env) {
   if (!stub || typeof stub.setRuntimePaused !== "function") throw new Error("draft_store_control_unavailable");
   return stub;
 }
+async function withOperationTimeout(operation, timeoutMs, code) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(operation),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error(code), { code })), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function syncDraftStoreControl(env, control) {
   if (!control || typeof control.paused !== "boolean" || !Number.isSafeInteger(control.version) || control.version < 0) throw new Error("runtime_control_snapshot_invalid");
-  const result = await (await getDraftStoreStub(env)).setRuntimePaused(control.paused, control.version);
+  const result = await withOperationTimeout(
+    async () => (await getDraftStoreStub(env)).setRuntimePaused(control.paused, control.version),
+    2_500,
+    "draft_store_control_sync_timeout",
+  );
   const versionMatches = result?.version === control.version ||
     (control.paused === true && Number.isSafeInteger(result?.version) && result.version > control.version);
   if (result?.updated !== true || result.paused !== control.paused || !versionMatches) {
@@ -452,9 +487,11 @@ async function pauseRuntimeControl(env, body) {
   let preFenceError = null;
   let preFenceDetail = null;
   try {
-    const draftStore = await getDraftStoreStub(env);
     const requestedVersion = expectedVersion + 1;
-    const fenced = await draftStore.setRuntimePaused(true, requestedVersion);
+    const fenced = await withOperationTimeout(async () => {
+      const draftStore = await getDraftStoreStub(env);
+      return draftStore.setRuntimePaused(true, requestedVersion);
+    }, 2_500, "draft_store_pre_fence_timeout");
     if (fenced?.updated !== true || fenced.paused !== true ||
         !Number.isSafeInteger(fenced.version) || fenced.version < requestedVersion) {
       throw Object.assign(new Error("draft_store_pause_fence_failed"), {
