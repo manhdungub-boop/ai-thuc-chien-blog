@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { canStartOidcOneShot, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
+import { fetchGitHubActionsJwks } from "../src/github-oidc-jwks.mjs";
+import { verifyGitHubActionsOidcToken } from "../src/github-oidc-verify.mjs";
 
 test("OIDC one-shot cannot override an existing durable emergency pause", () => {
   assert.equal(canStartOidcOneShot({ paused: true, version: 4 }), false);
@@ -1188,6 +1190,23 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
       return { updated: true, paused, version };
     },
   };
+  const expectedOidcClaims = {
+    audience,
+    repository: "manhdungub-boop/ai-thuc-chien-blog",
+    repositoryOwner: "manhdungub-boop",
+    repositoryId: "1423636651",
+    repositoryOwnerId: "342528485",
+    ref: "refs/heads/main",
+    workflowRef,
+    actorId: "342528485",
+    eventName: "workflow_dispatch",
+    environment: "agent-runtime-preview",
+  };
+  const fetchedJwks = await fetchGitHubActionsJwks();
+  const verifiedToken = await verifyGitHubActionsOidcToken(token, {
+    jwks: fetchedJwks, expected: expectedOidcClaims, nowSeconds: now,
+  });
+  assert.equal(verifiedToken.ok, true, "test JWT must satisfy the exact route trust policy: " + verifiedToken.error);
   const env = {
     AGENT_OIDC_ENABLED: "true",
     AGENT_OIDC_RUN_ENABLED: "true",
