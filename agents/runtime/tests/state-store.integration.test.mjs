@@ -914,6 +914,28 @@ test("SQLite Durable Object reserves once and rejects idempotency payload confli
   });
 });
 
+test("reservation rechecks its deadline after asynchronous hashing before committing", async () => {
+  await withRuntime({}, async ({ stub }) => {
+    const start = Date.parse("2026-11-18T12:00:00.000Z");
+    const deadlineAt = start + 1000;
+    const late = await call(stub, "/reserve", {
+      ...task("deadline-expires-during-hash", { path: "/guides" }),
+      deadlineAt,
+    }, {
+      "x-test-now": new Date(start).toISOString(),
+      "x-test-advance-ms": "2000",
+    });
+    assert.equal(late.status, 409);
+    assert.equal(late.body.error, "execution_deadline_exceeded");
+    const usage = await call(stub, "/usage");
+    assert.equal(usage.body.acceptedToday, 0,
+      "expired reservation must not consume daily quota");
+    const metrics = await call(stub, "/metrics");
+    assert.equal(metrics.body.queued, 0,
+      "expired reservation must not leave a queued task");
+  });
+});
+
 test("one-shot execution deadlines fence late reserve, claim, heartbeat, and completion writes", async () => {
   await withRuntime({}, async ({ stub }) => {
     const expiredDeadline = 0;
