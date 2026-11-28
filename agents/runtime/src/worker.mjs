@@ -655,33 +655,6 @@ async function finishOidcRuntimeControl(env, body) {
   };
 }
 
-async function ensurePausedRuntimeControl(env, body) {
-  const observed = await readStateStore(env, "/control");
-  const control = observed?.control;
-  if (!control || typeof control.paused !== "boolean" ||
-      !Number.isSafeInteger(control.version) || control.version < 0) {
-    throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
-  }
-  if (control.paused) {
-    // Preserve the existing pause actor/reason; only reconcile the Draft Store fence.
-    const synced = await syncDraftStoreControl(env, control);
-    return {
-      ok: true,
-      changed: false,
-      control,
-      draftStoreSync: {
-        ok: true,
-        pre_fence_succeeded: true,
-        already_paused: true,
-        draft_store_version: synced.version,
-      },
-    };
-  }
-  return pauseRuntimeControl(env, {
-    ...body,
-    expectedVersion: control.version,
-  });
-}
 async function performOperatorControlAction(env, action, actor, reason) {
   const requestId = crypto.randomUUID();
   const reasonField = reason === undefined ? {} : { reason };
