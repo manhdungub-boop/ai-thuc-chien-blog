@@ -167,6 +167,25 @@ function compactEvidenceReadinessDiagnostics(readiness) {
       if (typeof value[key] === "string" || Number.isSafeInteger(value[key])) output[key] = value[key];
     }
     if (typeof value.excerpt === "string") output.excerpt = value.excerpt.slice(0, 160);
+    if (typeof value.decision === "string") output.decision = value.decision.slice(0, 64);
+    if (Array.isArray(value.expected_citation_indices)) {
+      output.expected_citation_indices = value.expected_citation_indices
+        .filter(index => Number.isSafeInteger(index) && index >= 0 && index <= 10_000)
+        .slice(0, 20);
+    }
+    if (Array.isArray(value.evidence_urls)) {
+      output.evidence_urls = value.evidence_urls.slice(0, 10).flatMap(candidate => {
+        if (typeof candidate !== "string" || candidate.length > 2_048) return [];
+        try {
+          const parsed = new URL(candidate);
+          if (!["http:", "https:"].includes(parsed.protocol) ||
+              parsed.username || parsed.password) return [];
+          return [parsed.toString()];
+        } catch {
+          return [];
+        }
+      });
+    }
     return output;
   };
   return {
