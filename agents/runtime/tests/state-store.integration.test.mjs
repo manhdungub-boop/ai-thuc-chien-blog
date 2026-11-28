@@ -10,7 +10,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const workerPath = path.resolve(here, "state-store-test-worker.mjs");
 const TEST_OPERATOR_TOKEN = "integration-test-operator-token-0123456789abcdef";
 const TEST_STATE_STORE_TOKEN = "integration-test-state-store-token-0123456789abcdef";
-const TEST_RUNTIME_NOW = Date.UTC(2026, 6, 8);
 
 async function createRuntime({ daily = 100, concurrent = 5, persistDir, enabled = "true", paused = "false", resumeControl = true, recoveryAlarmEnabled = "false" } = {}) {
   const directory = persistDir ?? await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-"));
