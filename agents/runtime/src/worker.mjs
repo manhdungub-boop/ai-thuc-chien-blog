@@ -1338,7 +1338,13 @@ const worker = {
             throw new Error("state_store_reservation_invalid");
           }
           if (stored.state === "succeeded" || stored.state === "failed" || stored.state === "cancelled") {
-            items.push({ ok: stored.state === "succeeded", taskId: stored.taskId, state: stored.state, duplicate: true });
+            items.push({
+              ok: stored.state === "succeeded",
+              taskId: stored.taskId,
+              state: stored.state,
+              duplicate: true,
+              ...(stored.state === "succeeded" && stored.result ? { result: stored.result } : {}),
+            });
             continue;
           }
           if (stored.state === "running") {
