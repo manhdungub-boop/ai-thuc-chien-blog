@@ -877,7 +877,6 @@ const worker = {
         let pauseVerified = true;
         let draftStoreSync = { ok: true, pre_fence_succeeded: true };
         let pauseOnCompletion = false;
-        let expectedPauseVersion = null;
         const runDeadlineMs = 14_000;
         const deadlineAt = Date.now() + runDeadlineMs;
         try {
@@ -891,17 +890,41 @@ const worker = {
               observedControl.control.version < 0) {
             return json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
           }
-          // OIDC is never allowed to clear an existing pause. An operator or
-          // circuit-breaker stop must be explicitly released by an operator.
-          if (!canStartOidcOneShot(observedControl.control)) {
-            return json({ ok: false, error: "oidc_run_blocked_by_existing_pause" }, 409);
+          // The State Store transaction allows only a fresh initial Pause,
+          // a prior OIDC cleanup Pause by this exact actor, or an already
+          // unpaused state. Operator/circuit-breaker pauses remain authoritative.
+          let startResult;
+          try {
+            startResult = await writeStateStore(env, "/control/oidc-run/start", {
+              actor,
+              requestId: requestId(),
+              reason: "one-shot OIDC Preview E2E",
+              expectedVersion: observedControl.control.version,
+            }, { timeoutMs: 2_500 });
+          } catch (error) {
+            if (error?.status === 409) {
+              const code = ["oidc_run_blocked_by_existing_pause", "oidc_run_already_active",
+                "runtime_control_version_conflict"].includes(error.code)
+                ? error.code : "runtime_control_version_conflict";
+              response = json({ ok: false, error: code }, 409);
+              return response;
+            }
+            // A bounded call can time out after its transaction committed.
+            // Reconcile the durable latch in finally before returning.
+            pauseOnCompletion = true;
+            pauseVerified = false;
+            response = json({ ok: false, error: "oidc_run_start_unavailable" }, 503);
+            return response;
           }
-          expectedPauseVersion = observedControl.control.version;
           pauseOnCompletion = true;
           pauseVerified = false;
+          if (!canStartOidcOneShot(startResult?.control)) {
+            response = json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
+            return response;
+          }
 
-          // Bound the whole one-shot operation, including the initial control
-          // read. Reserve time for durable Pause and its verification afterwards.
+          // Bound the whole one-shot operation, including control reads and
+          // the transactional start. Reserve time for durable Pause afterwards.
           const remainingRunMs = Math.max(1, deadlineAt - Date.now());
           const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
             method: "POST",
@@ -961,10 +984,9 @@ const worker = {
         } finally {
           if (pauseOnCompletion) {
             try {
-              const pauseResult = await pauseRuntimeControl(env, {
+              const pauseResult = await ensurePausedRuntimeControl(env, {
                 actor, requestId: requestId(),
                 reason: "one-shot OIDC Preview E2E complete",
-                expectedVersion: expectedPauseVersion,
                 internalCleanup: true,
               });
               draftStoreSync = pauseResult.draftStoreSync;
