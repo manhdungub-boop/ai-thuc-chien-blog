@@ -17,6 +17,10 @@ function boundedHtml(value) {
   return typeof value === "string" && byteLength(value) <= MAX_SOURCE_BYTES;
 }
 
+function withoutHtmlComments(html) {
+  return html.replace(/<!--[\\s\\S]*?-->/g, " ");
+}
+
 function decodeEntities(value) {
   return value.replace(/&(?:nbsp|amp|quot|lt|gt|apos|#\d+|#x[0-9a-f]+);/gi, (entity) => {
     const normalized = entity.toLowerCase();
@@ -103,6 +107,7 @@ function hasAttributionNote(html) {
 }
 
 function articleSnapshot(articlePath, html) {
+  html = withoutHtmlComments(html);
   const text = visibleText(html);
   return {
     articlePath,
@@ -123,7 +128,7 @@ function seoSnapshot(path, result) {
       typeof result.sitemapIncluded !== "boolean" ||
       !Number.isSafeInteger(result.brokenInternalLinkCount) ||
       result.brokenInternalLinkCount < 0) return null;
-  const html = result.html;
+  const html = withoutHtmlComments(result.html);
   return {
     path,
     statusCode: result.statusCode,
