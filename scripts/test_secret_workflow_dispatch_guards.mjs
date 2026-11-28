@@ -38,9 +38,9 @@ assert.ok(agentRuntimeValidateBlock.includes("github.event_name == 'pull_request
 assert.ok(agentRuntimeValidateBlock.includes("github.event.pull_request.head.repo.full_name == 'manhdungub-boop/ai-thuc-chien-blog'"),
   "PR validation must pin checkout to same-repository source.");
 assert.ok(agentRuntimeValidateBlock.includes("github.event_name == 'workflow_dispatch'") &&
-  agentRuntimeValidateBlock.includes("github.ref == 'refs/heads/main'") &&
+  agentRuntimeValidateBlock.includes("github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128'") &&
   agentRuntimeValidateBlock.includes("github.actor_id == '342528485'"),
-  "Manual validation must remain restricted to the owner on trusted main.");
+  "Manual validation must remain restricted to the owner on the exact protected Agent Runtime development branch.");
 assert.doesNotMatch(agentRuntimeValidateBlock, /secrets\.[A-Z0-9_]+\s*\}\}/,
   "Credential-free PR validation must not reference secret values.");
 const agentRuntimePullRequestTrigger = agentRuntimePreview.slice(
