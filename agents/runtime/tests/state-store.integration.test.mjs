@@ -383,7 +383,7 @@ test("claim rolls back safely when the initial recovery alarm cannot be persiste
   await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
     const created = await call(stub, "/reserve", task("alarm-initial-write-fails"));
     assert.equal(created.status, 201);
-    const armedFailure = await call(stub, "/__test/fail-next-alarm-schedule", {});
+    const armedFailure = await call(stub, "/__test/fail-next-alarm-schedule", { mode: "arm" });
     assert.equal(armedFailure.status, 200);
 
     const claimed = await call(stub, "/claim", { taskId: created.body.task.taskId });
@@ -506,7 +506,7 @@ test("recovery alarm surfaces a transient re-arm failure so the platform can ret
     const alarmBefore = await call(stub, "/__test/alarm-state");
     assert.equal(typeof alarmBefore.body.alarmAt, "number");
 
-    const armedFailure = await call(stub, "/__test/fail-next-alarm-schedule", {});
+    const armedFailure = await call(stub, "/__test/fail-next-alarm-schedule", { mode: "fire" });
     assert.equal(armedFailure.status, 200);
     const failedAlarm = await call(stub, "/__test/fire-alarm", {});
     assert.equal(failedAlarm.status, 503);
