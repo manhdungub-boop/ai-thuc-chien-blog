@@ -379,6 +379,29 @@ test("schema v8 repairs either historical v6 layout without losing the other mig
   }
 });
 
+test("claim rolls back safely when the initial recovery alarm cannot be persisted", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const created = await call(stub, "/reserve", task("alarm-initial-write-fails"));
+    assert.equal(created.status, 201);
+    const armedFailure = await call(stub, "/__test/fail-next-alarm-schedule", {});
+    assert.equal(armedFailure.status, 200);
+
+    const claimed = await call(stub, "/claim", { taskId: created.body.task.taskId });
+    assert.equal(claimed.status, 503);
+    assert.equal(claimed.body.error, "lease_recovery_alarm_unavailable");
+    assert.equal(claimed.body.claim_rolled_back, true);
+
+    const persisted = await call(stub, "/task?id=" + encodeURIComponent(created.body.task.taskId));
+    assert.equal(persisted.status, 200);
+    assert.equal(persisted.body.task.state, "queued");
+    assert.equal(persisted.body.task.attemptCount, 0);
+    assert.equal(persisted.body.task.leaseOwner, null);
+    assert.equal(persisted.body.task.leaseExpiresAt, null);
+    assert.equal((await call(stub, "/usage")).body.inFlight, 0);
+    assert.equal((await call(stub, "/__test/alarm-state")).body.alarmAt, null);
+  });
+});
+
 test("lease recovery alarm is disabled by default and recovers only expired leases when explicitly enabled", async () => {
   await withRuntime({}, async ({ stub }) => {
     const created = await call(stub, "/reserve", task("alarm-disabled"));
