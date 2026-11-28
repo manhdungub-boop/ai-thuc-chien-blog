@@ -931,7 +931,7 @@ test("reservation rechecks its deadline after asynchronous hashing before commit
     assert.equal(usage.body.acceptedToday, 0,
       "expired reservation must not consume daily quota");
     const metrics = await call(stub, "/metrics");
-    assert.equal(metrics.body.queued, 0,
+    assert.equal(metrics.body.tasks.queued, 0,
       "expired reservation must not leave a queued task");
   });
 });
@@ -1131,6 +1131,84 @@ test("OIDC one-shot start rejects a durable Resume performed outside the OIDC ru
     const state = await call(stub, "/control");
     assert.equal(state.body.control.paused, false);
     assert.equal(state.body.control.version, resumed.body.control.version);
+  });
+});
+
+test("OIDC cleanup provenance cannot be forged by a manual Pause with the reserved reason", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const actor = "github-actions:12345";
+    const firstRequestId = crypto.randomUUID();
+    const started = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
+      startDeadlineAt: Number.MAX_SAFE_INTEGER, expectedVersion: 0,
+    });
+    assert.equal(started.status, 200);
+    const cleanup = await call(stub, "/control/oidc-run/finish", {
+      actor, requestId: firstRequestId,
+      reason: "one-shot OIDC Preview E2E complete", expectedStartVersion: 1,
+    });
+    assert.equal(cleanup.status, 200);
+    assert.equal(cleanup.body.control.version, 2);
+
+    const manualPauseId = crypto.randomUUID();
+    const manualPause = await call(stub, "/control/pause", {
+      actor, requestId: manualPauseId,
+      reason: "one-shot OIDC Preview E2E complete", expectedVersion: 2,
+    });
+    assert.equal(manualPause.status, 200);
+    assert.equal(manualPause.body.control.version, 3);
+
+    const attemptedStart = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
+      startDeadlineAt: Number.MAX_SAFE_INTEGER, expectedVersion: 3,
+    });
+    assert.equal(attemptedStart.status, 409);
+    assert.equal(attemptedStart.body.error, "oidc_run_blocked_by_existing_pause");
+    const unchanged = await call(stub, "/control");
+    assert.equal(unchanged.body.control.paused, true);
+    assert.equal(unchanged.body.control.version, 3);
+  });
+});
+
+test("OIDC finish cancels only its request-owned running task and fences the lease", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const actor = "github-actions:12345";
+    const requestId = crypto.randomUUID();
+    const started = await call(stub, "/control/oidc-run/start", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E",
+      startDeadlineAt: Number.MAX_SAFE_INTEGER, expectedVersion: 0,
+    });
+    assert.equal(started.status, 200);
+
+    const created = await call(stub, "/reserve", { task: {
+      type: "content.review",
+      idempotencyKey: "oidc-preview-e2e:" + requestId,
+      payload: { articlePath: "articles/demo-article.html" },
+    } });
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+
+    const finished = await call(stub, "/control/oidc-run/finish", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.body.control.paused, true);
+
+    const persisted = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(persisted.status, 200);
+    assert.equal(persisted.body.task.state, "cancelled");
+    const staleHeartbeat = await call(stub, "/heartbeat", {
+      taskId,
+      leaseOwner: claimed.body.lease.owner,
+      leaseGeneration: claimed.body.lease.generation,
+    });
+    assert.equal(staleHeartbeat.status, 409);
+    const audit = await call(stub, "/task-audit?taskId=" + encodeURIComponent(taskId));
+    assert.equal(audit.status, 200);
+    assert.ok(audit.body.events.some(event => event.eventType === "task.cancelled"));
   });
 });
 
