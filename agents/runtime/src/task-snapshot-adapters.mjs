@@ -18,7 +18,7 @@ function boundedHtml(value) {
 }
 
 function withoutHtmlComments(html) {
-  return html.replace(/<!--[\\s\\S]*?-->/g, " ");
+  return html.replace(/<!--[\s\S]*?-->/g, " ");
 }
 
 function decodeEntities(value) {
