@@ -844,10 +844,29 @@ test("one-shot OIDC cleanup Pause bypasses an exhausted actor rate limit without
     });
     assert.equal(invalidResume.status, 400);
 
+    const missingVersionCleanup = await call(stub, "/control/pause", {
+      actor,
+      requestId: crypto.randomUUID(),
+      reason: "one-shot OIDC Preview E2E complete",
+      internalCleanup: true,
+    });
+    assert.equal(missingVersionCleanup.status, 400);
+
+    const staleVersionCleanup = await call(stub, "/control/pause", {
+      actor,
+      requestId: crypto.randomUUID(),
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedVersion: resumed.body.control.version - 1,
+      internalCleanup: true,
+    });
+    assert.equal(staleVersionCleanup.status, 409);
+    assert.equal(staleVersionCleanup.body.error, "runtime_control_version_conflict");
+
     const cleanup = await call(stub, "/control/pause", {
       actor,
       requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E complete",
+      expectedVersion: resumed.body.control.version,
       internalCleanup: true,
     });
     assert.equal(cleanup.status, 200, "cleanup pause response: " + JSON.stringify(cleanup.body));
