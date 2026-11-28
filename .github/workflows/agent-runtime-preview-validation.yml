@@ -46,7 +46,7 @@ jobs:
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == 'manhdungub-boop/ai-thuc-chien-blog') ||
       (github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128' &&
       github.actor_id == '342528485')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -313,7 +313,7 @@ jobs:
           const hasManualDispatch = e2eWorkflow.includes("github.event_name == 'workflow_dispatch'");
           if (hasManualDispatch) {
             assert.ok(e2eWorkflow.includes("github.actor_id == '342528485'"), 'manual dispatch path must be restricted to the repository owner');
-            assert.ok(e2eWorkflow.includes("github.ref == 'refs/heads/main'"), 'manual dispatch must run only from trusted main');
+            assert.ok(e2eWorkflow.includes("github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128'"), 'manual dispatch must run only from the exact protected Agent Runtime development branch');
             assert.ok(e2eWorkflow.includes("inputs.pull_request_number"), 'manual dispatch must require an explicit PR number');
             assert.ok(e2eWorkflow.includes("inputs.expected_head_sha"), 'manual dispatch must require an exact expected head SHA');
           }
@@ -451,7 +451,7 @@ jobs:
       github.event.pull_request.base.ref == 'integration/agent-runtime-v5-preview-20261120' &&
       github.actor_id == '342528485') ||
       (github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128' &&
       github.repository == 'manhdungub-boop/ai-thuc-chien-blog' &&
       github.actor_id == '342528485')
     needs: validate
@@ -492,8 +492,8 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            test "$GITHUB_REF" = "refs/heads/main"
-            test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/agent-runtime-preview-validation.yml@refs/heads/main"
+            test "$GITHUB_REF" = "refs/heads/fix/agent-runtime-main-reconciled-20261128"
+            test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/agent-runtime-preview-validation.yml@refs/heads/fix/agent-runtime-main-reconciled-20261128"
             [[ "$EXPECTED_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
             EXPECTED_SHA="$EXPECTED_SHA" EXPECTED_PR_NUMBER="$EXPECTED_PR_NUMBER" GITHUB_TOKEN="$GITHUB_TOKEN" node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -516,6 +516,7 @@ jobs:
           assert.ok(allowedBaseRefs.has(pr.base?.ref), 'manual dispatch PR base must be an explicitly approved Agent Runtime integration branch');
           assert.ok((pr.labels ?? []).some(label => label.name === 'agent-runtime'), 'manual dispatch PR must carry the agent-runtime label');
           assert.equal(pr.head?.sha, process.env.EXPECTED_SHA, 'manual dispatch must pin the exact current PR head SHA');
+          assert.equal(pr.head?.ref, 'fix/agent-runtime-main-reconciled-20261128', 'manual dispatch must target the exact protected Agent Runtime development branch');
           assert.match(pr.head?.ref ?? '', /^(feat|fix|security)\/[A-Za-z0-9._/-]+$/, 'PR head branch must be an approved development branch');
           console.log(JSON.stringify({ pull_request: pr.number, head_sha: pr.head.sha, head_ref: pr.head.ref, base_ref: pr.base.ref, state: pr.state }));
           NODE
