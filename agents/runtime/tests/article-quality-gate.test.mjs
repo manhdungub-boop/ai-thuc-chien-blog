@@ -111,6 +111,14 @@ describe("deterministic article quality gate", () => {
     expect(result.publication_authorized).toBe(false);
   });
 
+  it("does not count citations hidden inside HTML comments", () => {
+    const draft = validDraft();
+    draft.body_markdown = draft.body_markdown.replace(/\\[(1|2|3)\\]/g, (_, index) => "<!-- [" + index + "] -->");
+    const result = reviewArticleDraft(draft);
+    expect(result.issues.map(issue => issue.code)).toContain("missing_inline_citations");
+    expect(result.publication_authorized).toBe(false);
+  });
+
   it("does not count inline-code citation examples as article citations", () => {
     const draft = validDraft();
     draft.body_markdown = draft.body_markdown.replace(/\[(1|2|3)\]/g, "`[$1]`");
