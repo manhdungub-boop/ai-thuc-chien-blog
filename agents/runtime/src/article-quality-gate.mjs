@@ -71,7 +71,7 @@ export function reviewArticleDraft(draft) {
   const body = text(draft.body_markdown);
   const author = text(draft.author);
   const copyrightNotice = text(draft.copyright_notice);
-  const proseBody = removeFencedCode(body).replace(/<!--[\\s\S]*?-->/g, " ");
+  const proseBody = removeFencedCode(body).replace(/<!--[\s\S]*?-->/g, " ");
   const sections = [...proseBody.matchAll(/^#{2,3}\s+\S.+$/gm)];
   const plainBody = markdownText(proseBody);
   const words = plainBody ? plainBody.split(/\s+/).filter(Boolean).length : 0;
