@@ -1058,15 +1058,30 @@ const worker = {
               // matching Draft Store fence instead of overwriting its audit origin.
               try {
                 const control = await readStateStore(env, "/control");
-                if (error?.status === 409 && control?.control?.paused === true) {
+                if (control?.control?.paused === true) {
                   const synced = await syncDraftStoreControl(env, control.control);
                   draftStoreSync = {
                     ok: true, pre_fence_succeeded: true,
-                    emergency_pause_preserved: true,
+                    emergency_pause_preserved: error?.status === 409,
                     draft_store_version: synced.version,
                   };
                   pauseVerified = true;
+                } else if (control?.control?.paused === false &&
+                    Number.isSafeInteger(control.control.version) &&
+                    control.control.version === expectedStartVersion) {
+                  // The finish request may have failed before committing. Retry
+                  // once against the exact still-open version owned by this run.
+                  const retried = await finishOidcRuntimeControl(env, {
+                    actor,
+                    requestId: startRequestId,
+                    reason: "one-shot OIDC Preview E2E complete",
+                    expectedStartVersion,
+                  });
+                  draftStoreSync = retried.draftStoreSync;
+                  pauseVerified = retried.control?.paused === true;
                 } else {
+                  // A newer Resume or other versioned transition is authoritative.
+                  // Never overwrite it with cleanup from this older one-shot.
                   pauseVerified = false;
                 }
               } catch { pauseVerified = false; }
