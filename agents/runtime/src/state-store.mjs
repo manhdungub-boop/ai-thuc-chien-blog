@@ -813,9 +813,20 @@ if (url.pathname === "/task" && request.method === "GET") {
         }
         const freshInitialPause = current.version === 0 &&
           latestEvent === null;
+        const previousCleanupStart = latestEvent?.action === "pause"
+          ? readRow(this.sql,
+            "SELECT actor, reason, request_id FROM runtime_control_audit WHERE action = ? AND request_id = ? ORDER BY rowid DESC LIMIT 1",
+            "resume", latestEvent.request_id)
+          : null;
+        // A reserved reason is not proof of cleanup: the authenticated OIDC
+        // pause endpoint accepts caller text. Require the Pause to pair with
+        // the server-recorded one-shot Resume under the same request ID.
         const previousOneShotPause = latestEvent?.action === "pause" &&
           latestEvent.actor === body.actor &&
-          latestEvent.reason === "one-shot OIDC Preview E2E complete";
+          latestEvent.reason === "one-shot OIDC Preview E2E complete" &&
+          previousCleanupStart?.actor === body.actor &&
+          previousCleanupStart.reason === "one-shot OIDC Preview E2E" &&
+          previousCleanupStart.request_id === latestEvent.request_id;
         if (!freshInitialPause && !previousOneShotPause) {
           return { status: 409, body: { ok: false, error: "oidc_run_blocked_by_existing_pause" } };
         }
@@ -908,6 +919,27 @@ if (url.pathname === "/task" && request.method === "GET") {
         const updated = this.controlState(now);
         if (!updated.paused || updated.version !== version) {
           return { status: 409, body: { ok: false, error: "runtime_control_conflict", control: updated } };
+        }
+        // The one-shot task is keyed by this server-issued request ID. Cancel
+        // only its queued/running row in the same transaction that closes
+        // admission, clearing the lease so late heartbeats/completions are fenced.
+        const interruptedTask = readRow(this.sql,
+          "SELECT task_id, task_type, lease_generation FROM tasks WHERE idempotency_key = ? AND state IN ('queued','running') LIMIT 1",
+          "oidc-preview-e2e:" + body.requestId);
+        if (interruptedTask) {
+          this.sql.exec(
+            "UPDATE tasks SET state='cancelled', updated_at=?, terminal_at=?, error_code='oidc_run_interrupted', lease_owner=NULL, lease_expires_at=NULL, lease_max_expires_at=NULL, next_attempt_at=NULL, last_error_code='oidc_run_interrupted' WHERE task_id=? AND state IN ('queued','running')",
+            now, now, interruptedTask.task_id,
+          );
+          const cancelledTask = readRow(this.sql,
+            "SELECT state FROM tasks WHERE task_id = ?", interruptedTask.task_id);
+          if (cancelledTask?.state === "cancelled") {
+            this.audit(interruptedTask.task_id, "task.cancelled", now, {
+              taskType: interruptedTask.task_type,
+              leaseGeneration: interruptedTask.lease_generation,
+              reason: "oidc_run_interrupted",
+            });
+          }
         }
         this.sql.exec(
           "INSERT INTO runtime_control_audit (event_id, action, occurred_at, actor, reason, request_id) VALUES (?,?,?,?,?,?)",
