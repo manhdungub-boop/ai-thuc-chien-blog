@@ -956,6 +956,32 @@ test("one-shot execution deadlines fence late reserve, claim, heartbeat, and com
   });
 });
 
+test("OIDC one-shot cannot claim an unrelated operator Resume", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const operatorResume = await call(stub, "/control/resume", {
+      actor: "operator:manual",
+      requestId: crypto.randomUUID(),
+      expectedVersion: 0,
+      reason: "operator initiated resume",
+    });
+    assert.equal(operatorResume.status, 200);
+    assert.equal(operatorResume.body.control.paused, false);
+
+    const attemptedStart = await call(stub, "/control/oidc-run/start", {
+      actor: "github-actions:12345",
+      requestId: crypto.randomUUID(),
+      reason: "one-shot OIDC Preview E2E",
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
+      expectedVersion: 1,
+    });
+    assert.equal(attemptedStart.status, 409);
+    assert.equal(attemptedStart.body.error, "oidc_run_already_active");
+    const unchanged = await call(stub, "/control");
+    assert.equal(unchanged.body.control.paused, false);
+    assert.equal(unchanged.body.control.version, 1);
+  });
+});
+
 test("OIDC one-shot start allows only the initial pause or its own prior cleanup pause", async () => {
   await withRuntime({ resumeControl: false }, async ({ stub }) => {
     const actor = "github-actions:12345";
