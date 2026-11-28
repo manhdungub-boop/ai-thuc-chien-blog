@@ -1457,6 +1457,7 @@ function durableRunEnv() {
           return Response.json({ ok: false, error: "lease_fencing_conflict" }, { status: 409 });
         }
         task.state = body.status;
+        if (body.status === "succeeded" && body.result) task.result = body.result;
         delete task.lease;
         return Response.json({ ok: true, task });
       }
