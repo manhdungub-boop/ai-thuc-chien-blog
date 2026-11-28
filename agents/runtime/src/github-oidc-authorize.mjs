@@ -56,8 +56,10 @@ async function readReplayResponse(response) {
  * this function returns ok:true.
  *
  * The Worker uses this primitive for the dedicated OIDC Pause endpoint and the
- * separately pinned one-shot, read-only Preview task endpoint. It does not
- * authorize Resume, recovery, publishing, or arbitrary task execution.
+ * separately pinned one-shot, read-only Preview task endpoint. The one-shot
+ * route can invoke only the State Store's provenance-checked start gate; this
+ * primitive does not authorize general-purpose Resume, recovery, publishing,
+ * or arbitrary task execution.
  */
 export async function authorizeGitHubActionsOperator(token, {
   env = {},
