@@ -970,7 +970,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
       startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
       expectedVersion: 0,
     });
-    assert.equal(firstStart.status, 200);
+    assert.equal(firstStart.status, 200, JSON.stringify(firstStart.body));
     assert.equal(firstStart.body.resumed, true);
     assert.equal(firstStart.body.control.paused, false);
     assert.equal(firstStart.body.control.version, 1);
@@ -1147,7 +1147,7 @@ test("OIDC start rejects an expired start deadline before changing control state
       reason: "one-shot OIDC Preview E2E", expectedVersion: 0,
       startDeadlineAt: TEST_RUNTIME_NOW - 1,
     });
-    assert.equal(result.status, 408);
+    assert.equal(result.status, 408, JSON.stringify(result.body));
     assert.equal(result.body.error, "execution_deadline_exceeded");
     const state = await call(stub, "/control");
     assert.equal(state.body.control.paused, true);
