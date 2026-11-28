@@ -1206,7 +1206,7 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     jwks, expected: expectedOidcClaims, nowSeconds: now,
   });
   assert.equal(verifiedToken.ok, true, "test JWT must satisfy the exact route trust policy: " +
-    verifiedToken.error + " jwks=" + JSON.stringify(jwks));
+    verifiedToken.error + " claims=" + JSON.stringify(claims) + " expected=" + JSON.stringify(expectedOidcClaims));
   const env = {
     AGENT_OIDC_ENABLED: "true",
     AGENT_OIDC_RUN_ENABLED: "true",
