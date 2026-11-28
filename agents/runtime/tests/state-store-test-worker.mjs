@@ -428,8 +428,12 @@ export class TestAgentStateStore extends AgentStateStore {
         return jsonResponse({ ok: true, task: row, alarmAt: await this.ctx.storage.getAlarm() });
       }
       if (url.pathname === "/__test/fire-alarm" && request.method === "POST") {
-        await this.alarm();
-        return jsonResponse({ ok: true, alarmAt: await this.ctx.storage.getAlarm() });
+        try {
+          await this.alarm();
+          return jsonResponse({ ok: true, alarmAt: await this.ctx.storage.getAlarm() });
+        } catch {
+          return jsonResponse({ ok: false, error: "alarm_retry_required" }, 503);
+        }
       }
       if (url.pathname === "/__test/arm-next-alarm-schedule-failure" && request.method === "POST") {
         this.failNextAlarmSchedule = true;
