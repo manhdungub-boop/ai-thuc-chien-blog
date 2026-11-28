@@ -314,43 +314,63 @@ async function writeStateStore(env, pathname, payload) {
   return body;
 }
 
-export async function runWithLeaseHeartbeat(work, heartbeat, intervalMs = 10_000) {
+export async function runWithLeaseHeartbeat(work, heartbeat, intervalMs = 10_000, externalSignal) {
   if (typeof work !== "function" || typeof heartbeat !== "function" ||
-      !Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 120_000) {
+      !Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 120_000 ||
+      (externalSignal !== undefined && (!externalSignal || typeof externalSignal.addEventListener !== "function" ||
+        typeof externalSignal.aborted !== "boolean"))) {
     throw new Error("lease_heartbeat_configuration_invalid");
   }
   const controller = new AbortController();
   let finished = false;
   let heartbeatFailed = false;
+  let resolveAbort;
+  const abortPromise = new Promise((resolve) => { resolveAbort = resolve; });
+  const notifyAbort = () => resolveAbort();
+  controller.signal.addEventListener("abort", notifyAbort, { once: true });
+  const abortFromCaller = () => {
+    if (!finished && !controller.signal.aborted) {
+      controller.abort(externalSignal.reason ?? new Error("task_execution_aborted"));
+    }
+  };
+  if (externalSignal?.aborted) abortFromCaller();
+  else externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
+
   const workPromise = Promise.resolve().then(() => work(controller.signal)).then(
     (value) => { finished = true; return value; },
     (error) => { finished = true; throw error; },
   );
-  while (!finished) {
-    let timer;
-    await Promise.race([
-      workPromise.then(() => undefined, () => undefined),
-      new Promise((resolve) => { timer = setTimeout(resolve, intervalMs); }),
-    ]);
-    if (timer !== undefined) clearTimeout(timer);
-    if (finished) break;
-    try {
-      await heartbeat();
-    } catch {
-      heartbeatFailed = true;
-      controller.abort(new Error("task_lease_heartbeat_unavailable"));
-      break;
+  try {
+    while (!finished && !controller.signal.aborted) {
+      let timer;
+      await Promise.race([
+        workPromise.then(() => undefined, () => undefined),
+        abortPromise,
+        new Promise((resolve) => { timer = setTimeout(resolve, intervalMs); }),
+      ]);
+      if (timer !== undefined) clearTimeout(timer);
+      if (finished || controller.signal.aborted) break;
+      try {
+        await heartbeat();
+      } catch {
+        heartbeatFailed = true;
+        controller.abort(new Error("task_lease_heartbeat_unavailable"));
+        break;
+      }
     }
+    if (controller.signal.aborted) {
+      // Do not let the dispatcher or the OIDC cleanup finish while a cooperative
+      // adapter is still unwinding an in-flight source read.
+      try { await workPromise; } catch {}
+      if (heartbeatFailed) throw new Error("task_lease_heartbeat_unavailable");
+      throw controller.signal.reason ?? new Error("task_execution_aborted");
+    }
+    return await workPromise;
+  } finally {
+    externalSignal?.removeEventListener?.("abort", abortFromCaller);
+    controller.signal.removeEventListener("abort", notifyAbort);
   }
-  if (heartbeatFailed) {
-    // Work adapters must honor the signal before each source read/side effect.
-    // Wait for cooperative cleanup before returning control to the dispatcher.
-    try { await workPromise; } catch {}
-    throw new Error("task_lease_heartbeat_unavailable");
-  }
-  return await workPromise;
 }
-
 async function readBoundedJson(response) {
   const parsed = await readBoundedJsonBody(response, MAX_INTERNAL_RESPONSE_BYTES);
   if (!parsed.ok) {
@@ -792,25 +812,17 @@ const worker = {
           // This fixed read-only review is capped at 18 seconds, leaving time
           // for durable Pause and verification within the post-disconnect window.
           const runDeadlineMs = 18_000;
-          let timeoutId;
           const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ tasks: [validation.task] }),
             signal: AbortSignal.timeout(runDeadlineMs),
           }), env, INTERNAL_OIDC_RUN);
-          let runResponse;
-          try {
-            runResponse = await Promise.race([
-              runPromise,
-              new Promise((resolve) => { timeoutId = setTimeout(() => resolve(null), runDeadlineMs); }),
-            ]);
-          } finally {
-            if (timeoutId !== undefined) clearTimeout(timeoutId);
-          }
-          if (!runResponse) {
-            response = json({ ok: false, error: "oidc_run_execution_timeout" }, 503);
-          } else if (!runResponse.ok) {
+          // Await the request after its timeout signal fires. /run propagates
+          // request.signal to its lease-owned adapter and waits for cooperative
+          // cancellation before returning, so Pause cannot race abandoned work.
+          const runResponse = await runPromise;
+          if (!runResponse.ok) {
             response = runResponse;
           } else {
             let runResult;
@@ -1161,6 +1173,7 @@ const worker = {
               leaseGeneration: lease.generation,
             }),
             LEASE_HEARTBEAT_INTERVAL_MS,
+            request.signal,
           );
           const item = report.items[0];
           const result = safeReviewResult(item);
