@@ -291,7 +291,7 @@ export class AgentStateStore {
           version = { value: "7" };
         }
         if (version.value === "7") {
-          this.sql.exec("CREATE TABLE oidc_run_cancellations (request_id TEXT PRIMARY KEY, actor TEXT NOT NULL, cancelled_at INTEGER NOT NULL CHECK (cancelled_at >= 0))");
+          this.sql.exec("CREATE TABLE IF NOT EXISTS oidc_run_cancellations (request_id TEXT PRIMARY KEY, actor TEXT NOT NULL, cancelled_at INTEGER NOT NULL CHECK (cancelled_at >= 0))");
           this.sql.exec("UPDATE runtime_meta SET value = '8' WHERE key = 'schema_version'");
           version = { value: "8" };
         }
