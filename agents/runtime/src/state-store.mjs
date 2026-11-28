@@ -324,6 +324,15 @@ export class AgentStateStore {
         if (result.status === 200) await this.scheduleRecoveryAlarm(this.requestTime(request));
         return jsonResponse(result.body, result.status);
       }
+      if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+        const parsedBody = await readBoundedControlJson(request, 2048);
+        if (!parsedBody.ok) {
+          return jsonResponse({ ok: false, error: parsedBody.status === 413 ? "request_body_too_large" : "request_invalid" }, parsedBody.status);
+        }
+        const result = this.finishOidcRun(parsedBody.value, this.requestTime(request));
+        if (result.status === 200) await this.scheduleRecoveryAlarm(this.requestTime(request));
+        return jsonResponse(result.body, result.status);
+      }
       if ((url.pathname === "/control/pause" || url.pathname === "/control/resume") && request.method === "POST") {
         const parsedBody = await readBoundedControlJson(request, 16 * 1024);
         if (!parsedBody.ok) {
@@ -751,11 +760,13 @@ if (url.pathname === "/task" && request.method === "GET") {
 
   startOidcRun(body, now) {
     if (!isObject(body) ||
-        Object.keys(body).some((key) => !["actor", "requestId", "reason", "expectedVersion"].includes(key)) ||
+        Object.keys(body).some((key) => !["actor", "requestId", "reason", "expectedVersion", "startDeadlineAt"].includes(key)) ||
         typeof body.actor !== "string" || !/^github-actions:[0-9]{1,20}$/.test(body.actor) ||
         typeof body.requestId !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(body.requestId) ||
         body.reason !== "one-shot OIDC Preview E2E" ||
-        !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0) {
+        !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0 ||
+        !Number.isSafeInteger(body.startDeadlineAt) || body.startDeadlineAt <= now ||
+        body.startDeadlineAt > now + 5_000) {
       return { status: 400, body: { ok: false, error: "oidc_run_start_request_invalid" } };
     }
     if (this.env.AGENT_ENABLED !== "true" || this.env.AGENT_PAUSED !== "false") {
@@ -763,6 +774,13 @@ if (url.pathname === "/task" && request.method === "GET") {
     }
     try {
       return this.ctx.storage.transactionSync(() => {
+        const cancelled = readRow(this.sql,
+          "SELECT event_id FROM runtime_control_audit WHERE action = ? AND request_id = ? LIMIT 1",
+          "oidc_start_cancelled", body.requestId);
+        if (cancelled) return { status: 409, body: { ok: false, error: "oidc_run_start_cancelled" } };
+        if (now >= body.startDeadlineAt) {
+          return { status: 408, body: { ok: false, error: "execution_deadline_exceeded" } };
+        }
         const current = readRow(this.sql,
           "SELECT paused, changed_at, version FROM runtime_control WHERE singleton_id = 1");
         if (!current) return { status: 503, body: { ok: false, error: "runtime_control_unavailable" } };
@@ -785,7 +803,8 @@ if (url.pathname === "/task" && request.method === "GET") {
         if (current.version !== body.expectedVersion) {
           return { status: 409, body: { ok: false, error: "runtime_control_version_conflict" } };
         }
-        const freshInitialPause = current.version === 0 && latestEvent === null;
+        const freshInitialPause = current.version === 0 &&
+          (latestEvent === null || latestEvent.action === "oidc_start_cancelled");
         const previousOneShotPause = latestEvent?.action === "pause" &&
           latestEvent.actor === body.actor &&
           latestEvent.reason === "one-shot OIDC Preview E2E complete";
@@ -820,6 +839,74 @@ if (url.pathname === "/task" && request.method === "GET") {
           crypto.randomUUID(), "resume", now, body.actor, body.reason, body.requestId,
         );
         return { status: 200, body: { ok: true, resumed: true, control: updated } };
+      });
+    } catch {
+      return { status: 503, body: { ok: false, error: "runtime_control_unavailable" } };
+    }
+  }
+
+  finishOidcRun(body, now) {
+    if (!isObject(body) ||
+        Object.keys(body).some((key) => !["actor", "requestId", "reason", "expectedStartVersion"].includes(key)) ||
+        typeof body.actor !== "string" || !/^github-actions:[0-9]{1,20}$/.test(body.actor) ||
+        typeof body.requestId !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(body.requestId) ||
+        body.reason !== "one-shot OIDC Preview E2E complete" ||
+        !Number.isSafeInteger(body.expectedStartVersion) || body.expectedStartVersion < 1) {
+      return { status: 400, body: { ok: false, error: "oidc_run_finish_request_invalid" } };
+    }
+    try {
+      return this.ctx.storage.transactionSync(() => {
+        const current = readRow(this.sql,
+          "SELECT paused, changed_at, version FROM runtime_control WHERE singleton_id = 1");
+        if (!current) return { status: 503, body: { ok: false, error: "runtime_control_unavailable" } };
+        const startEvent = readRow(this.sql,
+          "SELECT action, actor, reason, request_id FROM runtime_control_audit WHERE action = ? AND request_id = ? ORDER BY rowid DESC LIMIT 1",
+          "resume", body.requestId);
+        const ownsStart = startEvent?.actor === body.actor &&
+          startEvent.reason === "one-shot OIDC Preview E2E";
+
+        if (current.paused === 1) {
+          // Preserve any emergency/operator pause. If this request never
+          // committed Resume, record a cancellation tombstone so a delayed
+          // start cannot open admission after cleanup has returned.
+          if (!startEvent) {
+            const cancelled = readRow(this.sql,
+              "SELECT event_id FROM runtime_control_audit WHERE action = ? AND request_id = ? LIMIT 1",
+              "oidc_start_cancelled", body.requestId);
+            if (!cancelled) {
+              this.sql.exec(
+                "INSERT INTO runtime_control_audit (event_id, action, occurred_at, actor, reason, request_id) VALUES (?,?,?,?,?,?)",
+                crypto.randomUUID(), "oidc_start_cancelled", now, body.actor,
+                "one-shot OIDC start cancelled before commit", body.requestId,
+              );
+            }
+          }
+          return { status: 200, body: { ok: true, changed: false, preservedPause: true, control: this.controlState(now) } };
+        }
+
+        const latestEvent = readRow(this.sql,
+          "SELECT action, actor, reason, request_id FROM runtime_control_audit ORDER BY rowid DESC LIMIT 1");
+        if (!ownsStart || current.version !== body.expectedStartVersion ||
+            latestEvent?.action !== "resume" || latestEvent.actor !== body.actor ||
+            latestEvent.request_id !== body.requestId ||
+            latestEvent.reason !== "one-shot OIDC Preview E2E") {
+          return { status: 409, body: { ok: false, error: "oidc_run_ownership_lost", control: this.controlState(now) } };
+        }
+
+        const version = current.version + 1;
+        this.sql.exec(
+          "UPDATE runtime_control SET paused = 1, changed_at = ?, version = ? WHERE singleton_id = 1 AND paused = 0 AND version = ?",
+          now, version, current.version,
+        );
+        const updated = this.controlState(now);
+        if (!updated.paused || updated.version !== version) {
+          return { status: 409, body: { ok: false, error: "runtime_control_conflict", control: updated } };
+        }
+        this.sql.exec(
+          "INSERT INTO runtime_control_audit (event_id, action, occurred_at, actor, reason, request_id) VALUES (?,?,?,?,?,?)",
+          crypto.randomUUID(), "pause", now, body.actor, body.reason, body.requestId,
+        );
+        return { status: 200, body: { ok: true, changed: true, control: updated } };
       });
     } catch {
       return { status: 503, body: { ok: false, error: "runtime_control_unavailable" } };
