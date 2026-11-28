@@ -91,11 +91,15 @@ export function heartbeatLease(row, {
 export function recoverExpiredLease(row, {
   now,
   retryDelayMs,
+  maxAttempts = DEFAULT_MAX_ATTEMPTS,
 } = {}) {
   if (!row || row.state !== "running") return reject("task_not_running");
   if (!validInteger(now) || !validInteger(row.lease_expires_at) ||
       !validInteger(row.attempt_count, 1) || !validInteger(row.max_attempts, 1) ||
       !validInteger(row.lease_generation, 1)) return reject("lease_state_invalid");
+  if (!validInteger(maxAttempts, 1) || maxAttempts > HARD_MAX_ATTEMPTS) {
+    return reject("lease_policy_invalid");
+  }
   if (row.lease_expires_at > now) return reject("lease_not_expired");
   const effectiveRetryDelayMs = retryDelayMs === undefined
     ? retryDelayForAttempt(row.attempt_count)
@@ -110,7 +114,7 @@ export function recoverExpiredLease(row, {
     updated_at: now,
     last_error_code: "lease_expired",
   };
-  if (row.attempt_count >= row.max_attempts) {
+  if (row.attempt_count >= Math.min(row.max_attempts, maxAttempts)) {
     return {
       ok: true,
       outcome: "failed",
