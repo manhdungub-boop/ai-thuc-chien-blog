@@ -71,7 +71,7 @@ function splitProseAssertions(markdown) {
 }
 
 function normalizeClaimText(value) {
-  return removeInlineCodeSpans(String(value ?? ""))
+  return String(value ?? "")
     .replace(/(^|[^\p{L}\p{N}])([+\-−–])(?=[\s*_]*\d)/gu, (_, prefix, sign) => prefix + (sign === "+" ? " plus " : " minus "))
     .replace(/(?<=\d)\s*%/gu, " percent")
     .replace(/(?<=\d)\s*‰/gu, " per mille")
