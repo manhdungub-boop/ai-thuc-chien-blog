@@ -86,7 +86,7 @@ This internal endpoint is only the replay-ledger primitive; it does not verify J
 
 ## One-shot OIDC run fencing — PR #415 follow-up
 
-Current isolated branch head: `8c9db336686ba7c64fe480673df6955c4267eb86`. These changes are source-only and have not been deployed to Preview or Production.
+These changes are source-only on the PR #415 feature branch; the exact current commit is shown by the PR head. They have not been deployed to Preview or Production.
 
 - The one-shot OIDC route uses a dedicated transactional State Store start gate. It may resume only the fresh initial version-0 Pause with no control audit, or a prior one-shot cleanup Pause recorded by the same trusted GitHub Actions actor. An already-unpaused state is accepted only when no other OIDC one-shot is active. Any operator or circuit-breaker Pause blocks the start with `oidc_run_blocked_by_existing_pause`; an operator may explicitly Resume it through the separately authenticated control route.
 - The start transaction checks the observed control version, pause provenance, active-run audit and per-actor rate limit atomically. Repeating the same request ID is idempotent; a different one-shot cannot overlap an active OIDC run. Cleanup reads the current durable control: if already paused, it only synchronizes the Draft Store and preserves the existing pause audit; otherwise it issues a version-checked Pause. A newer operator/circuit-breaker Pause is never overwritten.
