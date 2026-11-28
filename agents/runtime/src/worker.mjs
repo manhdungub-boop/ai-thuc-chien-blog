@@ -615,15 +615,23 @@ async function pauseRuntimeControl(env, body) {
 async function finishOidcRuntimeControl(env, body) {
   // Close admission in the authoritative State Store first. A Draft Store
   // pre-fence must never block this durable, ownership-checked transition.
-  let finishResult;
   try {
-    finishResult = await writeStateStore(env, "/control/oidc-run/finish", body, { timeoutMs: 2_500 });
+    await writeStateStore(env, "/control/oidc-run/finish", body, { timeoutMs: 2_500 });
   } catch (error) {
-    // The finish may have committed before a response was lost, or a newer
-    // operator transition may have won. Reconcile only to the authoritative
-    // snapshot, best-effort, and never replace the original State Store error.
+    // The finish may have committed before its response was lost, or a newer
+    // operator Pause may have won. A verified paused snapshot plus a successful
+    // Draft Store sync is sufficient proof that cleanup completed safely.
     try {
       const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+      if (latest?.control?.paused === true) {
+        const synced = await syncDraftStoreControl(env, latest.control);
+        return {
+          ok: true,
+          preservedPause: true,
+          control: latest.control,
+          draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+        };
+      }
       if (latest?.control) await syncDraftStoreControl(env, latest.control);
     } catch {}
     throw error;
@@ -635,9 +643,6 @@ async function finishOidcRuntimeControl(env, body) {
     throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
   }
   const synced = await syncDraftStoreControl(env, latest.control);
-  if (finishResult?.ok !== true) {
-    throw Object.assign(new Error("oidc_run_finish_failed"), { status: 503 });
-  }
   return {
     ok: true,
     control: latest.control,
@@ -929,11 +934,15 @@ const worker = {
               observedControl.control.version < 0) {
             return json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
           }
-          // The State Store transaction allows only a fresh initial Pause,
-          // a prior OIDC cleanup Pause by this exact actor, or an already
-          // operator-resumed state. Emergency pauses remain authoritative.
+          // The State Store transaction allows only a fresh initial Pause or
+          // a prior cleanup Pause paired to its server-recorded OIDC start.
+          // Operator and circuit-breaker transitions remain authoritative.
           startRequestId = requestId();
           expectedStartVersion = observedControl.control.version + 1;
+          const oneShotTask = {
+            ...validation.task,
+            idempotencyKey: "oidc-preview-e2e:" + startRequestId,
+          };
           let startResult;
           try {
             startResult = await writeStateStore(env, "/control/oidc-run/start", {
@@ -978,7 +987,7 @@ const worker = {
             const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ tasks: [validation.task], deadlineAt }),
+              body: JSON.stringify({ tasks: [oneShotTask], deadlineAt }),
               signal: runAbort.signal,
             }), env, INTERNAL_OIDC_RUN);
             // Caller disconnect and the fixed deadline both cancel the same
@@ -1043,7 +1052,7 @@ const worker = {
                 expectedStartVersion,
               });
               draftStoreSync = pauseResult.draftStoreSync;
-              pauseVerified = pauseResult.control?.paused === true && !pauseResult.ownershipLost;
+              pauseVerified = pauseResult.control?.paused === true;
             } catch (error) {
               // If a newer emergency Pause won, preserve it and verify its
               // matching Draft Store fence instead of overwriting its audit origin.
