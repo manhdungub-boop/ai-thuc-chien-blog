@@ -380,6 +380,17 @@ describe("AgentDraftStore Durable Object", () => {
     expect(await store.createDraft("draft-review-0011", draft))
       .toEqual({ accepted: false, reason: "invalid_claim_evidence_url" });
   });
+  it("enforces the four-source evidence limit across all claims at admission", async () => {
+    const draft = validDraft();
+    draft.claims = [
+      { claim_id: "claim-union-1", claim: "First claim", evidence_urls: ["https://evidence.example/a", "https://evidence.example/b"], citation_indices: [1, 2] },
+      { claim_id: "claim-union-2", claim: "Second claim", evidence_urls: ["https://evidence.example/a", "https://evidence.example/c"], citation_indices: [1, 2] },
+      { claim_id: "claim-union-3", claim: "Third claim", evidence_urls: ["https://evidence.example/d", "https://evidence.example/e"], citation_indices: [1, 2] }
+    ];
+    expect(await store.createDraft("draft-evidence-union-limit", draft))
+      .toEqual({ accepted: false, reason: "claim_evidence_source_limit_exceeded" });
+  });
+
   it("rejects oversized evidence-review payloads before fingerprint verification or storage", async () => {
     const draft = validDraft();
     draft.claims = [{
