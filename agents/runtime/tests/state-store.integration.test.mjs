@@ -1231,6 +1231,49 @@ test("OIDC finish cancels only its request-owned running task and fences the lea
   });
 });
 
+test("OIDC finish cancels its queued task when an operator Pause wins before claim", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const actor = "github-actions:12345";
+    const requestId = crypto.randomUUID();
+    const started = await call(stub, "/control/oidc-run/start", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0, startDeadlineAt: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(started.status, 200);
+    const created = await call(stub, "/reserve", { task: {
+      type: "content.review",
+      idempotencyKey: "oidc-preview-e2e:" + requestId,
+      payload: { articlePath: "articles/demo-article.html" },
+    } });
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+
+    const operatorRequestId = crypto.randomUUID();
+    const operatorPause = await call(stub, "/control/pause", {
+      actor: "operator-admin", requestId: operatorRequestId,
+      reason: "operator emergency stop", expectedVersion: started.body.control.version,
+    });
+    assert.equal(operatorPause.status, 200);
+    const finished = await call(stub, "/control/oidc-run/finish", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.body.preservedPause, true);
+
+    const persisted = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(persisted.status, 200);
+    assert.equal(persisted.body.task.state, "cancelled");
+    const control = await call(stub, "/control");
+    assert.equal(control.body.control.paused, true);
+    assert.equal(control.body.control.version, operatorPause.body.control.version);
+    const audit = await call(stub, "/control/audit");
+    assert.equal(audit.status, 200);
+    assert.equal(audit.body.events.at(-1).actor, "operator-admin");
+    assert.equal(audit.body.events.at(-1).reason, "operator emergency stop");
+  });
+});
+
 test("OIDC finish atomically cancels a start that has not committed", async () => {
   await withRuntime({ resumeControl: false }, async ({ stub }) => {
     const actor = "github-actions:12345";
