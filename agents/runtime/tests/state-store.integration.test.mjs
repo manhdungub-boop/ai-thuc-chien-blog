@@ -1088,7 +1088,7 @@ test("OIDC one-shot start cannot bypass a circuit-breaker pause", async () => {
   });
 });
 
-test("OIDC one-shot start accepts a durable Resume explicitly performed by an operator", async () => {
+test("OIDC one-shot start rejects a durable Resume performed outside the OIDC run", async () => {
   await withRuntime({ resumeControl: false }, async ({ stub }) => {
     const resumed = await call(stub, "/control/resume", {
       actor: "operator-approved",
@@ -1104,9 +1104,11 @@ test("OIDC one-shot start accepts a durable Resume explicitly performed by an op
       startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: resumed.body.control.version,
     });
-    assert.equal(started.status, 200);
-    assert.equal(started.body.resumed, false);
-    assert.equal(started.body.control.paused, false);
+    assert.equal(started.status, 409);
+    assert.equal(started.body.error, "oidc_run_already_active");
+    const state = await call(stub, "/control");
+    assert.equal(state.body.control.paused, false);
+    assert.equal(state.body.control.version, resumed.body.control.version);
   });
 });
 
