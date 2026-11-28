@@ -1542,6 +1542,8 @@ test("run reserves, claims, reviews, and completes durable read-only tasks", asy
       { state: "succeeded", duplicate: true },
       { state: "succeeded", duplicate: true },
     ]);
+    assert.deepEqual(repeatedBody.items.map(item => item.result?.status), ["pass", "pass"],
+      "successful idempotent retries must retain the stored review result");
     assert.equal(calls.length, 8);
     assert.deepEqual(calls.slice(6).map((call) => new URL(call.url).pathname), ["/reserve", "/reserve"],
       "completed idempotent tasks must not be claimed or executed again");
