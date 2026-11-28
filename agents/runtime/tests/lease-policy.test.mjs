@@ -128,12 +128,35 @@ test("expired lease uses the bounded exponential retry schedule", () => {
     const result = recoverExpiredLease(running({
       attempt_count: attempt,
       max_attempts: 5,
-    }), { now: 5000 });
+    }), { now: 5000, maxAttempts: 5 });
     assert.equal(result.ok, true);
     assert.equal(result.outcome, "requeued");
     assert.equal(result.fields.next_attempt_at, 5000 + delay);
   }
   assert.deepEqual(LEASE_POLICY_LIMITS.retryBackoffMs, schedule.map(([, delay]) => delay));
+});
+
+test("recovery uses the same default attempt ceiling as claim", () => {
+  const claim = claimQueuedTask(queued({ max_attempts: 5 }), {
+    now: 1000, leaseOwner: OWNER_A,
+  });
+  assert.equal(claim.ok, true);
+  assert.equal(claim.fields.attempt_count, 1);
+
+  const atDefaultLimit = recoverExpiredLease(running({
+    attempt_count: 3,
+    max_attempts: 5,
+  }), { now: 5000 });
+  assert.equal(atDefaultLimit.ok, true);
+  assert.equal(atDefaultLimit.outcome, "failed");
+  assert.equal(atDefaultLimit.fields.error_code, "lease_expired_max_attempts");
+
+  const belowDefaultLimit = recoverExpiredLease(running({
+    attempt_count: 2,
+    max_attempts: 5,
+  }), { now: 5000 });
+  assert.equal(belowDefaultLimit.ok, true);
+  assert.equal(belowDefaultLimit.outcome, "requeued");
 });
 
 test("expired lease at max attempts becomes terminal and cannot be retried", () => {
