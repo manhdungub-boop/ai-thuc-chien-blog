@@ -78,6 +78,25 @@ describe("read-only AI Bank release discovery", () => {
     expect(result.catalog_candidates.every(item => item.latest_release.published_at >= startAt)).toBe(true);
   });
 
+  it("filters releases beyond the candidate timestamp tolerance before batching", async () => {
+    const result = await discoverAiBankReleaseSignals({
+      now: NOW,
+      fetchImpl: async url => {
+        const source = AI_BANK_RELEASE_SOURCES.find(item => item.feed === url);
+        const future = feedFor(source, "2026-11-18T12:06:00.000Z")
+          .replace("v1.2.3", "v9.9.9");
+        const eligible = feedFor(source, "2026-11-18T12:04:00.000Z")
+          .replace("v1.2.3", "v1.2.4");
+        return new Response("<feed>" + future.replace("<feed>", "").replace("</feed>", "") +
+          eligible.replace("<feed>", "").replace("</feed>", "") + "</feed>", { status: 200 });
+      }
+    });
+
+    expect(result.signal_count).toBe(10);
+    expect(result.latest_signals.every(item => item.published_at === "2026-11-18T12:04:00.000Z")).toBe(true);
+    expect(result.catalog_candidates.every(item => item.latest_release.published_at === "2026-11-18T12:04:00.000Z")).toBe(true);
+  });
+
   it("fails closed for an invalid persisted start cursor before requesting feeds", async () => {
     let requests = 0;
     let failure;
