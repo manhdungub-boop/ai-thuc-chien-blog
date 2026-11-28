@@ -293,7 +293,7 @@ test("dead-letter inspection returns bounded failed-task metadata with stable cu
       taskId, actor: "integration-test", requestId: crypto.randomUUID(),
     });
     async function failAfterLeaseRetries(id, start) {
-      const created = await call(stub, "/reserve", task(id));
+      const created = await call(stub, "/reserve", task(id), { "x-test-now": new Date(start).toISOString() });
       const taskId = created.body.task.taskId;
       const first = await call(stub, "/claim", { taskId }, { "x-test-now": new Date(start).toISOString() });
       assert.equal(first.status, 200);
