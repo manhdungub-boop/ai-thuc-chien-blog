@@ -235,6 +235,27 @@ test("lease heartbeat aborts cooperative work immediately when renewal is denied
   assert.equal(observedAbort, true, "the active work adapter must receive the abort signal");
 });
 
+test("lease heartbeat propagates caller cancellation and waits for cooperative cleanup", async () => {
+  const caller = new AbortController();
+  let cleanupFinished = false;
+  const pending = runWithLeaseHeartbeat(
+    (signal) => new Promise((_, reject) => {
+      signal.addEventListener("abort", () => {
+        setTimeout(() => {
+          cleanupFinished = true;
+          reject(signal.reason);
+        }, 5);
+      }, { once: true });
+    }),
+    async () => {},
+    1_000,
+    caller.signal,
+  );
+  caller.abort(new Error("caller_disconnected"));
+  await assert.rejects(pending, (error) => error.message === "caller_disconnected");
+  assert.equal(cleanupFinished, true, "the protected operation waits for adapter cleanup");
+});
+
 test("lease heartbeat fails closed when renewal fails", async () => {
   await assert.rejects(
     runWithLeaseHeartbeat(
