@@ -32,6 +32,23 @@ const INTERNAL_OIDC_RUN = Symbol("internal-oidc-run");
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: SECURITY_HEADERS });
 }
+
+/**
+ * Register the lifetime promise with the Workers execution context before
+ * starting protected work. The operation itself must be bounded and cleanup
+ * must remain durable and idempotent.
+ */
+export function registerProtectedExecution(context, operation) {
+  if (typeof context?.waitUntil !== "function" || typeof operation !== "function") return null;
+  let resolveLifetime;
+  const lifetime = new Promise((resolve) => { resolveLifetime = resolve; });
+  try { context.waitUntil(lifetime); } catch { return null; }
+  Promise.resolve().then(operation).then(
+    (result) => resolveLifetime(result),
+    () => resolveLifetime(json({ ok: false, error: "protected_execution_unavailable" }, 503)),
+  );
+  return lifetime;
+}
 function isEnabled(value) { return value === "true"; }
 
 const SAFE_TASK_TYPES = new Set(["content.review", "ai_bank.candidate_review", "seo.audit"]);
@@ -745,139 +762,126 @@ const worker = {
         return json({ ok: false, error: "github_oidc_token_invalid" }, 401);
       }
 
-      // Resume the Durable Object's independent admission latch only after exact
-      // GitHub OIDC authorization. This route is task- and workflow-allowlisted,
-      // and the latch is paused again in finally before any result is returned.
-      const actor = "github-actions:" + authorized.identity.actorId;
-      const requestId = () => crypto.randomUUID();
-      let response = null;
-      let pauseVerified = true;
-      let draftStoreSync = { ok: true, pre_fence_succeeded: true };
-      let resumeWasRequested = false;
-      let resumeRejectedConflict = false;
-      try {
-        let observedControl;
-        try {
-          observedControl = await readStateStore(env, "/control");
-        } catch {
-          return json({ ok: false, error: "oidc_run_control_state_unavailable" }, 503);
-        }
-        if (observedControl?.control?.paused !== true ||
-            !Number.isSafeInteger(observedControl.control.version) ||
-            observedControl.control.version < 0) {
-          return json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
-        }
-        resumeWasRequested = true;
-        pauseVerified = false;
-        await writeStateStore(env, "/control/resume", {
-          actor,
-          requestId: requestId(),
-          reason: "one-shot OIDC Preview E2E",
-          expectedVersion: observedControl.control.version,
-        });
 
-        // The private symbol cannot be supplied by an HTTP caller. It authorizes
-        // exactly this in-process handoff to the existing leased /run implementation.
-        const runResponse = await worker.fetch(new Request("https://agent-runtime.internal/run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tasks: [validation.task] }),
-        }), env, INTERNAL_OIDC_RUN);
-        if (!runResponse.ok) {
-          response = runResponse;
-        } else {
-          let runResult;
-          try {
-            runResult = await readBoundedJson(runResponse);
-          } catch {
-            response = json({ ok: false, error: "oidc_run_result_invalid" }, 503);
+      // Register lifetime protection before reading control state or issuing
+      // Resume. This promise owns Resume, the one-shot read-only task, and Pause.
+      const protectedExecution = registerProtectedExecution(context, async () => {
+        const actor = "github-actions:" + authorized.identity.actorId;
+        const requestId = () => crypto.randomUUID();
+        let response = null;
+        let pauseVerified = true;
+        let draftStoreSync = { ok: true, pre_fence_succeeded: true };
+        let resumeWasRequested = false;
+        let resumeRejectedConflict = false;
+        try {
+          let observedControl;
+          try { observedControl = await readStateStore(env, "/control"); }
+          catch { return json({ ok: false, error: "oidc_run_control_state_unavailable" }, 503); }
+          if (observedControl?.control?.paused !== true ||
+              !Number.isSafeInteger(observedControl.control.version) ||
+              observedControl.control.version < 0) {
+            return json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
           }
-          if (response === null) {
-            const item = runResult?.items?.[0];
-            if (runResult?.ok !== true || runResult?.summary?.total !== 1 ||
-                runResult?.summary?.succeeded !== 1 || item?.state !== "succeeded" ||
-                typeof item.taskId !== "string" || item.result?.taskType !== "content.review") {
-              const diagnosticCode = isSafeOidcDiagnosticCode(item?.diagnosticCode)
-                ? item.diagnosticCode : undefined;
-              response = json({ ok: false, error: "oidc_run_not_succeeded",
-                ...(diagnosticCode ? { diagnosticCode } : {}) }, 503);
-            } else {
-              try {
-                const persisted = await readStateStore(env, "/task?id=" + encodeURIComponent(item.taskId));
-                const taskAudit = await readStateStore(env, "/task-audit?taskId=" + encodeURIComponent(item.taskId));
-                const eventTypes = ["task.queued", "task.claimed", "task.succeeded"];
-                const observedTypes = Array.isArray(taskAudit?.events)
-                  ? taskAudit.events.filter(event => event && typeof event.eventType === "string").map(event => event.eventType)
-                  : [];
-                const auditEvents = Object.fromEntries(eventTypes.map(eventType => [
-                  eventType,
-                  { taskId: item.taskId, count: observedTypes.filter(type => type === eventType).length },
-                ]));
-                const auditVerified = taskAudit?.taskId === item.taskId &&
-                  eventTypes.every(eventType => auditEvents[eventType].count >= 1);
-                if (persisted?.task?.taskId !== item.taskId || persisted.task.state !== "succeeded" ||
-                    persisted.task.type !== "content.review" || !persisted.task.result ||
-                    persisted.task.result.taskType !== "content.review" || !auditVerified) {
-                  response = json({ ok: false, error: "oidc_run_persistence_verification_failed" }, 503);
-                } else {
-                  response = json({
-                    ...runResult,
-                    persistence: {
-                      verified: true,
-                      taskId: item.taskId,
-                      state: persisted.task.state,
-                      auditEvents,
-                    },
-                  });
+          resumeWasRequested = true;
+          pauseVerified = false;
+          await writeStateStore(env, "/control/resume", {
+            actor, requestId: requestId(), reason: "one-shot OIDC Preview E2E",
+            expectedVersion: observedControl.control.version,
+          });
+
+          // This fixed read-only review is capped at 18 seconds, leaving time
+          // for durable Pause and verification within the post-disconnect window.
+          const runDeadlineMs = 18_000;
+          let timeoutId;
+          const runPromise = worker.fetch(new Request("https://agent-runtime.internal/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tasks: [validation.task] }),
+            signal: AbortSignal.timeout(runDeadlineMs),
+          }), env, INTERNAL_OIDC_RUN);
+          let runResponse;
+          try {
+            runResponse = await Promise.race([
+              runPromise,
+              new Promise((resolve) => { timeoutId = setTimeout(() => resolve(null), runDeadlineMs); }),
+            ]);
+          } finally {
+            if (timeoutId !== undefined) clearTimeout(timeoutId);
+          }
+          if (!runResponse) {
+            response = json({ ok: false, error: "oidc_run_execution_timeout" }, 503);
+          } else if (!runResponse.ok) {
+            response = runResponse;
+          } else {
+            let runResult;
+            try { runResult = await readBoundedJson(runResponse); }
+            catch { response = json({ ok: false, error: "oidc_run_result_invalid" }, 503); }
+            if (response === null) {
+              const item = runResult?.items?.[0];
+              if (runResult?.ok !== true || runResult?.summary?.total !== 1 ||
+                  runResult?.summary?.succeeded !== 1 || item?.state !== "succeeded" ||
+                  typeof item.taskId !== "string" || item.result?.taskType !== "content.review") {
+                const diagnosticCode = isSafeOidcDiagnosticCode(item?.diagnosticCode)
+                  ? item.diagnosticCode : undefined;
+                response = json({ ok: false, error: "oidc_run_not_succeeded",
+                  ...(diagnosticCode ? { diagnosticCode } : {}) }, 503);
+              } else {
+                try {
+                  const persisted = await readStateStore(env, "/task?id=" + encodeURIComponent(item.taskId));
+                  const taskAudit = await readStateStore(env, "/task-audit?taskId=" + encodeURIComponent(item.taskId));
+                  const eventTypes = ["task.queued", "task.claimed", "task.succeeded"];
+                  const observedTypes = Array.isArray(taskAudit?.events)
+                    ? taskAudit.events.filter(event => event && typeof event.eventType === "string").map(event => event.eventType)
+                    : [];
+                  const auditEvents = Object.fromEntries(eventTypes.map(eventType => [
+                    eventType, { taskId: item.taskId, count: observedTypes.filter(type => type === eventType).length },
+                  ]));
+                  const auditVerified = taskAudit?.taskId === item.taskId &&
+                    eventTypes.every(eventType => auditEvents[eventType].count >= 1);
+                  if (persisted?.task?.taskId !== item.taskId || persisted.task.state !== "succeeded" ||
+                      persisted.task.type !== "content.review" || !persisted.task.result ||
+                      persisted.task.result.taskType !== "content.review" || !auditVerified) {
+                    response = json({ ok: false, error: "oidc_run_persistence_verification_failed" }, 503);
+                  } else {
+                    response = json({ ...runResult, persistence: {
+                      verified: true, taskId: item.taskId, state: persisted.task.state, auditEvents,
+                    } });
+                  }
+                } catch {
+                  response = json({ ok: false, error: "oidc_run_persistence_verification_unavailable" }, 503);
                 }
-              } catch {
-                response = json({ ok: false, error: "oidc_run_persistence_verification_unavailable" }, 503);
               }
             }
           }
-        }
-      } catch (error) {
-        if (error?.status === 409) {
-          // A competing Pause won after our control read. Do not issue a cleanup
-          // Pause: it could close the winning request's latch and cancel its task.
-          resumeRejectedConflict = true;
-          pauseVerified = true;
-          response = json({ ok: false, error: "runtime_control_version_conflict" }, 409);
-        } else {
-          response = json({ ok: false, error: "oidc_run_execution_unavailable" }, 503);
-        }
-      } finally {
-        // Close the durable admission latch only after this request attempted
-        // the conditional Resume; do not mutate an unrelated control state when
-        // the preflight control read fails, finds an already-open latch, or a
-        // competing Pause has invalidated this request's observed version.
-        if (resumeWasRequested && !resumeRejectedConflict) {
-          const cleanupPromise = (async () => {
+        } catch (error) {
+          if (error?.status === 409) {
+            // A competing Pause won. Do not issue a cleanup Pause that could
+            // overwrite the winning request's control version.
+            resumeRejectedConflict = true;
+            pauseVerified = true;
+            response = json({ ok: false, error: "runtime_control_version_conflict" }, 409);
+          } else {
+            response = json({ ok: false, error: "oidc_run_execution_unavailable" }, 503);
+          }
+        } finally {
+          if (resumeWasRequested && !resumeRejectedConflict) {
             try {
               const pauseResult = await pauseRuntimeControl(env, {
-                actor,
-                requestId: requestId(),
-                reason: "one-shot OIDC Preview E2E complete",
-                internalCleanup: true,
+                actor, requestId: requestId(),
+                reason: "one-shot OIDC Preview E2E complete", internalCleanup: true,
               });
               draftStoreSync = pauseResult.draftStoreSync;
               const control = await readStateStore(env, "/control");
               pauseVerified = control?.control?.paused === true;
-            } catch {
-              pauseVerified = false;
-            }
-          })();
-          // Register cleanup with the Worker execution context before awaiting
-          // it. If the caller disconnects, waitUntil keeps the durable Pause
-          // running; the conditional control-version guard still protects a
-          // newer competing Pause from being overwritten.
-          if (typeof context?.waitUntil === "function") context.waitUntil(cleanupPromise);
-          await cleanupPromise;
+            } catch { pauseVerified = false; }
+          }
         }
-      }
-      if (!pauseVerified) return json({ ok: false, error: "oidc_run_pause_verification_failed", draft_store_sync: draftStoreSync }, 503);
-      if (!draftStoreSync?.ok) return json({ ok: false, error: "draft_store_pause_sync_failed", draft_store_sync: draftStoreSync }, 503);
-      return response ?? json({ ok: false, error: "oidc_run_result_unavailable" }, 503);
+        if (!pauseVerified) return json({ ok: false, error: "oidc_run_pause_verification_failed", draft_store_sync: draftStoreSync }, 503);
+        if (!draftStoreSync?.ok) return json({ ok: false, error: "draft_store_pause_sync_failed", draft_store_sync: draftStoreSync }, 503);
+        return response ?? json({ ok: false, error: "oidc_run_result_unavailable" }, 503);
+      });
+      if (!protectedExecution) return json({ ok: false, error: "execution_context_unavailable" }, 503);
+      return await protectedExecution;
     }
     if (url.pathname === "/internal/oidc/pause") {
       if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
