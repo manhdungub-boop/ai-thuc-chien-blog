@@ -419,7 +419,9 @@ export const REVIEWER_CONSOLE_JS = `"use strict";
               ? "Đã ghi nhận. Bài đủ điều kiện chuyển sang bước chủ sở hữu duyệt phát hành; chưa được phép xuất bản."
               : "Đã ghi nhận quyết định. Bài chưa đủ điều kiện duyệt phát hành.");
             await loadQueue();
-            await loadDetail(artifact.id);
+            if (selectionVersion === draftSelectionVersion && selectedDraftId === artifact.id) {
+              await loadDetail(artifact.id);
+            }
           } catch (error) {
             add(reviewSection, "p", "Không ghi nhận được: " + (error.message || "unknown_error"));
             reviewInputs.forEach(input => { input.disabled = false; });
