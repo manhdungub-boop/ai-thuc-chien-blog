@@ -946,9 +946,9 @@ test("reservation rechecks its deadline after asynchronous hashing before commit
     });
     assert.equal(late.status, 409);
     assert.equal(late.body.error, "execution_deadline_exceeded");
-    const usage = await call(stub, "/usage");
+    const usage = await call(stub, "/usage?day=" + new Date(start).toISOString().slice(0, 10));
     assert.equal(usage.body.acceptedToday, 0,
-      "expired reservation must not consume daily quota");
+      "expired reservation must not consume daily quota for the reservation UTC day");
     const metrics = await call(stub, "/metrics");
     assert.equal(metrics.body.tasks.queued, 0,
       "expired reservation must not leave a queued task");
