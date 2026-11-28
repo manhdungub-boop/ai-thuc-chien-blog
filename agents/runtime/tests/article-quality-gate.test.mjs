@@ -113,7 +113,7 @@ describe("deterministic article quality gate", () => {
 
   it("does not count citations hidden inside HTML comments", () => {
     const draft = validDraft();
-    draft.body_markdown = draft.body_markdown.replace(/\[(1|2|3)\]/g, (_, index) => "<!-- [" + index + "] -->");
+    draft.body_markdown = draft.body_markdown.replace(/\[\d{1,2}\]/g, (citation) => "<!-- " + citation + " -->");
     const result = reviewArticleDraft(draft);
     expect(result.issues.map(issue => issue.code)).toContain("missing_inline_citations");
     expect(result.publication_authorized).toBe(false);
