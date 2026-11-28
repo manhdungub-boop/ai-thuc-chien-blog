@@ -303,6 +303,9 @@ async function boundedStateStoreCall(env, pathname, {
   const stub = namespace.get(namespace.idFromName("agent-runtime-global"));
   if (!stub || typeof stub.fetch !== "function") throw new Error("state_store_binding_unavailable");
 
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error ? signal.reason : new Error("state_store_request_aborted");
+  }
   const controller = new AbortController();
   let timeoutId;
   let abortListener;
@@ -841,7 +844,7 @@ const worker = {
         let response = null;
         let pauseVerified = true;
         let draftStoreSync = { ok: true, pre_fence_succeeded: true };
-        let resumeWasRequested = false;
+        let pauseOnCompletion = false;
         let resumeRejectedConflict = false;
         let expectedPauseVersion = null;
         const runDeadlineMs = 14_000;
@@ -863,7 +866,7 @@ const worker = {
             return json({ ok: false, error: "oidc_run_blocked_by_existing_pause" }, 409);
           }
           expectedPauseVersion = observedControl.control.version;
-          resumeWasRequested = true;
+          pauseOnCompletion = true;
           pauseVerified = false;
 
           // Bound the whole one-shot operation, including the initial control
@@ -934,7 +937,7 @@ const worker = {
             response = json({ ok: false, error: "oidc_run_execution_unavailable" }, 503);
           }
         } finally {
-          if (resumeWasRequested && !resumeRejectedConflict) {
+          if (pauseOnCompletion && !resumeRejectedConflict) {
             try {
               const pauseResult = await pauseRuntimeControl(env, {
                 actor, requestId: requestId(),
