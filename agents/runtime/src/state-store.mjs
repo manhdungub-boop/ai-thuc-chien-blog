@@ -796,15 +796,16 @@ if (url.pathname === "/task" && request.method === "GET") {
           "SELECT action, actor, reason, request_id FROM runtime_control_audit ORDER BY rowid DESC LIMIT 1");
 
         if (current.paused === 0) {
-          // Idempotent retry after a committed start; a different one-shot
-          // request cannot overlap the active GitHub Actions execution.
+          // Only an exact retry of the Resume that opened this one-shot may
+          // proceed. An operator or unrelated workflow Resume is not OIDC
+          // ownership and must never authorize a one-shot task execution.
           if (latestEvent?.action === "resume" &&
-              latestEvent.reason === "one-shot OIDC Preview E2E") {
-            if (latestEvent.actor !== body.actor || latestEvent.request_id !== body.requestId) {
-              return { status: 409, body: { ok: false, error: "oidc_run_already_active" } };
-            }
+              latestEvent.reason === "one-shot OIDC Preview E2E" &&
+              latestEvent.actor === body.actor &&
+              latestEvent.request_id === body.requestId) {
+            return { status: 200, body: { ok: true, resumed: false, control: this.controlState(now) } };
           }
-          return { status: 200, body: { ok: true, resumed: false, control: this.controlState(now) } };
+          return { status: 409, body: { ok: false, error: "oidc_run_already_active" } };
         }
 
         if (current.version !== body.expectedVersion) {
