@@ -1090,6 +1090,181 @@ test("OIDC pause endpoint remains disabled by default and does not contact State
   assert.equal(called, false);
 });
 
+test("OIDC route preserves durable Pause after caller disconnects following one-shot start", async () => {
+  const originalFetch = globalThis.fetch;
+  const keyPair = await crypto.subtle.generateKey({
+    name: "RSASSA-PKCS1-v1_5",
+    modulusLength: 2048,
+    publicExponent: Uint8Array.of(1, 0, 1),
+    hash: "SHA-256",
+  }, true, ["sign", "verify"]);
+  const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+  const base64url = value => {
+    const bytes = typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const audience = "ai-thuc-chien-agent-runtime-preview";
+  const workflowRef = "manhdungub-boop/ai-thuc-chien-blog/.github/workflows/agent-runtime-preview-validation.yml@refs/heads/main";
+  const claims = {
+    iss: "https://token.actions.githubusercontent.com",
+    aud: audience,
+    repository: "manhdungub-boop/ai-thuc-chien-blog",
+    repository_owner: "manhdungub",
+    repository_id: "1423636651",
+    repository_owner_id: "342528485",
+    ref: "refs/heads/main",
+    workflow_ref: workflowRef,
+    event_name: "workflow_dispatch",
+    actor_id: "342528485",
+    sub: "repo:manhdungub-boop@342528485/ai-thuc-chien-blog@1423636651:environment:agent-runtime-preview",
+    jti: "route-disconnect-" + crypto.randomUUID(),
+    run_id: "987654321",
+    run_attempt: "1",
+    iat: now,
+    exp: now + 300,
+  };
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "route-test-key" }));
+  const payload = base64url(JSON.stringify(claims));
+  const signingInput = header + "." + payload;
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    keyPair.privateKey,
+    new TextEncoder().encode(signingInput),
+  );
+  const token = signingInput + "." + base64url(signature);
+  const jwks = { keys: [{ ...publicJwk, kid: "route-test-key", alg: "RS256", use: "sig" }] };
+
+  let control = { paused: true, version: 0, changedAt: 0 };
+  let latestControlEvent = null;
+  let startCommittedResolve;
+  let reserveStartedResolve;
+  const startCommitted = new Promise(resolve => { startCommittedResolve = resolve; });
+  const reserveStarted = new Promise(resolve => { reserveStartedResolve = resolve; });
+  const stateStoreStub = {
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname === "/oidc/replay/consume") {
+        return Response.json({ ok: true, consumed: true });
+      }
+      if (url.pathname === "/control" && request.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/oidc-run/start" && request.method === "POST") {
+        const body = await request.json();
+        assert.equal(control.paused, true);
+        assert.equal(body.expectedVersion, control.version);
+        control = { paused: false, version: control.version + 1, changedAt: Date.now() };
+        latestControlEvent = { action: "resume", actor: body.actor, reason: body.reason, requestId: body.requestId };
+        startCommittedResolve();
+        return Response.json({ ok: true, resumed: true, control });
+      }
+      if (url.pathname === "/reserve" && request.method === "POST") {
+        reserveStartedResolve();
+        return await new Promise(resolve => {
+          const aborted = () => resolve(Response.json(
+            { ok: false, error: "state_store_request_aborted" }, { status: 503 },
+          ));
+          if (request.signal.aborted) aborted();
+          else request.signal.addEventListener("abort", aborted, { once: true });
+        });
+      }
+      if (url.pathname === "/control/pause" && request.method === "POST") {
+        const body = await request.json();
+        if (body.expectedVersion !== control.version) {
+          return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+        }
+        control = { paused: true, version: control.version + 1, changedAt: Date.now() };
+        latestControlEvent = { action: "pause", actor: body.actor, reason: body.reason, requestId: body.requestId };
+        return Response.json({ ok: true, changed: true, control });
+      }
+      throw new Error("unexpected_state_store_route:" + request.method + ":" + url.pathname);
+    },
+  };
+  const draftStoreStub = {
+    async setRuntimePaused(paused, version) {
+      return { updated: true, paused, version };
+    },
+  };
+  const env = {
+    AGENT_OIDC_ENABLED: "true",
+    AGENT_OIDC_RUN_ENABLED: "true",
+    AGENT_OIDC_AUDIENCE: audience,
+    AGENT_OIDC_REPOSITORY: "manhdungub-boop/ai-thuc-chien-blog",
+    AGENT_OIDC_REPOSITORY_OWNER: "manhdungub-boop",
+    AGENT_OIDC_REPOSITORY_ID: "1423636651",
+    AGENT_OIDC_REPOSITORY_OWNER_ID: "342528485",
+    AGENT_OIDC_RUN_REF: "refs/heads/main",
+    AGENT_OIDC_RUN_WORKFLOW_REF: workflowRef,
+    AGENT_OIDC_RUN_ACTOR_ID: "342528485",
+    AGENT_OIDC_RUN_EVENT_NAME: "workflow_dispatch",
+    AGENT_ENABLED: "true",
+    AGENT_PAUSED: "false",
+    AGENT_STATE_STORE_TOKEN: "route-test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: { idFromName: () => "agent-runtime-global", get: () => stateStoreStub },
+    AGENT_DRAFT_STORE: { idFromName: () => "agent-authoring-global", get: () => draftStoreStub },
+  };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url === "https://token.actions.githubusercontent.com/.well-known/openid-configuration") {
+      return Response.json({
+        issuer: "https://token.actions.githubusercontent.com",
+        jwks_uri: "https://token.actions.githubusercontent.com/.well-known/jwks",
+      });
+    }
+    if (url === "https://token.actions.githubusercontent.com/.well-known/jwks") {
+      return Response.json(jwks);
+    }
+    throw new Error("unexpected_global_fetch:" + url);
+  };
+
+  try {
+    const caller = new AbortController();
+    const request = new Request("https://agent-runtime-preview.example.workers.dev/internal/oidc/run", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ task: {
+        type: "content.review",
+        idempotencyKey: "oidc-preview-e2e:route-disconnect-0123456789",
+        payload: { articlePath: "articles/ai-agent-thuc-hanh-tu-thiet-ke-den-kiem-soat.html" },
+      } }),
+      signal: caller.signal,
+    });
+    let protectedLifetime = null;
+    let startCommittedBeforeRegistration = false;
+    const context = {
+      waitUntil(promise) {
+        assert.equal(startCommittedBeforeRegistration, false);
+        protectedLifetime = promise;
+      },
+    };
+    const routePromise = worker.fetch(request, env, context);
+    assert.ok(protectedLifetime, "waitUntil must own the route lifetime before control changes");
+    await startCommitted;
+    startCommittedBeforeRegistration = true;
+    await reserveStarted;
+    caller.abort(new Error("simulated_client_disconnect"));
+
+    const protectedResponse = await protectedLifetime;
+    const routeResponse = await routePromise;
+    assert.equal(caller.signal.aborted, true);
+    assert.equal(protectedResponse.status, 503);
+    assert.equal(routeResponse.status, 503);
+    assert.equal((await routeResponse.json()).error, "oidc_run_caller_disconnected");
+    assert.equal(control.paused, true, "the durable control latch must be restored after disconnect");
+    assert.equal(control.version, 2);
+    assert.equal(latestControlEvent?.action, "pause");
+    assert.equal(latestControlEvent?.reason, "one-shot OIDC Preview E2E complete");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("OIDC one-shot run endpoint is disabled by default and does not contact State Store", async () => {
   let called = false;
   const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/oidc/run", {
