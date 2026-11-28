@@ -649,6 +649,53 @@ it("reports the State Store's actual operator usage limits", async () => {
   });
 });
 
+it("keeps the operator control view available when the optional usage read times out", async () => {
+  const token = await createReviewerSessionToken();
+  const stub = {
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === "/control") {
+        return Response.json({ ok: true, control: {
+          paused: true, changedAt: 1, version: 3, failureCountLast10m: 0,
+          circuitBreakerThreshold: 5, circuitBreakerWindowMs: 600000
+        } });
+      }
+      if (path === "/usage") {
+        await new Promise((resolve) => {
+          if (request.signal.aborted) return resolve();
+          request.signal.addEventListener("abort", resolve, { once: true });
+        });
+        throw new Error("usage_read_aborted");
+      }
+      throw new Error("unexpected_state_store_path");
+    }
+  };
+  const env = {
+    ...reviewerAuthEnv,
+    AGENT_OPERATOR_CONTROL_ENABLED: "true",
+    AGENT_OPERATOR_ALLOWED_EMAILS: "reviewer@gmail.com",
+    AGENT_STATE_STORE_TOKEN: "operator-usage-test-token-abcdefghijklmnopqrstuvwxyz",
+    AGENT_STATE_STORE: {
+      idFromName(name) { expect(name).toBe("agent-runtime-global"); return "fixed"; },
+      get(id) { expect(id).toBe("fixed"); return stub; }
+    }
+  };
+  const response = await handleReviewerHttpRequest(new Request(base + "/api/operator/runtime-control", {
+    headers: { cookie: "__Host-ai_reviewer_session=" + token }
+  }), env);
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.control.paused).toBe(true);
+  expect(body.control.version).toBe(3);
+  expect(body.health.task_admission).toEqual({
+    available: false,
+    accepted_today: null,
+    in_flight: null,
+    daily_limit: null,
+    concurrency_limit: null
+  });
+});
+
 it("reports unavailable operator usage separately from a measured zero", async () => {
   const token = await createReviewerSessionToken();
   const stub = {
