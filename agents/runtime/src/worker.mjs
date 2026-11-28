@@ -339,7 +339,9 @@ async function boundedStateStoreCall(env, pathname, {
     if (!response.ok || body?.ok !== true) {
       const allowedStatus = [400, 401, 404, 409, 429, 503];
       const status = allowedStatus.includes(response.status) ? response.status : 503;
-      throw Object.assign(new Error("state_store_request_failed"), { status });
+      const errorCode = typeof body?.error === "string" && /^[a-z0-9_.:-]{1,64}$/.test(body.error)
+        ? body.error : "state_store_request_failed";
+      throw Object.assign(new Error(errorCode), { status, code: errorCode });
     }
     return body;
   })();
@@ -894,8 +896,9 @@ const worker = {
                   ...(diagnosticCode ? { diagnosticCode } : {}) }, 503);
               } else {
                 try {
-                  const persisted = await readStateStore(env, "/task?id=" + encodeURIComponent(item.taskId));
-                  const taskAudit = await readStateStore(env, "/task-audit?taskId=" + encodeURIComponent(item.taskId));
+                  const verificationOptions = { signal: request.signal, timeoutMs: 2_000 };
+                  const persisted = await readStateStore(env, "/task?id=" + encodeURIComponent(item.taskId), verificationOptions);
+                  const taskAudit = await readStateStore(env, "/task-audit?taskId=" + encodeURIComponent(item.taskId), verificationOptions);
                   const eventTypes = ["task.queued", "task.claimed", "task.succeeded"];
                   const observedTypes = Array.isArray(taskAudit?.events)
                     ? taskAudit.events.filter(event => event && typeof event.eventType === "string").map(event => event.eventType)
@@ -1215,11 +1218,13 @@ const worker = {
         const manager = createReadOnlyAgentManager({ snapshotAdapter });
         const items = [];
         for (const task of body.tasks) {
-          const deadlineFields = executionDeadlineAt === undefined ? {} : { deadlineAt: executionDeadlineAt };
+          const deadlineFields = () => executionDeadlineAt === undefined
+            ? {}
+            : { deadlineAt: Math.min(executionDeadlineAt, Date.now() + 2_500) };
           const stateStoreOptions = context === INTERNAL_OIDC_RUN
             ? { signal: request.signal, timeoutMs: 3_000 }
             : {};
-          const reserved = await writeStateStore(env, "/reserve", { task, ...deadlineFields }, stateStoreOptions);
+          const reserved = await writeStateStore(env, "/reserve", { task, ...deadlineFields() }, stateStoreOptions);
           const stored = reserved.task;
           if (!stored || typeof stored.taskId !== "string") {
             throw new Error("state_store_reservation_invalid");
@@ -1236,7 +1241,7 @@ const worker = {
 
           let claimed;
           try {
-            claimed = await writeStateStore(env, "/claim", { taskId: stored.taskId, ...deadlineFields }, stateStoreOptions);
+            claimed = await writeStateStore(env, "/claim", { taskId: stored.taskId, ...deadlineFields() }, stateStoreOptions);
           } catch (error) {
             if (error?.status === 409) {
               items.push({ ok: false, taskId: stored.taskId, state: "queued", error: "task_not_claimable" });
@@ -1254,7 +1259,7 @@ const worker = {
               taskId: stored.taskId,
               leaseOwner: lease.owner,
               leaseGeneration: lease.generation,
-              ...deadlineFields,
+              ...deadlineFields(),
             }, { ...stateStoreOptions, signal }), 
             LEASE_HEARTBEAT_INTERVAL_MS,
             request.signal,
@@ -1266,7 +1271,7 @@ const worker = {
             taskId: stored.taskId,
             leaseOwner: lease.owner,
             leaseGeneration: lease.generation,
-            ...deadlineFields,
+            ...deadlineFields(),
             status: reviewSucceeded ? "succeeded" : "failed",
             ...(reviewSucceeded ? {
               result: {
@@ -1308,7 +1313,8 @@ const worker = {
           ],
         });
       } catch (error) {
-        if (context === INTERNAL_OIDC_RUN && request.signal?.aborted) {
+        if (context === INTERNAL_OIDC_RUN &&
+            (request.signal?.aborted || error?.code === "execution_deadline_exceeded")) {
           return json({ ok: false, error: "oidc_run_execution_timeout" }, 503);
         }
         const status = [400, 401, 409, 429, 503].includes(error?.status) ? error.status : 503;
