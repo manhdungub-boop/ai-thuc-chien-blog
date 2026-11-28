@@ -956,6 +956,119 @@ test("one-shot execution deadlines fence late reserve, claim, heartbeat, and com
   });
 });
 
+test("OIDC one-shot start allows only the initial pause or its own prior cleanup pause", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const actor = "github-actions:12345";
+    const firstRequestId = crypto.randomUUID();
+    const initial = await call(stub, "/control");
+    assert.equal(initial.body.control.paused, true);
+    assert.equal(initial.body.control.version, 0);
+
+    const firstStart = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0,
+    });
+    assert.equal(firstStart.status, 200);
+    assert.equal(firstStart.body.resumed, true);
+    assert.equal(firstStart.body.control.paused, false);
+    assert.equal(firstStart.body.control.version, 1);
+
+    const idempotentRetry = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0,
+    });
+    assert.equal(idempotentRetry.status, 200);
+    assert.equal(idempotentRetry.body.resumed, false);
+    assert.equal(idempotentRetry.body.control.version, 1);
+
+    const overlappingRun = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 1,
+    });
+    assert.equal(overlappingRun.status, 409);
+    assert.equal(overlappingRun.body.error, "oidc_run_already_active");
+
+    const cleanup = await call(stub, "/control/pause", {
+      actor, requestId: crypto.randomUUID(),
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedVersion: 1, internalCleanup: true,
+    });
+    assert.equal(cleanup.status, 200);
+    assert.equal(cleanup.body.control.paused, true);
+    assert.equal(cleanup.body.control.version, 2);
+
+    const nextStart = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 2,
+    });
+    assert.equal(nextStart.status, 200);
+    assert.equal(nextStart.body.resumed, true);
+    assert.equal(nextStart.body.control.version, 3);
+
+    const emergencyPause = await call(stub, "/control/pause", {
+      actor: "emergency-stop", requestId: crypto.randomUUID(),
+      reason: "operator emergency stop", expectedVersion: 3,
+    });
+    assert.equal(emergencyPause.status, 200);
+    assert.equal(emergencyPause.body.control.paused, true);
+    assert.equal(emergencyPause.body.control.version, 4);
+
+    const blocked = await call(stub, "/control/oidc-run/start", {
+      actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 4,
+    });
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.error, "oidc_run_blocked_by_existing_pause");
+    const unchanged = await call(stub, "/control");
+    assert.equal(unchanged.body.control.paused, true);
+    assert.equal(unchanged.body.control.version, 4);
+  });
+});
+
+test("OIDC one-shot start cannot bypass a circuit-breaker pause", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const paused = await call(stub, "/control/pause", {
+      actor: "system:circuit_breaker",
+      requestId: crypto.randomUUID(),
+      reason: "circuit_breaker:5_failures_in_10m",
+      expectedVersion: 0,
+    });
+    assert.equal(paused.status, 200);
+    const blocked = await call(stub, "/control/oidc-run/start", {
+      actor: "github-actions:12345",
+      requestId: crypto.randomUUID(),
+      reason: "one-shot OIDC Preview E2E",
+      expectedVersion: paused.body.control.version,
+    });
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.error, "oidc_run_blocked_by_existing_pause");
+    const state = await call(stub, "/control");
+    assert.equal(state.body.control.paused, true);
+    assert.equal(state.body.control.version, paused.body.control.version);
+  });
+});
+
+test("OIDC one-shot start accepts a durable Resume explicitly performed by an operator", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const resumed = await call(stub, "/control/resume", {
+      actor: "operator-approved",
+      requestId: crypto.randomUUID(),
+      reason: "operator approved one-shot Preview test",
+      expectedVersion: 0,
+    });
+    assert.equal(resumed.status, 200);
+    const started = await call(stub, "/control/oidc-run/start", {
+      actor: "github-actions:12345",
+      requestId: crypto.randomUUID(),
+      reason: "one-shot OIDC Preview E2E",
+      expectedVersion: resumed.body.control.version,
+    });
+    assert.equal(started.status, 200);
+    assert.equal(started.body.resumed, false);
+    assert.equal(started.body.control.paused, false);
+  });
+});
+
 test("concurrent duplicate reservations admit one task and reject conflicting payloads", async () => {
   await withRuntime({}, async ({ stub }) => {
     const input = task("parallel-dedupe");
