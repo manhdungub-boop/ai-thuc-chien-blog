@@ -1172,10 +1172,16 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
           else request.signal.addEventListener("abort", aborted, { once: true });
         });
       }
-      if (url.pathname === "/control/pause" && request.method === "POST") {
+      if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
         const body = await request.json();
-        if (body.expectedVersion !== control.version) {
-          return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+        if (control.paused) {
+          return Response.json({ ok: true, changed: false, preservedPause: true, control });
+        }
+        if (body.expectedStartVersion !== control.version ||
+            latestControlEvent?.action !== "resume" ||
+            latestControlEvent?.actor !== body.actor ||
+            latestControlEvent?.requestId !== body.requestId) {
+          return Response.json({ ok: false, error: "oidc_run_ownership_lost", control }, { status: 409 });
         }
         control = { paused: true, version: control.version + 1, changedAt: Date.now() };
         latestControlEvent = { action: "pause", actor: body.actor, reason: body.reason, requestId: body.requestId };
