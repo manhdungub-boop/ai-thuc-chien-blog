@@ -137,7 +137,7 @@ function controlView(control) {
     circuit_breaker_window_ms: control.circuitBreakerWindowMs ?? 600000
   };
 }
-async function stateStoreRequest(env, path, method = "GET", body) {
+async function stateStoreRequest(env, path, method = "GET", body, signal) {
   const namespace = env.AGENT_STATE_STORE;
   const token = env.AGENT_STATE_STORE_TOKEN;
   if (!namespace || typeof namespace.idFromName !== "function" || typeof namespace.get !== "function" || typeof token !== "string" || token.length < 32) {
@@ -146,7 +146,7 @@ async function stateStoreRequest(env, path, method = "GET", body) {
   try {
     const stub = namespace.get(namespace.idFromName("agent-runtime-global"));
     const headers = { Authorization: `Bearer ${token}` };
-    const init = { method, headers };
+    const init = { method, headers, ...(signal ? { signal } : {}) };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(body);
@@ -171,9 +171,17 @@ async function handleOperatorControl(request, env, url, operatorControlAction) {
   if (!email || !allowed.includes(email)) return json({ ok: false, error: "operator_not_allowlisted" }, 403);
 
   if (request.method === "GET") {
+    const usageController = new AbortController();
+    let usageTimedOut = false;
+    const usageTimer = setTimeout(() => {
+      usageTimedOut = true;
+      usageController.abort();
+    }, 1500);
     const [controlResult, usageResult] = await Promise.all([
       stateStoreRequest(env, "/control"),
-      stateStoreRequest(env, "/usage")
+      stateStoreRequest(env, "/usage", "GET", undefined, usageController.signal)
+        .catch(() => ({ ok: false, status: 503, body: { ok: false, error: "state_store_unavailable" } }))
+        .finally(() => clearTimeout(usageTimer))
     ]);
     if (!controlResult.ok) return json(controlResult.body, controlResult.status);
     const usage = usageResult.ok ? usageResult.body : null;
