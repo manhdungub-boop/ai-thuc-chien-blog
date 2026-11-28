@@ -45,6 +45,7 @@ function validateClaimManifest(claims) {
     return { ok: false, reason: "invalid_claim_manifest" };
   }
   const seen = new Set();
+  const allEvidenceUrls = new Set();
   for (const claim of claims) {
     if (!claim || typeof claim !== "object" || Array.isArray(claim) ||
         Object.keys(claim).some(key => !CLAIM_KEYS.has(key)) ||
@@ -70,6 +71,8 @@ function validateClaimManifest(claims) {
           return { ok: false, reason: "invalid_claim_evidence_url" };
         }
         urls.add(url.href);
+        allEvidenceUrls.add(url.href);
+        if (allEvidenceUrls.size > 4) return { ok: false, reason: "claim_evidence_source_limit_exceeded" };
       } catch {
         return { ok: false, reason: "invalid_claim_evidence_url" };
       }
