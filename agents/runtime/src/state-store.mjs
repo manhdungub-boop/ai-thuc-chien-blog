@@ -5,7 +5,7 @@ import { currentUtcBudgetDay } from "./utc-budget-day.mjs";
 import { classifyTaskFailure } from "./failure-classification.mjs";
 import { claimQueuedTask, heartbeatLease, recoverExpiredLease, completeLeasedTask } from "./lease-policy.mjs";
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 // Conservative Free-tier pilot defaults; hard caps remain enforced below.
 const DEFAULT_LIMITS = Object.freeze({ daily: 100, concurrent: 5, payloadBytes: 8192 });
 const TERMINAL_STATES = new Set(["succeeded", "failed", "cancelled"]);
@@ -289,6 +289,11 @@ export class AgentStateStore {
           this.sql.exec("CREATE INDEX IF NOT EXISTS external_request_budget_day_idx ON external_request_budgets(budget_day)");
           this.sql.exec("UPDATE runtime_meta SET value = '7' WHERE key = 'schema_version'");
           version = { value: "7" };
+        }
+        if (version.value === "7") {
+          this.sql.exec("CREATE TABLE oidc_run_cancellations (request_id TEXT PRIMARY KEY, actor TEXT NOT NULL, cancelled_at INTEGER NOT NULL CHECK (cancelled_at >= 0))");
+          this.sql.exec("UPDATE runtime_meta SET value = '8' WHERE key = 'schema_version'");
+          version = { value: "8" };
         }
         if (version.value !== String(SCHEMA_VERSION)) {
           throw new Error("runtime_schema_version_unsupported");
@@ -777,8 +782,8 @@ if (url.pathname === "/task" && request.method === "GET") {
     try {
       return this.ctx.storage.transactionSync(() => {
         const cancelled = readRow(this.sql,
-          "SELECT event_id FROM runtime_control_audit WHERE action = ? AND request_id = ? LIMIT 1",
-          "oidc_start_cancelled", body.requestId);
+          "SELECT request_id FROM oidc_run_cancellations WHERE request_id = ? LIMIT 1",
+          body.requestId);
         if (cancelled) return { status: 409, body: { ok: false, error: "oidc_run_start_cancelled" } };
         if (now >= body.startDeadlineAt) {
           return { status: 408, body: { ok: false, error: "execution_deadline_exceeded" } };
@@ -806,7 +811,7 @@ if (url.pathname === "/task" && request.method === "GET") {
           return { status: 409, body: { ok: false, error: "runtime_control_version_conflict" } };
         }
         const freshInitialPause = current.version === 0 &&
-          (latestEvent === null || latestEvent.action === "oidc_start_cancelled");
+          latestEvent === null;
         const previousOneShotPause = latestEvent?.action === "pause" &&
           latestEvent.actor === body.actor &&
           latestEvent.reason === "one-shot OIDC Preview E2E complete";
@@ -873,13 +878,12 @@ if (url.pathname === "/task" && request.method === "GET") {
           // start cannot open admission after cleanup has returned.
           if (!startEvent) {
             const cancelled = readRow(this.sql,
-              "SELECT event_id FROM runtime_control_audit WHERE action = ? AND request_id = ? LIMIT 1",
-              "oidc_start_cancelled", body.requestId);
+              "SELECT request_id FROM oidc_run_cancellations WHERE request_id = ? LIMIT 1",
+              body.requestId);
             if (!cancelled) {
               this.sql.exec(
-                "INSERT INTO runtime_control_audit (event_id, action, occurred_at, actor, reason, request_id) VALUES (?,?,?,?,?,?)",
-                crypto.randomUUID(), "oidc_start_cancelled", now, body.actor,
-                "one-shot OIDC start cancelled before commit", body.requestId,
+                "INSERT INTO oidc_run_cancellations (request_id, actor, cancelled_at) VALUES (?,?,?)",
+                body.requestId, body.actor, now,
               );
             }
           }
