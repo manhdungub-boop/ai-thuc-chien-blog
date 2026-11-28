@@ -388,7 +388,7 @@ jobs:
           assert.match(workflow, /workflow_dispatch:/);
           assert.doesNotMatch(workflow, /schedule:|pull_request:|push:/);
           assert.match(workflow, /environment:\s*agent-runtime-preview/);
-          assert.match(workflow, /CLOUDFLARE_AGENT_PREVIEW_API_TOKEN/);
+          assert.match(workflow, /CLOUDFLARE_BILLING_READ_API_TOKEN/);
           assert.match(workflow, /CLOUDFLARE_AGENT_PREVIEW_WORKER_TOKEN/);
           assert.match(workflow, /ai-thuc-chien-agent-runtime-fault-test\.manhdungub\.workers\.dev/);
           assert.match(workflow, /secret put AGENT_FAULT_TEST_TOKEN/);
