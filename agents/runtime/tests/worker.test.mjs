@@ -1286,7 +1286,7 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     assert.equal(caller.signal.aborted, true);
     assert.equal(protectedResponse.status, 503);
     assert.equal(routeResponse.status, 503);
-    assert.equal((await routeResponse.json()).error, "oidc_run_caller_disconnected");
+    assert.equal((await protectedResponse.json()).error, "oidc_run_caller_disconnected");
     assert.equal(control.paused, true, "the durable control latch must be restored after disconnect");
     assert.equal(control.version, 2);
     assert.equal(latestControlEvent?.action, "pause");
