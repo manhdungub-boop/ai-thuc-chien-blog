@@ -1,12 +1,12 @@
 # Agent Runtime state store — architecture decision
 
-Status: **Draft implementation combines the Integration control plane, external request budgets, GitHub Actions OIDC operator pause, bounded task-result persistence, claim-next, and lease-recovery alarm support. These are unbound and undeployed code paths; all runtime gates remain fail-closed. No 24/7 service is claimed.**
+Status: **The Agent Runtime implementation is under review in PR #415. A one-shot Preview E2E deployment was reported for an earlier PR head and was restored to disabled/paused settings; deployment of the current PR head is not confirmed. The checked-in source/configuration remains fail-closed, and no 24/7 service is claimed.**
 
 Date: 2026-11-20
 
 ## Decision
 
-Use one isolated, SQLite-backed Cloudflare Durable Object as the coordination authority for the Preview Agent Runtime, provided the account remains on the Workers Free plan and the design is validated locally before any deployment.
+Use one isolated, SQLite-backed Cloudflare Durable Object as the coordination authority for the Preview Agent Runtime, provided the account remains on the Workers Free plan and the design is validated locally. A previous one-shot Preview E2E was reported against an earlier PR head; that does not establish that the current PR head is deployed.
 
 The first iteration uses one stable logical object (for example, \`agent-runtime-global\`) so task admissions, idempotency reservations, daily counters, and in-flight counts are serialized through one strongly consistent authority. This is intentionally a low-volume single-queue design, not a horizontal high-throughput architecture. A single global object is a throughput bottleneck by design; shard only if measured workload later requires it and a safe global-quota design is established.
 
@@ -93,7 +93,7 @@ This internal endpoint is only the replay-ledger primitive; it does not verify J
 - Before any task execution, independently review the shared rate-limit semantics, service-actor audit limitation, recovery bridge, explicit pause/resume behavior, and rollback path. Add a human-bound operator identity/MFA or an equivalent trusted administrative boundary before broader operational use. Until those gates pass, keep the Runtime disabled and unbound.
 ## Not approved by this ADR
 
-- No Durable Object namespace/binding or migration is added to the validation-only `wrangler.jsonc`. A separate `wrangler.preview.jsonc` now declares one SQLite `AgentStateStore` binding and its initial migration, with both runtime gates closed. The reported one-shot Preview E2E run deployed this configuration to the isolated Preview Worker. Its restore step redeployed the disabled and paused settings. Secrets, account identifiers, production routes, and schedules remain absent.
+- No Durable Object namespace/binding or migration is added to the validation-only `wrangler.jsonc`. A separate `wrangler.preview.jsonc` declares one SQLite `AgentStateStore` binding and its initial migration, with both runtime gates closed. A one-shot Preview E2E deployment and restoration to disabled/paused settings were reported for an earlier PR head; the current PR head deployment has not been independently confirmed. Secrets, account identifiers, production routes, and schedules remain absent.
 - No Cloudflare Agent Runtime deployment, secret configuration, alarm activation, Cron Trigger, queue consumer, or public endpoint is enabled. The `scheduled()` handler exists in source, but no Cron expression/trigger is declared in the current Preview config and the handler remains gated off.
 - Only the bounded, operator-triggered, synchronous read-only review path exists in source; it has no publishing or other external write side effects. No automatic background execution, backup/restore promise, or 24/7 claim is authorized.
 - No Production Worker, DNS, D1, or live data is changed.
