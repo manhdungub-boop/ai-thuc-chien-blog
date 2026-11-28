@@ -14,6 +14,12 @@ const STATIC_HEADERS = Object.freeze({
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...STATIC_HEADERS, "Content-Type": "application/json; charset=utf-8" } });
 }
+function decodeDraftIdSegment(segment) {
+  if (typeof segment !== "string" || segment.length < 1 || segment.length > 384) return null;
+  let id;
+  try { id = decodeURIComponent(segment); } catch { return null; }
+  return /^[a-zA-Z0-9._:-]{8,128}$/.test(id) ? id : null;
+}
 function staticResponse(body, type) {
   return new Response(body, { status: 200, headers: { ...STATIC_HEADERS, "Content-Type": type } });
 }
@@ -368,31 +374,37 @@ async function handleReviewerApi(request, env, url) {
     return reviewerResultResponse(result);
   }
 
-  const authoringMatch = url.pathname.match(/^\/api\/reviewer\/drafts\/([a-zA-Z0-9._:-]{8,128})\/authoring$/);
+  const authoringMatch = url.pathname.match(/^\/api\/reviewer\/drafts\/([^/]+)\/authoring$/);
+  const authoringId = authoringMatch ? decodeDraftIdSegment(authoringMatch[1]) : null;
+  if (authoringMatch && !authoringId) return json({ ok: false, error: "draft_id_invalid" }, 400);
   if (authoringMatch && request.method === "POST") {
     const parsed = await readJson(request, 48 * 1024);
     if (!parsed.ok) return json({ ok: false, error: parsed.error }, parsed.status);
     if (!isValidReviewerDraftAuthoringRequest(parsed.value)) {
       return json({ ok: false, error: "draft_authoring_request_invalid" }, 400);
     }
-    const result = await store.reviseDraftForReviewer(authoringMatch[1], parsed.value.expected_version, parsed.value.draft, auth.token);
+    const result = await store.reviseDraftForReviewer(authoringId, parsed.value.expected_version, parsed.value.draft, auth.token);
     return reviewerResultResponse(result);
   }
 
-  const evidenceMatch = url.pathname.match(/^\/api\/reviewer\/drafts\/([a-zA-Z0-9._:-]{8,128})\/evidence-review$/);
+  const evidenceMatch = url.pathname.match(/^\/api\/reviewer\/drafts\/([^/]+)\/evidence-review$/);
+  const evidenceId = evidenceMatch ? decodeDraftIdSegment(evidenceMatch[1]) : null;
+  if (evidenceMatch && !evidenceId) return json({ ok: false, error: "draft_id_invalid" }, 400);
   if (evidenceMatch && request.method === "POST") {
     const parsed = await readJson(request, 96 * 1024);
     if (!parsed.ok) return json({ ok: false, error: parsed.error }, parsed.status);
     if (!Number.isSafeInteger(parsed.value.expected_version) || !Array.isArray(parsed.value.decisions)) {
       return json({ ok: false, error: "evidence_review_request_invalid" }, 400);
     }
-    const result = await store.recordReviewerClaimDecisions(evidenceMatch[1], parsed.value.expected_version, parsed.value.decisions, auth.token);
+    const result = await store.recordReviewerClaimDecisions(evidenceId, parsed.value.expected_version, parsed.value.decisions, auth.token);
     return reviewerResultResponse(result);
   }
 
-  const detailMatch = url.pathname.match(/^\/api\/reviewer\/drafts\/([a-zA-Z0-9._:-]{8,128})$/);
+  const detailMatch = url.pathname.match(/^\/api\/reviewer\/drafts\/([^/]+)$/);
+  const detailId = detailMatch ? decodeDraftIdSegment(detailMatch[1]) : null;
+  if (detailMatch && !detailId) return json({ ok: false, error: "draft_id_invalid" }, 400);
   if (detailMatch && request.method === "GET") {
-    const result = await store.getDraftForReviewer(detailMatch[1], auth.token);
+    const result = await store.getDraftForReviewer(detailId, auth.token);
     return reviewerResultResponse(result);
   }
   return json({ ok: false, error: "not_found" }, 404);
