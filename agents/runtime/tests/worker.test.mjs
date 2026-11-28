@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
+import worker, { canStartOidcOneShot, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
+
+test("OIDC one-shot cannot override an existing durable emergency pause", () => {
+  assert.equal(canStartOidcOneShot({ paused: true, version: 4 }), false);
+  assert.equal(canStartOidcOneShot({ paused: false, version: 4 }), true);
+  assert.equal(canStartOidcOneShot({ paused: false, version: -1 }), false);
+  assert.equal(canStartOidcOneShot({ paused: false, version: 1.5 }), false);
+  assert.equal(canStartOidcOneShot(null), false);
+});
 
 test("protected execution registers waitUntil before starting and survives caller disconnect", async () => {
   let registered = null;
