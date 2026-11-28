@@ -836,8 +836,8 @@ const worker = {
       }
 
 
-      // Register lifetime protection before reading control state or issuing
-      // Resume. This promise owns Resume, the one-shot read-only task, and Pause.
+      // Register lifetime protection before reading control state. This promise
+      // owns the read-only task and its version-fenced cleanup Pause.
       const protectedExecution = registerProtectedExecution(context, async () => {
         const actor = "github-actions:" + authorized.identity.actorId;
         const requestId = () => crypto.randomUUID();
@@ -845,7 +845,6 @@ const worker = {
         let pauseVerified = true;
         let draftStoreSync = { ok: true, pre_fence_succeeded: true };
         let pauseOnCompletion = false;
-        let resumeRejectedConflict = false;
         let expectedPauseVersion = null;
         const runDeadlineMs = 14_000;
         const deadlineAt = Date.now() + runDeadlineMs;
@@ -878,9 +877,8 @@ const worker = {
             body: JSON.stringify({ tasks: [validation.task], deadlineAt }),
             signal: AbortSignal.timeout(remainingRunMs),
           }), env, INTERNAL_OIDC_RUN);
-          // Await the request after its timeout signal fires. /run propagates
-          // request.signal to its lease-owned adapter and waits for cooperative
-          // cancellation before returning, so Pause cannot race abandoned work.
+          // Await cancellation and bounded adapter cleanup before attempting
+          // the version-fenced Pause. Durable writes reject after deadlineAt.
           const runResponse = await runPromise;
           if (!runResponse.ok) {
             response = runResponse;
@@ -926,18 +924,10 @@ const worker = {
               }
             }
           }
-        } catch (error) {
-          if (error?.status === 409) {
-            // A competing Pause won. Do not issue a cleanup Pause that could
-            // overwrite the winning request's control version.
-            resumeRejectedConflict = true;
-            pauseVerified = true;
-            response = json({ ok: false, error: "runtime_control_version_conflict" }, 409);
-          } else {
-            response = json({ ok: false, error: "oidc_run_execution_unavailable" }, 503);
-          }
+        } catch {
+          response = json({ ok: false, error: "oidc_run_execution_unavailable" }, 503);
         } finally {
-          if (pauseOnCompletion && !resumeRejectedConflict) {
+          if (pauseOnCompletion) {
             try {
               const pauseResult = await pauseRuntimeControl(env, {
                 actor, requestId: requestId(),
