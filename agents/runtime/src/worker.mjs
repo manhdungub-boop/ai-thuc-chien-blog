@@ -892,12 +892,13 @@ const worker = {
           }
           // The State Store transaction allows only a fresh initial Pause,
           // a prior OIDC cleanup Pause by this exact actor, or an already
-          // unpaused state. Operator/circuit-breaker pauses remain authoritative.
+          // operator-resumed state. Emergency pauses remain authoritative.
+          const startRequestId = requestId();
           let startResult;
           try {
             startResult = await writeStateStore(env, "/control/oidc-run/start", {
               actor,
-              requestId: requestId(),
+              requestId: startRequestId,
               reason: "one-shot OIDC Preview E2E",
               expectedVersion: observedControl.control.version,
             }, { timeoutMs: 2_500 });
@@ -909,8 +910,8 @@ const worker = {
               response = json({ ok: false, error: code }, 409);
               return response;
             }
-            // A bounded call can time out after its transaction committed.
-            // Reconcile the durable latch in finally before returning.
+            // The bounded start request may have committed before its response
+            // was lost. Reconcile the durable latch in finally.
             pauseOnCompletion = true;
             pauseVerified = false;
             response = json({ ok: false, error: "oidc_run_start_unavailable" }, 503);
