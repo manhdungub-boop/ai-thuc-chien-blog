@@ -223,7 +223,7 @@ export async function assessArticleEvidenceReadiness({
     const normalizedClaim = normalizeClaimText(item.claim);
     const claimSentence = normalizedClaim
       ? claimSentences.find(sentence => normalizeClaimText(
-          proseCitationText(sentence).replace(/\[\d+\]/g, " ")
+          sentence.replace(/\[\d+\]/g, " ")
         ) === normalizedClaim)
       : null;
     if (!claimSentence) {
