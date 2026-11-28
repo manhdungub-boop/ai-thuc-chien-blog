@@ -28,7 +28,7 @@ function sanitizeTitle(value) {
     .slice(0, 240);
 }
 
-function parseEntries(xml, source, cutoff) {
+function parseEntries(xml, source, cutoff, latestAllowedAt) {
   return [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)]
     .map(match => {
       const body = match[1];
@@ -36,7 +36,7 @@ function parseEntries(xml, source, cutoff) {
       const link = body.match(/<link\b[^>]*href="([^"]+)"/i)?.[1] || "";
       const updated = body.match(/<updated>([^<]+)<\/updated>/i)?.[1] || "";
       const date = new Date(updated);
-      if (!title || !link || !Number.isFinite(date.getTime()) || date.getTime() < cutoff) return null;
+      if (!title || !link || !Number.isFinite(date.getTime()) || date.getTime() < cutoff || date.getTime() > latestAllowedAt) return null;
       let parsed;
       try { parsed = new URL(link); } catch { return null; }
       if (
@@ -61,7 +61,7 @@ function parseEntries(xml, source, cutoff) {
     .filter(Boolean);
 }
 
-async function fetchSource(source, fetchImpl, cutoff) {
+async function fetchSource(source, fetchImpl, cutoff, latestAllowedAt) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -93,7 +93,7 @@ async function fetchSource(source, fetchImpl, cutoff) {
       xml += decoder.decode(chunk.value, { stream: true });
     }
     xml += decoder.decode();
-    return { source, records: parseEntries(xml, source, cutoff), error: null };
+    return { source, records: parseEntries(xml, source, cutoff, latestAllowedAt), error: null };
   } catch (error) {
     return {
       source,
@@ -164,7 +164,7 @@ export async function discoverAiBankReleaseSignals({
   }
   const cutoff = startAtMs === null ? lookbackCutoff : Math.max(lookbackCutoff, startAtMs);
   const results = await Promise.all(
-    AI_BANK_RELEASE_SOURCES.map(source => fetchSource(source, fetchImpl, cutoff))
+    AI_BANK_RELEASE_SOURCES.map(source => fetchSource(source, fetchImpl, cutoff, now + 5 * 60 * 1000))
   );
   const seen = new Set();
   const signals = results.flatMap(result => result.records)
