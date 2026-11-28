@@ -372,7 +372,7 @@ export class AgentStateStore {
       if (url.pathname === "/reserve" && request.method === "POST") {
         const parsedBody = await readBoundedJson(request, 16 * 1024);
         if (!parsedBody.ok) return jsonResponse({ ok: false, error: parsedBody.status === 413 ? "request_body_too_large" : "request_invalid" }, parsedBody.status);
-        const result = await this.reserve(parsedBody.value, this.requestTime(request));
+        const result = await this.reserve(parsedBody.value, this.requestTime(request), () => this.requestTime(request));
         return jsonResponse(result.body, result.status);
       }
       if (url.pathname === "/claim" && request.method === "POST") {
@@ -1004,7 +1004,7 @@ if (url.pathname === "/task" && request.method === "GET") {
     }
   }
 
-  async reserve(body, now) {
+  async reserve(body, now, currentTime = () => Date.now()) {
     // Admission must remain closed unless both runtime controls explicitly allow it.
     if (this.env.AGENT_ENABLED !== "true" || this.env.AGENT_PAUSED !== "false") {
       return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
@@ -1030,7 +1030,7 @@ if (url.pathname === "/task" && request.method === "GET") {
 
     try {
       return this.ctx.storage.transactionSync(() => {
-        if (executionDeadlineExpired(body, now)) {
+        if (executionDeadlineExpired(body, currentTime())) {
           return { status: 409, body: { ok: false, error: "execution_deadline_exceeded" } };
         }
         if (this.controlState().paused) return { status: 503, body: { ok: false, error: "agent_disabled_or_paused" } };
