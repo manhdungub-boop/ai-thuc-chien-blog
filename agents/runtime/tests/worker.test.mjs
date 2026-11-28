@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { canStartOidcOneShot, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
-import { fetchGitHubActionsJwks } from "../src/github-oidc-jwks.mjs";
 import { verifyGitHubActionsOidcToken } from "../src/github-oidc-verify.mjs";
 
 test("OIDC one-shot cannot override an existing durable emergency pause", () => {
