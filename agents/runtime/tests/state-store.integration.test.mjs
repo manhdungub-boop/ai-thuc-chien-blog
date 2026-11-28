@@ -10,7 +10,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const workerPath = path.resolve(here, "state-store-test-worker.mjs");
 const TEST_OPERATOR_TOKEN = "integration-test-operator-token-0123456789abcdef";
 const TEST_STATE_STORE_TOKEN = "integration-test-state-store-token-0123456789abcdef";
-const TEST_RUNTIME_NOW = Date.UTC(2026, 6, 8);
 
 async function createRuntime({ daily = 100, concurrent = 5, persistDir, enabled = "true", paused = "false", resumeControl = true, recoveryAlarmEnabled = "false" } = {}) {
   const directory = persistDir ?? await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-"));
@@ -967,7 +966,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const firstStart = await call(stub, "/control/oidc-run/start", {
       actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: 0,
     });
     assert.equal(firstStart.status, 200, JSON.stringify(firstStart.body));
@@ -977,7 +976,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const idempotentRetry = await call(stub, "/control/oidc-run/start", {
       actor, requestId: firstRequestId, reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: 0,
     });
     assert.equal(idempotentRetry.status, 200);
@@ -986,7 +985,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const overlappingRun = await call(stub, "/control/oidc-run/start", {
       actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: 1,
     });
     assert.equal(overlappingRun.status, 409);
@@ -1003,7 +1002,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
 
     const nextStart = await call(stub, "/control/oidc-run/start", {
       actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: 2,
     });
     assert.equal(nextStart.status, 200);
@@ -1028,7 +1027,7 @@ test("OIDC one-shot start allows only the initial pause or its own prior cleanup
     assert.equal(preserved.body.control.version, 4);
     const blocked = await call(stub, "/control/oidc-run/start", {
       actor, requestId: crypto.randomUUID(), reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: 4,
     });
     assert.equal(blocked.status, 409);
@@ -1052,7 +1051,7 @@ test("OIDC one-shot start cannot bypass a circuit-breaker pause", async () => {
       actor: "github-actions:12345",
       requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: paused.body.control.version,
     });
     assert.equal(blocked.status, 409);
@@ -1076,7 +1075,7 @@ test("OIDC one-shot start accepts a durable Resume explicitly performed by an op
       actor: "github-actions:12345",
       requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E",
-      startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
       expectedVersion: resumed.body.control.version,
     });
     assert.equal(started.status, 200);
@@ -1099,7 +1098,7 @@ test("OIDC finish atomically cancels a start that has not committed", async () =
 
     const delayedStart = await call(stub, "/control/oidc-run/start", {
       actor, requestId, reason: "one-shot OIDC Preview E2E",
-      expectedVersion: 0, startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      expectedVersion: 0, startDeadlineAt: Number.MAX_SAFE_INTEGER,
     });
     assert.equal(delayedStart.status, 409);
     assert.equal(delayedStart.body.error, "oidc_run_start_cancelled");
@@ -1115,7 +1114,7 @@ test("OIDC finish does not pause a newer operator Resume", async () => {
     const requestId = crypto.randomUUID();
     const start = await call(stub, "/control/oidc-run/start", {
       actor, requestId, reason: "one-shot OIDC Preview E2E",
-      expectedVersion: 0, startDeadlineAt: TEST_RUNTIME_NOW + 2_500,
+      expectedVersion: 0, startDeadlineAt: Number.MAX_SAFE_INTEGER,
     });
     assert.equal(start.status, 200);
     const operatorPause = await call(stub, "/control/pause", {
@@ -1145,7 +1144,7 @@ test("OIDC start rejects an expired start deadline before changing control state
     const result = await call(stub, "/control/oidc-run/start", {
       actor: "github-actions:12345", requestId: crypto.randomUUID(),
       reason: "one-shot OIDC Preview E2E", expectedVersion: 0,
-      startDeadlineAt: TEST_RUNTIME_NOW - 1,
+      startDeadlineAt: 0,
     });
     assert.equal(result.status, 408, JSON.stringify(result.body));
     assert.equal(result.body.error, "execution_deadline_exceeded");
