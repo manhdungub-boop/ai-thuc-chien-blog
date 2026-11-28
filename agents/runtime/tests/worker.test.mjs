@@ -1114,7 +1114,7 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     iss: "https://token.actions.githubusercontent.com",
     aud: audience,
     repository: "manhdungub-boop/ai-thuc-chien-blog",
-    repository_owner: "manhdungub",
+    repository_owner: "manhdungub-boop",
     repository_id: "1423636651",
     repository_owner_id: "342528485",
     ref: "refs/heads/main",
