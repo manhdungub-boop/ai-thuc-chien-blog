@@ -1525,6 +1525,8 @@ test("run reserves, claims, reviews, and completes durable read-only tasks", asy
     assert.equal(body.summary.succeeded, 2);
     assert.equal(records.size, 2);
     assert.deepEqual([...records.values()].map((task) => task.state), ["succeeded", "succeeded"]);
+    assert.deepEqual([...records.values()].map((task) => task.result?.status), ["pass", "pass"],
+      "the fake State Store must persist the successful result before retry");
     assert.deepEqual(calls.map((call) => new URL(call.url).pathname),
       ["/reserve", "/claim", "/complete", "/reserve", "/claim", "/complete"]);
     assert.equal(calls.every((call) => call.headers.get("authorization") === "Bearer " + RUN_STATE_TOKEN), true);
