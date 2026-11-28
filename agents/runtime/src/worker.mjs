@@ -612,6 +612,49 @@ async function pauseRuntimeControl(env, body) {
   }
   return { ...result, draftStoreSync };
 }
+async function finishOidcRuntimeControl(env, body) {
+  const observed = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+  const control = observed?.control;
+  if (!control || typeof control.paused !== "boolean" ||
+      !Number.isSafeInteger(control.version) || control.version < 0) {
+    throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
+  }
+
+  // Pre-fence the Draft Store before asking the State Store to close this
+  // exact OIDC-owned start. A competing operator transition is reconciled
+  // to its authoritative State Store version below.
+  if (!control.paused) {
+    await syncDraftStoreControl(env, { paused: true, version: control.version + 1 });
+  }
+
+  let finishResult;
+  try {
+    finishResult = await writeStateStore(env, "/control/oidc-run/finish", body, { timeoutMs: 2_500 });
+  } catch (error) {
+    const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+    if (latest?.control) {
+      const synced = await syncDraftStoreControl(env, latest.control);
+      if (latest.control.paused) {
+        return { ok: true, preservedPause: true, control: latest.control, draftStoreSync: synced };
+      }
+    }
+    throw error;
+  }
+
+  const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+  if (!latest?.control) throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
+  const synced = await syncDraftStoreControl(env, latest.control);
+  if (finishResult?.ok !== true && finishResult?.error !== "oidc_run_ownership_lost") {
+    throw Object.assign(new Error("oidc_run_finish_failed"), { status: 503 });
+  }
+  return {
+    ok: finishResult.ok === true,
+    ownershipLost: finishResult.error === "oidc_run_ownership_lost",
+    control: latest.control,
+    draftStoreSync: synced,
+  };
+}
+
 async function ensurePausedRuntimeControl(env, body) {
   const observed = await readStateStore(env, "/control");
   const control = observed?.control;
@@ -904,6 +947,8 @@ const worker = {
         let pauseVerified = true;
         let draftStoreSync = { ok: true, pre_fence_succeeded: true };
         let pauseOnCompletion = false;
+        let startRequestId = null;
+        let expectedStartVersion = null;
         const runDeadlineMs = 14_000;
         const deadlineAt = Date.now() + runDeadlineMs;
         try {
@@ -920,7 +965,8 @@ const worker = {
           // The State Store transaction allows only a fresh initial Pause,
           // a prior OIDC cleanup Pause by this exact actor, or an already
           // operator-resumed state. Emergency pauses remain authoritative.
-          const startRequestId = requestId();
+          startRequestId = requestId();
+          expectedStartVersion = observedControl.control.version + 1;
           let startResult;
           try {
             startResult = await writeStateStore(env, "/control/oidc-run/start", {
@@ -928,6 +974,7 @@ const worker = {
               requestId: startRequestId,
               reason: "one-shot OIDC Preview E2E",
               expectedVersion: observedControl.control.version,
+              startDeadlineAt: Date.now() + 2_500,
             }, { timeoutMs: 2_500 });
           } catch (error) {
             if (error?.status === 409) {
@@ -944,8 +991,8 @@ const worker = {
             response = json({ ok: false, error: "oidc_run_start_unavailable" }, 503);
             return response;
           }
-          pauseOnCompletion = true;
-          pauseVerified = false;
+          pauseOnCompletion = startResult?.resumed === true;
+          pauseVerified = !pauseOnCompletion;
           if (!canStartOidcOneShot(startResult?.control)) {
             response = json({ ok: false, error: "oidc_run_control_state_invalid" }, 503);
             return response;
@@ -1022,14 +1069,14 @@ const worker = {
         } finally {
           if (pauseOnCompletion) {
             try {
-              const pauseResult = await ensurePausedRuntimeControl(env, {
-                actor, requestId: requestId(),
+              const pauseResult = await finishOidcRuntimeControl(env, {
+                actor,
+                requestId: startRequestId,
                 reason: "one-shot OIDC Preview E2E complete",
-                internalCleanup: true,
+                expectedStartVersion,
               });
               draftStoreSync = pauseResult.draftStoreSync;
-              const control = await readStateStore(env, "/control");
-              pauseVerified = control?.control?.paused === true;
+              pauseVerified = pauseResult.control?.paused === true && !pauseResult.ownershipLost;
             } catch (error) {
               // If a newer emergency Pause won, preserve it and verify its
               // matching Draft Store fence instead of overwriting its audit origin.
