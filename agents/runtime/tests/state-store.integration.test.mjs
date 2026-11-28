@@ -1267,10 +1267,10 @@ test("OIDC finish cancels its queued task when an operator Pause wins before cla
     const control = await call(stub, "/control");
     assert.equal(control.body.control.paused, true);
     assert.equal(control.body.control.version, operatorPause.body.control.version);
-    const audit = await call(stub, "/control/audit");
-    assert.equal(audit.status, 200);
-    assert.equal(audit.body.events.at(-1).actor, "operator-admin");
-    assert.equal(audit.body.events.at(-1).reason, "operator emergency stop");
+    const taskAudit = await call(stub, "/task-audit?taskId=" + encodeURIComponent(taskId));
+    assert.equal(taskAudit.status, 200);
+    assert.ok(taskAudit.body.events.some(event =>
+      event.eventType === "task.cancelled" && event.metadata?.reason === "oidc_run_interrupted"));
   });
 });
 
