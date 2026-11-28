@@ -768,7 +768,7 @@ if (url.pathname === "/task" && request.method === "GET") {
         if (!current) return { status: 503, body: { ok: false, error: "runtime_control_unavailable" } };
 
         const latestEvent = readRow(this.sql,
-          "SELECT action, actor, reason, request_id FROM runtime_control_audit ORDER BY occurred_at DESC,event_id DESC LIMIT 1");
+          "SELECT action, actor, reason, request_id FROM runtime_control_audit ORDER BY rowid DESC LIMIT 1");
 
         if (current.paused === 0) {
           // Idempotent retry after a committed start; a different one-shot
