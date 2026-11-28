@@ -154,6 +154,34 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
+function compactEvidenceReadinessDiagnostics(readiness) {
+  const issues = Array.isArray(readiness?.issues) ? readiness.issues : [];
+  const candidates = Array.isArray(readiness?.unreviewed_quantitative_claim_candidates)
+    ? readiness.unreviewed_quantitative_claim_candidates
+    : [];
+  const limit = 20;
+  const compact = value => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    const output = {};
+    for (const key of ["code", "claim_id", "citation_index", "paragraph_index", "detection"]) {
+      if (typeof value[key] === "string" || Number.isSafeInteger(value[key])) output[key] = value[key];
+    }
+    if (typeof value.excerpt === "string") output.excerpt = value.excerpt.slice(0, 160);
+    return output;
+  };
+  return {
+    ...readiness,
+    issues: issues.slice(0, limit).map(compact),
+    unreviewed_quantitative_claim_candidates: candidates.slice(0, limit).map(compact),
+    diagnostics_summary: {
+      issue_count: issues.length,
+      candidate_count: candidates.length,
+      issues_truncated: issues.length > limit,
+      candidates_truncated: candidates.length > limit
+    }
+  };
+}
+
 function safeArtifact(row) {
   return {
     id: row.id, artifact_type: "article", status: row.status, version: row.version, content_version: row.content_version ?? 1,
@@ -484,7 +512,8 @@ export class AgentDraftStore extends DurableObject {
       return { recorded: false, reason: "review_record_not_verified", readiness };
     }
 
-    const readinessJson = JSON.stringify(readiness);
+    const persistedReadiness = compactEvidenceReadinessDiagnostics(readiness);
+    const readinessJson = JSON.stringify(persistedReadiness);
     const reviewBytes = new TextEncoder().encode(ledgerJson + reviewRecordJson + readinessJson).byteLength;
     if (reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) return { recorded: false, reason: "evidence_review_too_large" };
 
@@ -498,7 +527,7 @@ export class AgentDraftStore extends DurableObject {
       recorded: true,
       owner_release_review_eligible: readiness.status === "eligible_for_owner_release_review",
       artifact: safeArtifact(updated[0]),
-      readiness
+      readiness: persistedReadiness
     };
   }
 
