@@ -56,6 +56,39 @@ test("AI Bank adapter reads the catalog and detects duplicate official website",
   assert.equal(report.findings[0].code, "candidate_duplicate");
 });
 
+test("commented-out JSON-LD, attribution, metadata and links are not review evidence", async () => {
+  const deceptive = `<!--
+    <meta name="description" content="fake description">
+    <title>Fake title</title>
+    <link rel="canonical" href="https://fake.example/">
+    <script type="application/ld+json">{"@type":"BlogPosting"}</script>
+    <section class="article-author-note">Bài viết gốc do DUNG - AI biên soạn</section>
+    <a href="../fake.html">Fake internal link</a>
+  -->
+  <html><head><title>Real title</title></head><body>
+    <p>Visible text remains available to the reviewer.</p>
+  </body></html>`;
+  const adapter = createReadOnlyTaskSnapshotAdapter({
+    async readArticleHtml() { return deceptive; },
+    async readAiBankCatalog() { throw new Error("unexpected"); },
+    async readSeoPage() { return { html: deceptive, statusCode: 200, sitemapIncluded: true, brokenInternalLinkCount: 0 }; },
+  });
+  const article = await adapter.getSnapshot(contentTask);
+  assert.equal(article.ok, true);
+  assert.equal(article.snapshot.title, "Real title");
+  assert.equal(article.snapshot.description, "");
+  assert.equal(article.snapshot.canonicalUrl, "");
+  assert.equal(article.snapshot.hasBlogPostingJsonLd, false);
+  assert.equal(article.snapshot.hasAttributionNote, false);
+  assert.equal(article.snapshot.internalLinkCount, 0);
+
+  const seo = await adapter.getSnapshot(seoTask);
+  assert.equal(seo.ok, true);
+  assert.equal(seo.snapshot.title, "Real title");
+  assert.equal(seo.snapshot.hasJsonLd, false);
+  assert.equal(seo.snapshot.internalLinkCount, 0);
+});
+
 test("SEO adapter requires explicit sitemap and broken-link evidence", async () => {
   const adapter = createReadOnlyTaskSnapshotAdapter({
     async readArticleHtml() { throw new Error("unexpected"); },
