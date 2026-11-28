@@ -330,7 +330,39 @@ export class AgentDraftStore extends DurableObject {
       return { authorized: false, updated: false, reason: session.status || "reviewer_session_invalid" };
     }
     const result = await this.reviseDraft(id, expectedVersion, draft);
-    return { authorized: true, reviewer_ref: session.reviewer.reviewer_ref, ...result };
+    if (result.updated !== true || !result.artifact) {
+      return { authorized: true, reviewer_ref: session.reviewer.reviewer_ref, ...result };
+    }
+
+    // A successful revision clears the previous evidence ledger. Rebuild it
+    // against the newly committed content version and the already stored
+    // trusted research snapshot; never trust evidence supplied by the browser.
+    const ledger = await this.storeEvidenceLedger(id, result.artifact.version);
+    if (ledger.stored === true && ledger.artifact) {
+      return {
+        authorized: true,
+        reviewer_ref: session.reviewer.reviewer_ref,
+        updated: true,
+        artifact: ledger.artifact,
+        evidence_ledger: { status: "stored" },
+        publication_authorized: false
+      };
+    }
+
+    // The content revision is already committed. Report that fact explicitly
+    // even when a ledger cannot be rebuilt, so the reviewer reloads the new
+    // version instead of retrying with a stale expected_version.
+    return {
+      authorized: true,
+      reviewer_ref: session.reviewer.reviewer_ref,
+      updated: true,
+      artifact: result.artifact,
+      evidence_ledger: {
+        status: "not_created",
+        reason: ledger.reason || "evidence_ledger_unavailable"
+      },
+      publication_authorized: false
+    };
   }
 
   async recordReviewerClaimDecisions(id, expectedVersion, decisions, reviewerSessionToken) {
