@@ -123,8 +123,10 @@ describe("AgentDraftStore Durable Object", () => {
     await store.createDraft("draft-page-0001", first);
     await store.createDraft("draft-page-0002", second);
     await store.createDraft("draft-page-0003", third);
-    const firstPage = await store.listNeedsRevision(2, 0);
-    const secondPage = await store.listNeedsRevision(2, 2);
+    // The store fetches one look-ahead row so the reviewer wrapper can compute has_more.
+    // The wrapper returns only the requested page size to the API/UI.
+    const firstPage = (await store.listNeedsRevision(2, 0)).slice(0, 2);
+    const secondPage = (await store.listNeedsRevision(2, 2)).slice(0, 2);
     expect(firstPage).toHaveLength(2);
     expect(secondPage).toHaveLength(1);
     expect(firstPage.some(item => item.id === secondPage[0].id)).toBe(false);
