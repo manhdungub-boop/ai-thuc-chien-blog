@@ -87,14 +87,19 @@ export async function authorizeGitHubActionsOperator(token, {
 
   let response;
   let timeoutId;
+  const replayStoreController = new AbortController();
   try {
     response = await Promise.race([
       callStateStoreImpl(env, "oidcReplayConsume", {
         jti: verified.identity.jti,
         expiresAt: String(verified.identity.expiresAt),
-      }),
+      }, { signal: replayStoreController.signal }),
       new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error("oidc_replay_store_timeout")), replayStoreTimeoutMs);
+        timeoutId = setTimeout(() => {
+          const error = new Error("oidc_replay_store_timeout");
+          replayStoreController.abort(error);
+          reject(error);
+        }, replayStoreTimeoutMs);
       }),
     ]);
   } catch (error) {
