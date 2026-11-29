@@ -147,10 +147,10 @@ export const REVIEWER_CONSOLE_JS = `"use strict";
   async function loadQueue(offset = 0) {
     queueStatus.textContent = "Đang tải hàng chờ…";
     authoringQueueStatus.textContent = "Đang tải đề cương…";
-    const previous = byId("review-queue-previous");
-    if (previous) previous.remove();
-    const next = byId("review-queue-next");
-    if (next) next.remove();
+    for (const id of ["review-queue-previous", "review-queue-next"]) {
+      const button = byId(id);
+      if (button) button.remove();
+    }
 
     const reviewPromise = getJson("/api/reviewer/drafts?limit=20&offset=" + encodeURIComponent(offset))
       .then(reviewResult => {
@@ -175,14 +175,39 @@ export const REVIEWER_CONSOLE_JS = `"use strict";
       })
       .catch(error => showError(queueStatus, error));
 
-    const authoringPromise = getJson("/api/reviewer/drafts-needing-authoring?limit=20")
-      .then(authoringResult => {
-        renderAuthoringQueue(authoringResult.items || []);
-        authoringQueueStatus.textContent = "Đã tải " + (authoringResult.count || 0) + " đề cương cần bổ sung. Không được chuyển thẳng sang xuất bản.";
-      })
-      .catch(error => showError(authoringQueueStatus, error));
+    await Promise.all([reviewPromise, loadAuthoringQueue(0)]);
+  }
 
-    await Promise.all([reviewPromise, authoringPromise]);
+  async function loadAuthoringQueue(offset = 0) {
+    authoringQueueStatus.textContent = "Đang tải đề cương…";
+    for (const id of ["authoring-queue-previous", "authoring-queue-next"]) {
+      const button = byId(id);
+      if (button) button.remove();
+    }
+    try {
+      const result = await getJson("/api/reviewer/drafts-needing-authoring?limit=20&offset=" + encodeURIComponent(offset));
+      renderAuthoringQueue(result.items || []);
+      authoringQueueStatus.textContent = "Đã tải " + (result.count || 0) +
+        " đề cương cần bổ sung · trang từ " + (offset + 1) +
+        ". Không được chuyển thẳng sang xuất bản.";
+      if (offset > 0) {
+        const button = node("button", "Đề cương: trang trước");
+        button.id = "authoring-queue-previous";
+        button.type = "button";
+        button.addEventListener("click", () => loadAuthoringQueue(Math.max(0, offset - 20)));
+        authoringQueue.after(button);
+      }
+      if (result.has_more === true) {
+        const button = node("button", "Đề cương: trang tiếp theo");
+        button.id = "authoring-queue-next";
+        button.type = "button";
+        button.addEventListener("click", () => loadAuthoringQueue(offset + 20));
+        const previousButton = byId("authoring-queue-previous");
+        (previousButton || authoringQueue).after(button);
+      }
+    } catch (error) {
+      showError(authoringQueueStatus, error);
+    }
   }
 
   function renderAIBankQueue(items) {
