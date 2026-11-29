@@ -191,3 +191,25 @@ test("rejects an invalid replay-store timeout configuration before contacting St
   assert.deepEqual(result, { ok: false, error: "oidc_replay_timeout_invalid" });
   assert.equal(called, false);
 });
+
+
+test("fails closed when the replay response body stalls after headers", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let replaySignal;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayStoreTimeoutMs: 5,
+    callStateStoreImpl: async (_env, _operation, _input, options) => {
+      replaySignal = options.signal;
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{\\"ok\\":"));
+        },
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_timeout" });
+  assert.equal(replaySignal.aborted, true);
+});
