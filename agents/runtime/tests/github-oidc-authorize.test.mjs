@@ -156,7 +156,6 @@ test("does not contact State Store when JWT verification fails", async () => {
   assert.equal(called, false);
 });
 
-
 test("fails closed when replay storage does not respond before the bounded timeout", async () => {
   const { token, fetchImpl } = await makeFixture();
   let replaySignal;
@@ -192,7 +191,6 @@ test("rejects an invalid replay-store timeout configuration before contacting St
   assert.equal(called, false);
 });
 
-
 test("fails closed when the replay response body stalls after headers", async () => {
   const { token, fetchImpl } = await makeFixture();
   let replaySignal;
@@ -205,7 +203,7 @@ test("fails closed when the replay response body stalls after headers", async ()
       replaySignal = options.signal;
       return new Response(new ReadableStream({
         start(controller) {
-          controller.enqueue(new TextEncoder().encode("{\\"ok\\":"));
+          controller.enqueue(new TextEncoder().encode("{\"ok\":"));
         },
       }), { status: 200, headers: { "content-type": "application/json" } });
     },
