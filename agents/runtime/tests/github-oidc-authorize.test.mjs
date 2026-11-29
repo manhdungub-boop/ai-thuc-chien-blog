@@ -155,3 +155,33 @@ test("does not contact State Store when JWT verification fails", async () => {
   assert.equal(result.ok, false);
   assert.equal(called, false);
 });
+
+
+test("fails closed when replay storage does not respond before the bounded timeout", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayStoreTimeoutMs: 5,
+    callStateStoreImpl: async () => new Promise(() => {}),
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_timeout" });
+});
+
+test("rejects an invalid replay-store timeout configuration before contacting State Store", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let called = false;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayStoreTimeoutMs: 15_001,
+    callStateStoreImpl: async () => {
+      called = true;
+      return jsonResponse({ ok: true, consumed: true });
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_timeout_invalid" });
+  assert.equal(called, false);
+});
