@@ -2,6 +2,8 @@ import { callStateStore } from "./state-store-client.mjs";
 import { verifyGitHubActionsOidcTokenWithTrustedJwks } from "./github-oidc-trusted-verify.mjs";
 
 const MAX_REPLAY_RESPONSE_BYTES = 1024;
+const DEFAULT_REPLAY_STORE_TIMEOUT_MS = 3_000;
+const MAX_REPLAY_STORE_TIMEOUT_MS = 15_000;
 
 async function readReplayResponse(response) {
   if (!response || response.status !== 200 ||
@@ -68,6 +70,7 @@ export async function authorizeGitHubActionsOperator(token, {
   clockSkewSeconds = 30,
   fetchImpl = fetch,
   callStateStoreImpl = callStateStore,
+  replayStoreTimeoutMs = DEFAULT_REPLAY_STORE_TIMEOUT_MS,
 } = {}) {
   const verified = await verifyGitHubActionsOidcTokenWithTrustedJwks(token, {
     expected,
@@ -77,14 +80,28 @@ export async function authorizeGitHubActionsOperator(token, {
   });
   if (!verified.ok) return verified;
 
+  if (!Number.isSafeInteger(replayStoreTimeoutMs) || replayStoreTimeoutMs < 1 ||
+      replayStoreTimeoutMs > MAX_REPLAY_STORE_TIMEOUT_MS) {
+    return { ok: false, error: "oidc_replay_timeout_invalid" };
+  }
+
   let response;
+  let timeoutId;
   try {
-    response = await callStateStoreImpl(env, "oidcReplayConsume", {
-      jti: verified.identity.jti,
-      expiresAt: String(verified.identity.expiresAt),
-    });
-  } catch {
-    return { ok: false, error: "oidc_replay_store_unavailable" };
+    response = await Promise.race([
+      callStateStoreImpl(env, "oidcReplayConsume", {
+        jti: verified.identity.jti,
+        expiresAt: String(verified.identity.expiresAt),
+      }),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error("oidc_replay_store_timeout")), replayStoreTimeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    return { ok: false, error: error?.message === "oidc_replay_store_timeout"
+      ? "oidc_replay_store_timeout" : "oidc_replay_store_unavailable" };
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
 
   if (response?.status === 409) return { ok: false, error: "oidc_token_replayed" };
