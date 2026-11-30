@@ -80,6 +80,27 @@ test("Pause and Emergency Stop propagate through all three simulation stages", (
   }
 });
 
+test("global stop never masks malformed scheduler queue entries", () => {
+  const malformedQueue = [{ scheduledAt: -1, task: TASK }];
+  for (const controlSnapshot of [
+    { paused: true, emergencyStopped: false },
+    { paused: false, emergencyStopped: true },
+  ]) {
+    const result = simulateRuntimeCycle({
+      queueEntries: malformedQueue,
+      recoveryEntries: RECOVERY,
+      fencingInputs: FENCING,
+    }, { now: 200, controlSnapshot });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "runtime_cycle_tick_rejected");
+    assert.equal(result.tick, null);
+    assert.equal(result.execution, "not_started");
+    assert.equal(result.persistence, "not_started");
+    assert.deepEqual(result.sideEffects, []);
+  }
+});
+
 test("malformed envelopes and exceeded collection or retry limits fail closed", () => {
   const base = {
     queueEntries: [],
