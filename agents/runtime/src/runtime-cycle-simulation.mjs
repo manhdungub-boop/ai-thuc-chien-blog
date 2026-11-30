@@ -85,9 +85,12 @@ export function simulateRuntimeCycle(input, options = {}) {
     controlSnapshot,
   });
   const globalStopActive = controlSnapshot.paused || controlSnapshot.emergencyStopped;
-  // A global stop may block dispatch, but it must never mask malformed queue
-  // data or another scheduler validation failure.
-  if (!tick.ok) {
+  // A global stop may legitimately block a valid due task. Accept only those
+  // explicit stop outcomes; malformed queue data and scheduler errors still fail closed.
+  const expectedStopReason = controlSnapshot.emergencyStopped
+    ? "emergency_stop_active"
+    : controlSnapshot.paused ? "runtime_paused" : null;
+  if (!tick.ok && !(globalStopActive && tick.reason === expectedStopReason)) {
     return reject("runtime_cycle_tick_rejected");
   }
 
