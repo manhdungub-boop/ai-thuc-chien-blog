@@ -155,3 +155,59 @@ test("does not contact State Store when JWT verification fails", async () => {
   assert.equal(result.ok, false);
   assert.equal(called, false);
 });
+
+test("fails closed when replay storage does not respond before the bounded timeout", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let replaySignal;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayStoreTimeoutMs: 5,
+    callStateStoreImpl: async (_env, _operation, _input, options) => {
+      replaySignal = options.signal;
+      return new Promise(() => {});
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_timeout" });
+  assert.equal(replaySignal.aborted, true);
+  assert.equal(replaySignal.reason.message, "oidc_replay_store_timeout");
+});
+
+test("rejects an invalid replay-store timeout configuration before contacting State Store", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let called = false;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayStoreTimeoutMs: 15_001,
+    callStateStoreImpl: async () => {
+      called = true;
+      return jsonResponse({ ok: true, consumed: true });
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_timeout_invalid" });
+  assert.equal(called, false);
+});
+
+test("fails closed when the replay response body stalls after headers", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let replaySignal;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayStoreTimeoutMs: 5,
+    callStateStoreImpl: async (_env, _operation, _input, options) => {
+      replaySignal = options.signal;
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{\"ok\":"));
+        },
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_timeout" });
+  assert.equal(replaySignal.aborted, true);
+});

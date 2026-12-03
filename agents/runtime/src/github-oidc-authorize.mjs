@@ -2,6 +2,8 @@ import { callStateStore } from "./state-store-client.mjs";
 import { verifyGitHubActionsOidcTokenWithTrustedJwks } from "./github-oidc-trusted-verify.mjs";
 
 const MAX_REPLAY_RESPONSE_BYTES = 1024;
+const DEFAULT_REPLAY_STORE_TIMEOUT_MS = 3_000;
+const MAX_REPLAY_STORE_TIMEOUT_MS = 15_000;
 
 async function readReplayResponse(response) {
   if (!response || response.status !== 200 ||
@@ -68,6 +70,7 @@ export async function authorizeGitHubActionsOperator(token, {
   clockSkewSeconds = 30,
   fetchImpl = fetch,
   callStateStoreImpl = callStateStore,
+  replayStoreTimeoutMs = DEFAULT_REPLAY_STORE_TIMEOUT_MS,
 } = {}) {
   const verified = await verifyGitHubActionsOidcTokenWithTrustedJwks(token, {
     expected,
@@ -77,20 +80,44 @@ export async function authorizeGitHubActionsOperator(token, {
   });
   if (!verified.ok) return verified;
 
-  let response;
-  try {
-    response = await callStateStoreImpl(env, "oidcReplayConsume", {
-      jti: verified.identity.jti,
-      expiresAt: String(verified.identity.expiresAt),
-    });
-  } catch {
-    return { ok: false, error: "oidc_replay_store_unavailable" };
+  if (!Number.isSafeInteger(replayStoreTimeoutMs) || replayStoreTimeoutMs < 1 ||
+      replayStoreTimeoutMs > MAX_REPLAY_STORE_TIMEOUT_MS) {
+    return { ok: false, error: "oidc_replay_timeout_invalid" };
   }
 
-  if (response?.status === 409) return { ok: false, error: "oidc_token_replayed" };
-  if (response?.status !== 200) return { ok: false, error: "oidc_replay_store_unavailable" };
+  let replayResult;
+  let timeoutId;
+  const replayStoreController = new AbortController();
+  try {
+    replayResult = await Promise.race([
+      (async () => {
+        const response = await callStateStoreImpl(env, "oidcReplayConsume", {
+          jti: verified.identity.jti,
+          expiresAt: String(verified.identity.expiresAt),
+        }, { signal: replayStoreController.signal });
+        if (response?.status === 409) return { response, replay: null };
+        if (response?.status !== 200) return { response, replay: null };
+        return { response, replay: await readReplayResponse(response) };
+      })(),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => {
+          const error = new Error("oidc_replay_store_timeout");
+          replayStoreController.abort(error);
+          reject(error);
+        }, replayStoreTimeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    return { ok: false, error: error?.message === "oidc_replay_store_timeout"
+      ? "oidc_replay_store_timeout" : "oidc_replay_store_unavailable" };
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
 
-  const replay = await readReplayResponse(response);
+  if (replayResult.response?.status === 409) return { ok: false, error: "oidc_token_replayed" };
+  if (replayResult.response?.status !== 200) return { ok: false, error: "oidc_replay_store_unavailable" };
+
+  const replay = replayResult.replay;
   if (!replay || replay.ok !== true || replay.consumed !== true ||
       Object.keys(replay).some((key) => !["ok", "consumed"].includes(key))) {
     return { ok: false, error: "oidc_replay_response_invalid" };
