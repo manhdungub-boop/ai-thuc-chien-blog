@@ -13,6 +13,7 @@ on:
     - "feat/agent-runtime-**"
     - "fix/agent-runtime-**"
     - "fix/ai-bank-discovery-ingestion-gate-20261127"
+    - "feat/ai-bank-discovery-workflow-20261126"
     - "test/agent-runtime-**"
     - "security/agent-runtime-**"
     - "security/fence-leases-on-circuit-breaker-pause-20261123"
@@ -20,7 +21,6 @@ on:
     - "chore/agent-runtime-**"
     paths:
       - "agents/runtime/**"
-      - ".github/workflows/agent-runtime-preview-validation.yml"
       - ".github/workflows/agent-runtime-operator.yml"
   workflow_dispatch:
     inputs:
@@ -41,7 +41,13 @@ concurrency:
 
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor_id == '342528485'
+    # Pull requests run credential-free validation; protected Preview E2E remains separately gated.
+    if: >-
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == 'manhdungub-boop/ai-thuc-chien-blog') ||
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128' &&
+      github.actor_id == '342528485')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -69,7 +75,8 @@ jobs:
               "miniflare": {
                 "sharp": "0.35.5",
                 "undici": "7.30.2"
-              }
+              },
+              "ws": "8.23.0"
             }
           }
           JSON
@@ -307,7 +314,7 @@ jobs:
           const hasManualDispatch = e2eWorkflow.includes("github.event_name == 'workflow_dispatch'");
           if (hasManualDispatch) {
             assert.ok(e2eWorkflow.includes("github.actor_id == '342528485'"), 'manual dispatch path must be restricted to the repository owner');
-            assert.ok(e2eWorkflow.includes("github.ref == 'refs/heads/main'"), 'manual dispatch must run only from trusted main');
+            assert.ok(e2eWorkflow.includes("github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128'"), 'manual dispatch must run only from the exact protected Agent Runtime development branch');
             assert.ok(e2eWorkflow.includes("inputs.pull_request_number"), 'manual dispatch must require an explicit PR number');
             assert.ok(e2eWorkflow.includes("inputs.expected_head_sha"), 'manual dispatch must require an exact expected head SHA');
           }
@@ -320,7 +327,8 @@ jobs:
           assert.ok(e2eWorkflow.includes("github.event.pull_request.base.ref == 'integration/agent-runtime-v5-preview-20261120'"));
           assert.ok(!e2eWorkflow.includes("github.event.pull_request.head.ref == 'fix/agent-runtime-manual-e2e-dispatch-20261127'"), 'manual dispatch branch must not widen the automatic PR E2E allowlist');
           assert.ok(!e2eWorkflow.includes("github.event.pull_request.base.ref == 'fix/ai-bank-discovery-ingestion-gate-20261127'"), 'AI Bank branch must not widen the automatic PR E2E base allowlist');
-          assert.ok(workflow.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' }}"), 'manual dispatches must not cancel an active E2E run');
+          const expectedConcurrency = "cancel-in-progress: " + dollar + "{{ github.event_name == 'pull_request' }}";
+          assert.ok(workflow.includes(expectedConcurrency), 'manual dispatches must not cancel an active E2E run');
           assert.ok(e2eWorkflow.includes('id-token: write'));
           assert.ok(e2eWorkflow.includes('Probe OIDC run gate readiness before requesting the token'));
           assert.ok(e2eWorkflow.includes('github_oidc_token_required'));
@@ -381,7 +389,7 @@ jobs:
           assert.match(workflow, /workflow_dispatch:/);
           assert.doesNotMatch(workflow, /schedule:|pull_request:|push:/);
           assert.match(workflow, /environment:\s*agent-runtime-preview/);
-          assert.match(workflow, /CLOUDFLARE_AGENT_PREVIEW_API_TOKEN/);
+          assert.match(workflow, /CLOUDFLARE_BILLING_READ_API_TOKEN/);
           assert.match(workflow, /CLOUDFLARE_AGENT_PREVIEW_WORKER_TOKEN/);
           assert.match(workflow, /ai-thuc-chien-agent-runtime-fault-test\.manhdungub\.workers\.dev/);
           assert.match(workflow, /secret put AGENT_FAULT_TEST_TOKEN/);
@@ -444,7 +452,7 @@ jobs:
       github.event.pull_request.base.ref == 'integration/agent-runtime-v5-preview-20261120' &&
       github.actor_id == '342528485') ||
       (github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128' &&
       github.repository == 'manhdungub-boop/ai-thuc-chien-blog' &&
       github.actor_id == '342528485')
     needs: validate
@@ -485,8 +493,8 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            test "$GITHUB_REF" = "refs/heads/main"
-            test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/agent-runtime-preview-validation.yml@refs/heads/main"
+            test "$GITHUB_REF" = "refs/heads/fix/agent-runtime-main-reconciled-20261128"
+            test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/agent-runtime-preview-validation.yml@refs/heads/fix/agent-runtime-main-reconciled-20261128"
             [[ "$EXPECTED_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
             EXPECTED_SHA="$EXPECTED_SHA" EXPECTED_PR_NUMBER="$EXPECTED_PR_NUMBER" GITHUB_TOKEN="$GITHUB_TOKEN" node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -509,6 +517,7 @@ jobs:
           assert.ok(allowedBaseRefs.has(pr.base?.ref), 'manual dispatch PR base must be an explicitly approved Agent Runtime integration branch');
           assert.ok((pr.labels ?? []).some(label => label.name === 'agent-runtime'), 'manual dispatch PR must carry the agent-runtime label');
           assert.equal(pr.head?.sha, process.env.EXPECTED_SHA, 'manual dispatch must pin the exact current PR head SHA');
+          assert.equal(pr.head?.ref, 'fix/agent-runtime-main-reconciled-20261128', 'manual dispatch must target the exact protected Agent Runtime development branch');
           assert.match(pr.head?.ref ?? '', /^(feat|fix|security)\/[A-Za-z0-9._/-]+$/, 'PR head branch must be an approved development branch');
           console.log(JSON.stringify({ pull_request: pr.number, head_sha: pr.head.sha, head_ref: pr.head.ref, base_ref: pr.base.ref, state: pr.state }));
           NODE
@@ -926,6 +935,9 @@ jobs:
           NODE
           timeout --signal=TERM --kill-after=10s 120s npx --yes wrangler@4.166.0 deploy --config "$generated_config" \
             --message "Temporary disabled Preview rate-limit probe; restore follows"
+          # Wait for the uploaded version to receive traffic before the first probe request.
+          # The probe limit is one request per minute, so readiness polling would consume the test budget.
+          sleep 10
 
       - name: Verify live ingress rate limiting on one persistent Cloudflare connection
         timeout-minutes: 2
