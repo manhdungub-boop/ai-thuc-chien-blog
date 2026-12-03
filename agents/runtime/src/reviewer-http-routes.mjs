@@ -368,7 +368,8 @@ async function handleReviewerApi(request, env, url) {
   if (!store) return json({ ok: false, error: "draft_store_not_configured" }, 503);
   const limit = parseLimit(url);
   if (limit === null) return json({ ok: false, error: "review_queue_limit_invalid" }, 400);
-  const offset = url.pathname === "/api/reviewer/drafts" ? parseOffset(url) : 0;
+  const offset = url.pathname === "/api/reviewer/drafts" ||
+    url.pathname === "/api/reviewer/drafts-needing-authoring" ? parseOffset(url) : 0;
   if (offset === null) return json({ ok: false, error: "review_queue_offset_invalid" }, 400);
 
   if (url.pathname === "/api/reviewer/drafts" && request.method === "GET") {
@@ -376,7 +377,7 @@ async function handleReviewerApi(request, env, url) {
     return reviewerResultResponse(result);
   }
   if (url.pathname === "/api/reviewer/drafts-needing-authoring" && request.method === "GET") {
-    const result = await store.listNeedsRevisionForReviewer(limit, auth.token);
+    const result = await store.listNeedsRevisionForReviewer(limit, auth.token, offset);
     return reviewerResultResponse(result);
   }
 

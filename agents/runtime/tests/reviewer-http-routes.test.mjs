@@ -149,9 +149,42 @@ describe("reviewer and operator HTTP routes", () => {
     expect(await response.json()).toMatchObject({ items: [], count: 0, has_more: false });
   });
 
+  it("passes authoring queue offsets through to the store and returns pagination metadata", async () => {
+    const token = await createReviewerSessionToken();
+    let received;
+    const env = {
+      ...reviewerAuthEnv,
+      AGENT_DRAFT_STORE: draftStoreNamespace({
+        async listNeedsRevisionForReviewer(limit, sessionToken, offset) {
+          received = [limit, sessionToken, offset];
+          return { authorized: true, items: [{ id: "draft-page-2" }], has_more: true };
+        }
+      })
+    };
+    const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts-needing-authoring?limit=10&offset=20", {
+      headers: { origin: base, cookie: "__Host-ai_reviewer_session=" + token }
+    }), env);
+    expect(response.status).toBe(200);
+    expect(received).toEqual([10, token, 20]);
+    expect(await response.json()).toMatchObject({
+      items: [{ id: "draft-page-2" }],
+      count: 1,
+      has_more: true,
+      publication_authorized: false
+    });
+  });
+
   it("rejects invalid reviewer queue offsets", async () => {
     const token = await createReviewerSessionToken();
     const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts?offset=-1", {
+      headers: { origin: base, cookie: "__Host-ai_reviewer_session=" + token }
+    }), { ...reviewerAuthEnv, AGENT_DRAFT_STORE: draftStoreNamespace({}) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "review_queue_offset_invalid" });
+  });
+  it("rejects invalid offsets on the authoring queue", async () => {
+    const token = await createReviewerSessionToken();
+    const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts-needing-authoring?offset=1&offset=2", {
       headers: { origin: base, cookie: "__Host-ai_reviewer_session=" + token }
     }), { ...reviewerAuthEnv, AGENT_DRAFT_STORE: draftStoreNamespace({}) });
     expect(response.status).toBe(400);

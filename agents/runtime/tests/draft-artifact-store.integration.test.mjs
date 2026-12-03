@@ -116,6 +116,23 @@ describe("AgentDraftStore Durable Object", () => {
     expect(authoringQueue[0]).not.toHaveProperty("body_markdown");
   });
 
+  it("paginates the needs-revision authoring queue without duplicates", async () => {
+    const first = validDraft(); first.author = "Unverified Author";
+    const second = validDraft(); second.author = "Unverified Author"; second.title = "Second draft requiring revision";
+    const third = validDraft(); third.author = "Unverified Author"; third.title = "Third draft requiring revision";
+    await store.createDraft("draft-page-0001", first);
+    await store.createDraft("draft-page-0002", second);
+    await store.createDraft("draft-page-0003", third);
+    // The store fetches one look-ahead row so the reviewer wrapper can compute has_more.
+    // The wrapper returns only the requested page size to the API/UI.
+    const firstPage = (await store.listNeedsRevision(2, 0)).slice(0, 2);
+    const secondPage = (await store.listNeedsRevision(2, 2)).slice(0, 2);
+    expect(firstPage).toHaveLength(2);
+    expect(secondPage).toHaveLength(1);
+    expect(firstPage.some(item => item.id === secondPage[0].id)).toBe(false);
+    expect(new Set([...firstPage, ...secondPage].map(item => item.id)).size).toBe(3);
+  });
+
   it("re-runs quality review against an exact artifact version without authorizing publication", async () => {
     const created = await store.createDraft("draft-review-rerun-01", validDraft());
     const reviewed = await store.reviewDraft("draft-review-rerun-01", created.artifact.version);
