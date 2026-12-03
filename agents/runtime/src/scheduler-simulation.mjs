@@ -141,7 +141,9 @@ export function planSchedulerTick(entries, {
     mode: "simulation",
     execution: "not_started",
     blocked: batch.blocked,
-    reason: batch.ok ? null : batch.reason,
+    reason: batch.ok
+      ? (batch.blocked ? batch.items.find((item) => item.blocked)?.reason ?? "scheduler_batch_blocked" : null)
+      : batch.reason,
     items,
     dueCount: due.length,
     plannedCount: batch.plannedCount,
