@@ -1,3 +1,4 @@
+// The CI job also performs a no-deploy Wrangler config dry run.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createOkxDemoWorkerAccountClient } from "./okx-demo-worker-account-client.diagnostic-candidate.mjs";
