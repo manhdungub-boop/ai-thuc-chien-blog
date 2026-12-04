@@ -85,7 +85,14 @@ test("redacts response-body failures and emits exactly one stage event", async (
         status: 200,
         ok: true,
         headers: { get: (name) => name === "content-type" ? "application/json" : null },
-        async arrayBuffer() { throw new TypeError("PRIVATE-ERROR-MESSAGE-SENTINEL"); }
+        body: {
+          getReader() {
+            return {
+              async read() { throw new TypeError("PRIVATE-ERROR-MESSAGE-SENTINEL"); },
+              releaseLock() {}
+            };
+          }
+        }
       })
     });
     const response = await worker.fetch(request(), env);
