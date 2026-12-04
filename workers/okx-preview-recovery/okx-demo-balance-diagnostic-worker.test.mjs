@@ -9,9 +9,9 @@ const env = {
   OKX_DEMO_MODE: "demo",
   OKX_DEMO_EXECUTION_ENABLED: "false",
   OKX_DEMO_ORDER_WRITES_ENABLED: "false",
-  OKX_DEMO_API_KEY: "read-only-api-key-sentinel",
-  OKX_DEMO_SECRET_KEY: "read-only-secret-key-sentinel",
-  OKX_DEMO_PASSPHRASE: "read-only-passphrase-sentinel"
+  OKX_DEMO_API_KEY: "read-only-api-key-sentinel-with-enough-length-123456789",
+  OKX_DEMO_SECRET_KEY: "read-only-secret-key-sentinel-with-enough-length-123456789",
+  OKX_DEMO_PASSPHRASE: "read-only-passphrase-sentinel-with-enough-length-123456789"
 };
 
 function request(method = "GET", path = "/api/diagnostics/okx/balance", authorization = "Bearer " + token) {
