@@ -7,6 +7,7 @@ const token = "diagnostic-bearer-token-sentinel-with-32-plus-chars";
 const env = {
   OKX_DIAGNOSTIC_BEARER_TOKEN: token,
   OKX_DEMO_MODE: "demo",
+  OKX_API_REGION: "global",
   OKX_DEMO_EXECUTION_ENABLED: "false",
   OKX_DEMO_ORDER_WRITES_ENABLED: "false",
   OKX_DEMO_API_KEY: "read-only-api-key-sentinel-with-enough-length-123456789",
@@ -64,6 +65,32 @@ test("rejects non-GET methods and unknown paths", async () => {
   assert.equal((await worker.fetch(request("POST"), env)).status, 405);
   assert.equal((await worker.fetch(request("GET", "/api/diagnostics/okx/other"), env)).status, 404);
   assert.equal(called, false);
+});
+
+test("fails closed for an unknown API region without calling OKX", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
+  const response = await worker.fetch(request(), { ...env, OKX_API_REGION: "unknown" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "OKX_API_REGION_REQUIRED" });
+  assert.equal(called, false);
+});
+
+test("uses the allowlisted EEA host when explicitly configured", async () => {
+  let observedUrl;
+  const worker = createOkxBalanceDiagnosticWorker({
+    cryptoProvider: webcrypto,
+    clock: () => 1796428800000,
+    fetchImpl: async (url) => {
+      observedUrl = url;
+      return new Response(JSON.stringify({ code: "0", data: [{ details: [] }] }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  const response = await worker.fetch(request(), { ...env, OKX_API_REGION: "eea" });
+  assert.equal(response.status, 200);
+  assert.equal(observedUrl, "https://eea.okx.com/api/v5/account/balance");
 });
 
 test("refuses any execution flag other than false", async () => {
