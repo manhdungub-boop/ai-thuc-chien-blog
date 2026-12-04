@@ -15,6 +15,7 @@ const ledger = {
   ]
 };
 const reviewer = { reviewer_ref: "editor.dung", reviewed_at: "2026-11-18T12:00:00.000Z" };
+const fixedNow = Date.parse("2026-11-18T12:01:00.000Z");
 const evidenceReviews = [
   { source_url: sources[0].url, decision: "supports", reviewer_note: "This passage directly supports the exact claim statement." },
   { source_url: sources[1].url, decision: "supports", reviewer_note: "This second passage independently supports the exact claim statement." }
@@ -26,7 +27,7 @@ const decisions = [
 
 describe("human claim review record", () => {
   it("records a complete reviewer decision set with SHA-256 claim snapshots", async () => {
-    const result = await recordHumanClaimReview(ledger, decisions, reviewer, { now: Date.parse("2026-11-18T12:01:00.000Z") });
+    const result = await recordHumanClaimReview(ledger, decisions, reviewer, { now: fixedNow });
     expect(result).toMatchObject({
       ok: true,
       status: "human_review_recorded_pending_release_gates",
@@ -42,10 +43,10 @@ describe("human claim review record", () => {
   });
 
   it("rejects partial, duplicate, unknown, or unsupported decisions atomically", async () => {
-    const partial = await recordHumanClaimReview(ledger, decisions.slice(0, 1), reviewer);
-    const duplicate = await recordHumanClaimReview(ledger, [decisions[0], decisions[0]], reviewer);
-    const unknown = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], claim_id: "missing" }], reviewer);
-    const invalid = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], decision: "publish" }], reviewer);
+    const partial = await recordHumanClaimReview(ledger, decisions.slice(0, 1), reviewer, { now: fixedNow });
+    const duplicate = await recordHumanClaimReview(ledger, [decisions[0], decisions[0]], reviewer, { now: fixedNow });
+    const unknown = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], claim_id: "missing" }], reviewer, { now: fixedNow });
+    const invalid = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], decision: "publish" }], reviewer, { now: fixedNow });
     expect(partial.status).toBe("review_decisions_incomplete");
     expect(duplicate.status).toBe("invalid_review_decision");
     expect(unknown.status).toBe("invalid_review_decision");
@@ -61,16 +62,16 @@ describe("human claim review record", () => {
 
   it("rejects ledgers that are not explicitly pending human review", async () => {
     const unauthorized = { ...ledger, status: "all_claims_traceable_pending_human_review", safety: { ...ledger.safety, publication_authorized: true } };
-    const reviewed = await recordHumanClaimReview(unauthorized, decisions, reviewer);
+    const reviewed = await recordHumanClaimReview(unauthorized, decisions, reviewer, { now: fixedNow });
     const alreadyApproved = { ...ledger, status: "all_claims_traceable_pending_human_review", claims: ledger.claims.map(claim => ({ ...claim, status: "approved" })) };
-    const invalidClaim = await recordHumanClaimReview(alreadyApproved, decisions, reviewer);
+    const invalidClaim = await recordHumanClaimReview(alreadyApproved, decisions, reviewer, { now: fixedNow });
     expect(reviewed.status).toBe("invalid_review_ledger");
     expect(invalidClaim.status).toBe("invalid_review_ledger_claim");
   });
 
   it("rejects altered evidence snapshots and insufficient publisher diversity", async () => {
     const altered = { ...ledger, claims: ledger.claims.map((claim, index) => index ? claim : ({ ...claim, sources: [sources[0], { ...sources[1], host: "openai.com" }] })) };
-    const result = await recordHumanClaimReview(altered, decisions, reviewer);
+    const result = await recordHumanClaimReview(altered, decisions, reviewer, { now: fixedNow });
     expect(result.status).toBe("invalid_review_ledger_claim");
   });
 
@@ -78,22 +79,22 @@ describe("human claim review record", () => {
     const missing = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [evidenceReviews[0]] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now: fixedNow });
     const mismatched = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [{ ...evidenceReviews[0], source_url: "https://forged.example/source" }, evidenceReviews[1]] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now: fixedNow });
     const falselySupported = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [evidenceReviews[0], { ...evidenceReviews[1], decision: "insufficient" }] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now: fixedNow });
     expect(missing.status).toBe("evidence_reviews_incomplete_or_inconsistent");
     expect(mismatched.status).toBe("evidence_reviews_incomplete_or_inconsistent");
     expect(falselySupported.status).toBe("evidence_reviews_incomplete_or_inconsistent");
   });
 
   it("requires a meaningful reviewer note for every claim", async () => {
-    const result = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], reviewer_note: "ok" }], reviewer);
+    const result = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], reviewer_note: "ok" }], reviewer, { now: fixedNow });
     expect(result.status).toBe("invalid_review_decision");
   });
 });
