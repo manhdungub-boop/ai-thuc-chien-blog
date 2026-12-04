@@ -1,4 +1,8 @@
-const API_BASE = "https://openapi.okx.com";
+const API_BASES = Object.freeze({
+  global: "https://openapi.okx.com",
+  "us-au": "https://us.okx.com",
+  eea: "https://eea.okx.com"
+});
 const BALANCE_PATH = "/api/v5/account/balance";
 const ROUTE_PATH = "/api/diagnostics/okx/balance";
 const MAX_RESPONSE_BYTES = 256 * 1024;
@@ -108,6 +112,9 @@ export function createOkxBalanceDiagnosticWorker({
       ) {
         return json(503, { error: "DIAGNOSTIC_FLAGS_INVALID" });
       }
+      const apiBase = API_BASES[env?.OKX_API_REGION];
+      if (!apiBase) return json(503, { error: "OKX_API_REGION_REQUIRED" });
+
       if (
         !validCredential(env.OKX_DEMO_API_KEY) ||
         !validCredential(env.OKX_DEMO_SECRET_KEY) ||
@@ -131,7 +138,7 @@ export function createOkxBalanceDiagnosticWorker({
           }, timeoutMs);
         });
         const operation = (async () => {
-          const response = await fetchImpl(API_BASE + BALANCE_PATH, {
+          const response = await fetchImpl(apiBase + BALANCE_PATH, {
             method: "GET",
             headers,
             redirect: "error",
