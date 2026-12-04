@@ -236,3 +236,95 @@ test("aborts an upstream request when the diagnostic timeout expires", async () 
   assert.match(lines[0], /"stage":"fetch"/);
   assert.equal(lines[0].includes("PRIVATE-TIMEOUT-DETAIL"), false);
 });
+
+
+test("rejects non-JSON upstream responses without exposing their body", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      fetchImpl: async () => new Response("PRIVATE-HTML-SENTINEL", {
+        status: 200, headers: { "content-type": "text/html" }
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      error: "OKX_READ_FAILED",
+      stage: "content_type_validation"
+    });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].includes("PRIVATE-HTML-SENTINEL"), false);
+});
+
+test("rejects an OKX error envelope even when HTTP status is successful", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      fetchImpl: async () => new Response(JSON.stringify({
+        code: "50111",
+        msg: "PRIVATE-API-ERROR-SENTINEL",
+        data: []
+      }), { status: 200, headers: { "content-type": "application/json" } })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      error: "OKX_READ_FAILED",
+      stage: "okx_envelope_validation"
+    });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].includes("PRIVATE-API-ERROR-SENTINEL"), false);
+});
+
+test("rejects non-200 upstream status without reading a private response body", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      fetchImpl: async () => new Response("PRIVATE-HTTP-BODY-SENTINEL", {
+        status: 429, headers: { "content-type": "application/json" }
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      error: "OKX_READ_FAILED",
+      stage: "response_metadata"
+    });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"status":429/);
+  assert.equal(lines[0].includes("PRIVATE-HTTP-BODY-SENTINEL"), false);
+});
+
+test("rejects query parameters instead of allowing caller-controlled upstream input", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({
+    fetchImpl: async () => { called = true; }
+  });
+  const response = await worker.fetch(
+    request("GET", "/api/diagnostics/okx/balance?ccy=BTC"),
+    env
+  );
+  assert.equal(response.status, 404);
+  assert.equal(called, false);
+});
