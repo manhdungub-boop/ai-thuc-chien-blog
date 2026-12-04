@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 const config = JSON.parse(readFileSync(new URL("./wrangler.preview.jsonc", import.meta.url), "utf8"));
 
 test("Preview configuration stays demo-only with order writes disabled", () => {
-  assert.equal(config.name, "okx-ai-agent-preview");
+  assert.equal(config.name, "okx-ai-agent-preview-diagnostic-20261204");
+  assert.notEqual(config.name, "okx-ai-agent-preview");
   assert.equal(config.vars.OKX_DEMO_MODE, "demo");
   assert.equal(config.vars.OKX_DEMO_EXECUTION_ENABLED, "false");
   assert.equal(config.vars.OKX_DEMO_ORDER_WRITES_ENABLED, "false");
