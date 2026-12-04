@@ -271,9 +271,9 @@ describe("AgentDraftStore Durable Object", () => {
 
   it("reserves review-record capacity by bounding the persisted evidence ledger", async () => {
     const draft = validDraft();
-    draft.claims = Array.from({ length: 24 }, (_, index) => ({
+    draft.claims = Array.from({ length: 20 }, (_, index) => ({
       claim_id: "claim-capacity-" + index,
-      claim: "This claim verifies bounded evidence-ledger persistence and preserves room for human review. " + "x".repeat(180),
+      claim: "This claim verifies reserved space for human review. " + "x".repeat(40),
       evidence_urls: [sources[0].url, sources[1].url],
       citation_indices: [1, 2]
     }));
@@ -284,7 +284,7 @@ describe("AgentDraftStore Durable Object", () => {
       { source: "Google DeepMind", title: "Capacity source two", url: sources[1].url, status: "source_retrieved_not_fact_checked", excerpt: excerptTwo }
     ];
     const created = await store.createDraft("draft-ledger-capacity-01", draft, evidence);
-    expect(created.accepted).toBe(true);
+    if (!created.accepted) throw new Error("capacity fixture rejected: " + created.reason);
     const result = await store.storeEvidenceLedger("draft-ledger-capacity-01", created.artifact.version);
     expect(result).toMatchObject({ stored: false, reason: "evidence_review_too_large" });
     expect((await store.getDraft("draft-ledger-capacity-01")).evidence_review).toBeNull();
