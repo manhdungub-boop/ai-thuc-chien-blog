@@ -149,6 +149,11 @@ test("fails closed when replay consumption exceeds its bounded deadline", async 
     nowSeconds: now,
     fetchImpl,
     replayConsumeTimeoutMs: 10,
+    setTimeoutImpl: (callback) => {
+      queueMicrotask(callback);
+      return 1;
+    },
+    clearTimeoutImpl: () => {},
     callStateStoreImpl: async (_env, _operation, _input, options) => {
       receivedSignal = options.signal;
       return new Promise(() => {});
@@ -166,6 +171,11 @@ test("bounds a State Store replay response whose body never completes", async ()
     nowSeconds: now,
     fetchImpl,
     replayConsumeTimeoutMs: 10,
+    setTimeoutImpl: (callback) => {
+      queueMicrotask(() => queueMicrotask(() => queueMicrotask(callback)));
+      return 1;
+    },
+    clearTimeoutImpl: () => {},
     callStateStoreImpl: async (_env, _operation, _input, options) => {
       receivedSignal = options.signal;
       const stream = new ReadableStream({
