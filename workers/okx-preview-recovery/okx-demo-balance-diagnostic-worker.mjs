@@ -148,8 +148,30 @@ export function createOkxBalanceDiagnosticWorker({
             throw new Error("OKX_CONTENT_TYPE_INVALID");
           }
           stage = "response_body_read";
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          if (bytes.byteLength > MAX_RESPONSE_BYTES) throw new Error("OKX_RESPONSE_TOO_LARGE");
+          const reader = response.body?.getReader();
+          if (!reader) throw new Error("OKX_RESPONSE_BODY_MISSING");
+          const chunks = [];
+          let totalBytes = 0;
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              totalBytes += value.byteLength;
+              if (totalBytes > MAX_RESPONSE_BYTES) {
+                await reader.cancel().catch(() => {});
+                throw new Error("OKX_RESPONSE_TOO_LARGE");
+              }
+              chunks.push(value);
+            }
+          } finally {
+            reader.releaseLock();
+          }
+          const bytes = new Uint8Array(totalBytes);
+          let offset = 0;
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
           stage = "json_parse";
           let body;
           try {
