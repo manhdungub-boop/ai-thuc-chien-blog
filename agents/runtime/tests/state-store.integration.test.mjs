@@ -78,6 +78,33 @@ async function resumeWithCurrentVersion(stub, body) {
 }
 
 
+test("OIDC interruption cleanup cancels only its exact queued one-shot task", async () => {
+  await withRuntime({}, async ({ stub }) => {
+    const ownedKey = "oidc-preview-e2e:owned-task-0123456789";
+    const unrelated = await call(stub, "/reserve", {
+      task: { type: "seo.audit", idempotencyKey: "integration-test-unrelated-task-012345", payload: { path: "/unrelated" } },
+    });
+    const owned = await call(stub, "/reserve", {
+      task: { type: "content.review", idempotencyKey: ownedKey, payload: { articlePath: "articles/ai-agent-thuc-hanh-tu-thiet-ke-den-kiem-soat.html" } },
+    });
+    assert.equal(unrelated.status, 201);
+    assert.equal(owned.status, 201);
+
+    const cancelled = await call(stub, "/oidc-run/cancel-queued", { idempotencyKey: ownedKey });
+    assert.deepEqual(cancelled.body, { ok: true, found: true, changed: true, state: "cancelled" });
+    const ownedStored = await call(stub, "/task?id=" + encodeURIComponent(owned.body.task.taskId));
+    const unrelatedStored = await call(stub, "/task?id=" + encodeURIComponent(unrelated.body.task.taskId));
+    assert.equal(ownedStored.body.task.state, "cancelled");
+    assert.equal(ownedStored.body.task.errorCode, "oidc_run_interrupted_before_claim");
+    assert.equal(unrelatedStored.body.task.state, "queued");
+
+    const repeat = await call(stub, "/oidc-run/cancel-queued", { idempotencyKey: ownedKey });
+    assert.equal(repeat.status, 200);
+    assert.equal(repeat.body.changed, false);
+    assert.equal((await call(stub, "/oidc-run/cancel-queued", { idempotencyKey: "integration-test-unrelated-task-012345" })).status, 400);
+  });
+});
+
 test("read-only metrics report bounded aggregate task, quota, age, and audit data", async () => {
   await withRuntime({ daily: 10, concurrent: 4 }, async ({ stub }) => {
     const created = await call(stub, "/reserve", task("metrics-queued"));
