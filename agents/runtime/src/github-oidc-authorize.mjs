@@ -83,6 +83,8 @@ export async function authorizeGitHubActionsOperator(token, {
   fetchImpl = fetch,
   callStateStoreImpl = callStateStore,
   replayConsumeTimeoutMs = MAX_REPLAY_CONSUME_TIMEOUT_MS,
+  setTimeoutImpl = setTimeout,
+  clearTimeoutImpl = clearTimeout,
 } = {}) {
   const verified = await verifyGitHubActionsOidcTokenWithTrustedJwks(token, {
     expected,
@@ -97,24 +99,28 @@ export async function authorizeGitHubActionsOperator(token, {
     ? replayConsumeTimeoutMs : MAX_REPLAY_CONSUME_TIMEOUT_MS;
   const controller = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => {
+  let timer;
+  let resolveTimeout;
+  const timeoutPromise = new Promise((resolve) => { resolveTimeout = resolve; });
+  timer = setTimeoutImpl(() => {
     timedOut = true;
     controller.abort();
+    resolveTimeout({ timedOut: true });
   }, timeoutMs);
   try {
-    let response;
-    try {
-      response = await callStateStoreImpl(env, "oidcReplayConsume", {
-        jti: verified.identity.jti,
-        expiresAt: String(verified.identity.expiresAt),
-      }, { signal: controller.signal });
-    } catch {
+    const storePromise = Promise.resolve().then(() => callStateStoreImpl(env, "oidcReplayConsume", {
+      jti: verified.identity.jti,
+      expiresAt: String(verified.identity.expiresAt),
+    }, { signal: controller.signal })).then(
+      (response) => ({ response }),
+      () => ({ failed: true }),
+    );
+    const storeResult = await Promise.race([storePromise, timeoutPromise]);
+    if (storeResult.timedOut || timedOut || controller.signal.aborted) {
       return { ok: false, error: "oidc_replay_store_unavailable" };
     }
-
-    if (timedOut || controller.signal.aborted) {
-      return { ok: false, error: "oidc_replay_store_unavailable" };
-    }
+    if (storeResult.failed) return { ok: false, error: "oidc_replay_store_unavailable" };
+    const response = storeResult.response;
     if (response?.status === 409) return { ok: false, error: "oidc_token_replayed" };
     if (response?.status !== 200) return { ok: false, error: "oidc_replay_store_unavailable" };
 
@@ -129,6 +135,6 @@ export async function authorizeGitHubActionsOperator(token, {
 
     return { ok: true, identity: verified.identity, replayConsumed: true };
   } finally {
-    clearTimeout(timer);
+    clearTimeoutImpl(timer);
   }
 }
