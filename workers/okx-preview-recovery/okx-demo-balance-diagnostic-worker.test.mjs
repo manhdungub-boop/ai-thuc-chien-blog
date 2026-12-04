@@ -76,6 +76,17 @@ test("fails closed for an unknown API region without calling OKX", async () => {
   assert.equal(called, false);
 });
 
+test("rejects inherited object property names as API regions", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
+  for (const region of ["constructor", "toString", "__proto__"]) {
+    const response = await worker.fetch(request(), { ...env, OKX_API_REGION: region });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "OKX_API_REGION_REQUIRED" });
+  }
+  assert.equal(called, false);
+});
+
 test("uses the allowlisted EEA host when explicitly configured", async () => {
   let observedUrl;
   const worker = createOkxBalanceDiagnosticWorker({
