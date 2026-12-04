@@ -129,6 +129,8 @@ test("stops reading an oversized OKX response before buffering the full body", a
   } finally {
     console.error = original;
   }
+  await Promise.resolve();
+  assert.equal(cancelled, true);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /"stage":"response_body_read"/);
 });
