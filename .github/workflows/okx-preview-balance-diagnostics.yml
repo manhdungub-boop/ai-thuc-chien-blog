@@ -9,6 +9,7 @@ on:
       - "workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs"
       - "workers/okx-preview-recovery/okx-demo-worker-cloudflare.diagnostic-candidate.js"
       - "workers/okx-preview-recovery/wrangler.preview.jsonc"
+      - "workers/okx-preview-recovery/wrangler.preview.test.mjs"
       - "workers/okx-preview-recovery/PREVIEW-SETUP.md"
       - ".github/workflows/okx-preview-balance-diagnostics.yml"
 
@@ -31,4 +32,4 @@ jobs:
       - name: Validate isolated Wrangler Preview config without deploying
         run: npx --yes wrangler@4.135.0 deploy --dry-run --config workers/okx-preview-recovery/wrangler.preview.jsonc
       - name: Run focused tests
-        run: node --test workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs
+        run: node --test workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs workers/okx-preview-recovery/wrangler.preview.test.mjs
