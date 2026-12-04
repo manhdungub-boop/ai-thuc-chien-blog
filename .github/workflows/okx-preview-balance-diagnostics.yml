@@ -7,6 +7,7 @@ on:
     paths:
       - "workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic-candidate.mjs"
       - "workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs"
+      - "workers/okx-preview-recovery/okx-demo-worker-cloudflare.diagnostic-candidate.js"
       - ".github/workflows/okx-preview-balance-diagnostics.yml"
 
 permissions:
@@ -23,5 +24,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Check full Worker bundle syntax
+        run: node --check workers/okx-preview-recovery/okx-demo-worker-cloudflare.diagnostic-candidate.js
       - name: Run focused tests
         run: node --test workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs
