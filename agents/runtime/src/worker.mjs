@@ -903,7 +903,7 @@ const worker = {
       const authorized = await authorizeGitHubActionsOperator(tokenMatch[1], { env, expected });
       if (!authorized.ok) {
         if (authorized.error === "oidc_token_replayed") return json({ ok: false, error: "github_oidc_token_replayed" }, 409);
-        if (authorized.error?.includes("unavailable") || authorized.error === "oidc_replay_response_invalid") {
+        if (authorized.error?.includes("unavailable") || authorized.error?.startsWith("oidc_replay_store_") || authorized.error === "oidc_replay_response_invalid") {
           return json({ ok: false, error: "github_oidc_verification_unavailable" }, 503);
         }
         return json({ ok: false, error: "github_oidc_token_invalid" }, 401);
@@ -1137,7 +1137,7 @@ const worker = {
       const authorized = await authorizeGitHubActionsOperator(tokenMatch[1], { env, expected });
       if (!authorized.ok) {
         if (authorized.error === "oidc_token_replayed") return json({ ok: false, error: "github_oidc_token_replayed" }, 409);
-        if (authorized.error?.includes("unavailable") || authorized.error === "oidc_replay_response_invalid") {
+        if (authorized.error?.includes("unavailable") || authorized.error?.startsWith("oidc_replay_store_") || authorized.error === "oidc_replay_response_invalid") {
           return json({ ok: false, error: "github_oidc_verification_unavailable" }, 503);
         }
         return json({ ok: false, error: "github_oidc_token_invalid" }, 401);
@@ -1202,7 +1202,7 @@ const worker = {
       const authorized = await authorizeGitHubActionsOperator(tokenMatch[1], { env, expected });
       if (!authorized.ok) {
         if (authorized.error === "oidc_token_replayed") return json({ ok: false, error: "github_oidc_token_replayed" }, 409);
-        if (authorized.error?.includes("unavailable") || authorized.error === "oidc_replay_response_invalid") {
+        if (authorized.error?.includes("unavailable") || authorized.error?.startsWith("oidc_replay_store_") || authorized.error === "oidc_replay_response_invalid") {
           return json({ ok: false, error: "github_oidc_verification_unavailable" }, 503);
         }
         return json({ ok: false, error: "github_oidc_token_invalid" }, 401);
@@ -1269,7 +1269,7 @@ const worker = {
       const authorized = await authorizeGitHubActionsOperator(tokenMatch[1], { env, expected });
       if (!authorized.ok) {
         if (authorized.error === "oidc_token_replayed") return json({ ok: false, error: "github_oidc_token_replayed" }, 409);
-        if (authorized.error?.includes("unavailable") || authorized.error === "oidc_replay_response_invalid") {
+        if (authorized.error?.includes("unavailable") || authorized.error?.startsWith("oidc_replay_store_") || authorized.error === "oidc_replay_response_invalid") {
           return json({ ok: false, error: "github_oidc_verification_unavailable" }, 503);
         }
         return json({ ok: false, error: "github_oidc_token_invalid" }, 401);
