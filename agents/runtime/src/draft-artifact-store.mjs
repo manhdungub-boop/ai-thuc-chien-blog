@@ -9,6 +9,7 @@ import { classifyResearchPublisher } from "./research-publisher-policy.mjs";
 
 const MAX_ARTIFACT_BYTES = 48 * 1024;
 const MAX_EVIDENCE_REVIEW_BYTES = 48 * 1024;
+const MAX_EVIDENCE_LEDGER_BYTES = 24 * 1024;
 const MAX_RESEARCH_EVIDENCE_BYTES = 12 * 1024;
 const MAX_SOURCES = 20;
 const MAX_CLAIMS = 40;
@@ -157,7 +158,30 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function compactEvidenceReadinessDiagnostics(readiness) {
+function compactEvidenceDecisions(items) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object" ||
+        typeof item.claim_id !== "string" ||
+        typeof item.source_url !== "string") continue;
+    let host;
+    try {
+      const url = new URL(item.source_url);
+      if (url.protocol !== "https:" || url.username || url.password) continue;
+      host = url.hostname;
+    } catch { continue; }
+    const key = item.claim_id + "|" + host;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ claim_id: item.claim_id, source_host: host });
+    if (result.length >= MAX_CLAIMS * 4) break;
+  }
+  return result;
+}
+
+export function compactEvidenceReadinessDiagnostics(readiness) {
   const issues = Array.isArray(readiness?.issues) ? readiness.issues : [];
   const candidates = Array.isArray(readiness?.unreviewed_quantitative_claim_candidates)
     ? readiness.unreviewed_quantitative_claim_candidates
@@ -191,8 +215,34 @@ function compactEvidenceReadinessDiagnostics(readiness) {
     }
     return output;
   };
+  const evidenceSummary = readiness?.evidence_summary;
+  const compactEvidenceSummary = evidenceSummary && typeof evidenceSummary === "object"
+    ? {
+        evidence_decision_counts: Object.fromEntries(
+          ["supports", "contradicts", "insufficient"].map(key => [
+            key,
+            Number.isSafeInteger(evidenceSummary.evidence_decision_counts?.[key])
+              ? evidenceSummary.evidence_decision_counts[key]
+              : 0
+          ])
+        ),
+        contradiction_count: Number.isSafeInteger(evidenceSummary.contradiction_count)
+          ? evidenceSummary.contradiction_count : 0,
+        insufficient_count: Number.isSafeInteger(evidenceSummary.insufficient_count)
+          ? evidenceSummary.insufficient_count : 0,
+        claims_with_contradicting_evidence: Array.isArray(evidenceSummary.claims_with_contradicting_evidence)
+          ? [...new Set(evidenceSummary.claims_with_contradicting_evidence.filter(value => typeof value === "string"))].slice(0, MAX_CLAIMS)
+          : [],
+        claims_with_insufficient_evidence: Array.isArray(evidenceSummary.claims_with_insufficient_evidence)
+          ? [...new Set(evidenceSummary.claims_with_insufficient_evidence.filter(value => typeof value === "string"))].slice(0, MAX_CLAIMS)
+          : [],
+        contradicting_evidence: compactEvidenceDecisions(evidenceSummary.contradicting_evidence),
+        insufficient_evidence: compactEvidenceDecisions(evidenceSummary.insufficient_evidence)
+      }
+    : evidenceSummary;
   return {
     ...readiness,
+    ...(evidenceSummary ? { evidence_summary: compactEvidenceSummary } : {}),
     issues: issues.slice(0, limit).map(compact),
     unreviewed_quantitative_claim_candidates: candidates.slice(0, limit).map(compact),
     diagnostics_summary: {
@@ -473,7 +523,7 @@ export class AgentDraftStore extends DurableObject {
     if (!built.ok) return { stored: false, reason: built.reason, ledger_status: built.status };
     const ledger = { ...built, draft_version: current.content_version ?? 1 };
     const ledgerJson = JSON.stringify(ledger);
-    if (new TextEncoder().encode(ledgerJson).byteLength > MAX_EVIDENCE_REVIEW_BYTES) {
+    if (new TextEncoder().encode(ledgerJson).byteLength > MAX_EVIDENCE_LEDGER_BYTES) {
       return { stored: false, reason: "evidence_review_too_large" };
     }
     const updated = this.ctx.storage.sql.exec(
