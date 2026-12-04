@@ -11,7 +11,7 @@ const env = {
   OKX_DEMO_ORDER_WRITES_ENABLED: "false",
   OKX_DEMO_API_KEY: "read-only-api-key-sentinel-with-enough-length-123456789",
   OKX_DEMO_SECRET_KEY: "read-only-secret-key-sentinel-with-enough-length-123456789",
-  OKX_DEMO_PASSPHRASE: "read-only-passphrase-sentinel-with-enough-length-123456789"
+  OKX_DEMO_PASSPHRASE: "demo-passphrase"
 };
 
 function request(method = "GET", path = "/api/diagnostics/okx/balance", authorization = "Bearer " + token) {
@@ -55,6 +55,7 @@ test("allows only fixed read-only balance GET and returns redacted metadata", as
   assert.equal(observed.init.method, "GET");
   assert.equal(observed.init.redirect, "error");
   assert.equal(observed.init.headers["x-simulated-trading"], "1");
+  assert.equal(observed.init.headers["OK-ACCESS-PASSPHRASE"], env.OKX_DEMO_PASSPHRASE);
 });
 
 test("rejects non-GET methods and unknown paths", async () => {
