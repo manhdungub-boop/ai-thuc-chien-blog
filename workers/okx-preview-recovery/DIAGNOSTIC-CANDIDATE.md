@@ -3,11 +3,11 @@
 This file documents the recovered `src/okx-demo-worker-account-client.js` module with narrowly scoped diagnostic logging.
 
 ## Diagnostic contract
-- Emits a fixed diagnostic event name, a stage identifier, the endpoint path without query parameters, and a sanitized exception class name.
+- Emits one diagnostic event per failed request: a fixed event name, the precise failing stage, the endpoint path without query parameters, and a sanitized exception class name.
 - Does **not** currently emit HTTP status, MIME type, response content length, raw response bodies, request headers, signatures, passphrases, API credentials, account balances, or exception messages.
 - The stage and path fields are bounded; the exception class is reduced to alphanumeric characters and truncated to 32 characters.
 - Preserves GET-only request method, existing endpoint constants, demo header, response size limits, and validation behavior.
-- A failed read can produce two events: the inner response parser records its failing stage, and the outer request wrapper records the request boundary. This is intentional stage context, not two requests.
+- The response parser reports stage transitions to the outer request wrapper; the outer wrapper emits the single final diagnostic event. This avoids duplicate events and prevents parser failures from being mislabeled as a generic response-received failure.
 
 ## How to interpret the next Preview log
 - `request_signing`: failure while producing the HMAC signature.
@@ -18,6 +18,11 @@ This file documents the recovered `src/okx-demo-worker-account-client.js` module
 - `response_body_read`: body stream/arrayBuffer read failed.
 - `json_parse`: response body was not valid JSON.
 - `okx_envelope_validation`: JSON did not match the expected OKX success envelope.
+
+## Latest diagnostic correction (2026-12-04)
+- The parser now passes its current stage to the outer request wrapper; each failed request produces one precise diagnostic event rather than a parser event plus a misleading outer `response_received` event.
+- The test suite asserts exactly one event for a response-body TypeError and confirms the generic `response_received` stage is not emitted for that failure.
+- GitHub Actions run [47388179812](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/runs/47388179812) completed successfully after the correction.
 
 ## Release gate
 Do not deploy this candidate to the active Worker. First run static checks and unit tests, then deploy only to `okx-ai-agent-preview-diagnostic-20261204` after confirming billing visibility, Preview-only Read-only credentials, and separate Durable Object namespaces. Keep both `OKX_DEMO_EXECUTION_ENABLED=false` and `OKX_DEMO_ORDER_WRITES_ENABLED=false` in the diagnostic Worker.
