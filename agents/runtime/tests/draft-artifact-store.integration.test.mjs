@@ -280,8 +280,8 @@ describe("AgentDraftStore Durable Object", () => {
     const excerptOne = ("OpenAI source excerpt for ledger capacity testing. " + "A".repeat(550)).slice(0, 600);
     const excerptTwo = ("DeepMind source excerpt for ledger capacity testing. " + "B".repeat(550)).slice(0, 600);
     const evidence = [
-      { source: "OpenAI News", title: "Capacity source one", url: sources[0].url, status: "source_retrieved_not_fact_checked", excerpt: excerptOne },
-      { source: "Google DeepMind", title: "Capacity source two", url: sources[1].url, status: "source_retrieved_not_fact_checked", excerpt: excerptTwo }
+      { source: "OpenAI News", title: "Capacity source one", url: sources[0].url, retrieved_at: "2026-11-19T00:00:00.000Z", status: "source_retrieved_not_fact_checked", excerpt: excerptOne },
+      { source: "Google DeepMind", title: "Capacity source two", url: sources[1].url, retrieved_at: "2026-11-19T00:00:00.000Z", status: "source_retrieved_not_fact_checked", excerpt: excerptTwo }
     ];
     const created = await store.createDraft("draft-ledger-capacity-01", draft, evidence);
     if (!created.accepted) throw new Error("capacity fixture rejected: " + created.reason);
