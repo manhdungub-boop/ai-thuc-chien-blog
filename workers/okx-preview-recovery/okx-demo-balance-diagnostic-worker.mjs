@@ -79,7 +79,8 @@ async function signBalanceGet(env, cryptoProvider, clock) {
 export function createOkxBalanceDiagnosticWorker({
   fetchImpl = globalThis.fetch,
   cryptoProvider = globalThis.crypto,
-  clock = () => Date.now()
+  clock = () => Date.now(),
+  timeoutMs = TIMEOUT_MS
 } = {}) {
   return {
     async fetch(request, env) {
@@ -127,7 +128,7 @@ export function createOkxBalanceDiagnosticWorker({
           timer = setTimeout(() => {
             controller.abort();
             reject(new Error("OKX_REQUEST_TIMEOUT"));
-          }, TIMEOUT_MS);
+          }, timeoutMs);
         });
         const operation = (async () => {
           const response = await fetchImpl(API_BASE + BALANCE_PATH, {
