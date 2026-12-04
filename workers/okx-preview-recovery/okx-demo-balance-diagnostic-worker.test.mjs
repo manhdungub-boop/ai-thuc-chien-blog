@@ -141,3 +141,33 @@ test("stops reading an oversized OKX response before buffering the full body", a
   assert.equal(lines.length, 1);
   assert.match(lines[0], /"stage":"response_body_read"/);
 });
+
+
+test("aborts an upstream request when the diagnostic timeout expires", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  let aborted = false;
+  try {
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      timeoutMs: 10,
+      fetchImpl: async (_url, init) => new Promise((_, reject) => {
+        init.signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(new DOMException("PRIVATE-TIMEOUT-DETAIL", "AbortError"));
+        }, { once: true });
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "OKX_READ_FAILED", stage: "fetch" });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(aborted, true);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"stage":"fetch"/);
+  assert.equal(lines[0].includes("PRIVATE-TIMEOUT-DETAIL"), false);
+});
