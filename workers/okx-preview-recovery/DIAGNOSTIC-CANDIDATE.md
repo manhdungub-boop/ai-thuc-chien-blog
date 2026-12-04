@@ -19,3 +19,11 @@ This file contains only the recovered `src/okx-demo-worker-account-client.js` mo
 
 ## Release gate
 Do not deploy this candidate to the active Worker. First run static checks and unit tests, then deploy only to a separately named Preview Worker after reviewing the isolated diff and confirming its bindings/DO namespaces are separate. Keep `OKX_DEMO_ORDER_WRITES_ENABLED=false`.
+
+
+## Focused tests added
+- `okx-demo-worker-account-client.diagnostic-candidate.mjs` is an isolated importable copy of the candidate module with only the minimal bundle helpers supplied.
+- `okx-demo-worker-account-client.diagnostic.test.mjs` adds three Node built-in tests: successful read-only GET/header passthrough, fetch-boundary TypeError redaction, and response-body TypeError stage attribution.
+- The tests are authored but have not been executed in a Node runtime in this session. Do not treat them as passing until run with `node --test workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs`.
+- The account-client candidate does not modify the signer implementation; the original recovered bundle preserves the demo HMAC signer and simulated-trading header.
+- No Worker deployment, secret update, or production change was made.
