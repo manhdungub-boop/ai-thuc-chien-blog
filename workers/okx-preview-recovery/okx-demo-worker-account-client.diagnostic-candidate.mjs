@@ -1,6 +1,5 @@
 // Minimal helpers required to run the recovered account-client module in isolation.
 function __name(fn) { return fn; }
-function fail2(code) { throw new Error(code); }
 
 // src/okx-demo-worker-account-client.js
 var API_BASE = "https://openapi.okx.com";
