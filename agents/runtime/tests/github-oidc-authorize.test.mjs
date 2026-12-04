@@ -141,6 +141,33 @@ test("fails closed when replay storage is unavailable or returns an invalid body
   assert.deepEqual(malformed, { ok: false, error: "oidc_replay_response_invalid" });
 });
 
+test("bounds a stalled OIDC replay State Store call and fails closed", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let observedSignal;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected, nowSeconds: now, fetchImpl, timeoutMs: 15,
+    callStateStoreImpl: async (_env, _operation, _input, options) => {
+      observedSignal = options.signal;
+      return new Promise(() => {});
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_timeout" });
+  assert.equal(observedSignal.aborted, true);
+});
+
+test("bounds a stalled OIDC replay response body and cancels its reader", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let cancelled = false;
+  const body = new ReadableStream({ cancel() { cancelled = true; } });
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected, nowSeconds: now, fetchImpl, timeoutMs: 15,
+    callStateStoreImpl: async () => new Response(body, {
+      status: 200, headers: { "content-type": "application/json" },
+    }),
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_timeout" });
+  assert.equal(cancelled, true);
+});
 test("does not contact State Store when JWT verification fails", async () => {
   const { token, fetchImpl } = await makeFixture();
   let called = false;
