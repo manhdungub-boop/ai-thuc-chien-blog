@@ -328,3 +328,42 @@ test("rejects query parameters instead of allowing caller-controlled upstream in
   assert.equal(response.status, 404);
   assert.equal(called, false);
 });
+
+
+test("signs the exact fixed GET path with the documented HMAC-SHA256 prehash", async () => {
+  let observed;
+  const fixedNow = 1796428800000;
+  const worker = createOkxBalanceDiagnosticWorker({
+    cryptoProvider: webcrypto,
+    clock: () => fixedNow,
+    fetchImpl: async (_url, init) => {
+      observed = init;
+      return new Response(JSON.stringify({ code: "0", data: [{ details: [] }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  const response = await worker.fetch(request(), env);
+  assert.equal(response.status, 200);
+  const timestamp = new Date(fixedNow).toISOString();
+  const key = await webcrypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(env.OKX_DEMO_SECRET_KEY),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const expectedBytes = new Uint8Array(await webcrypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(timestamp + "GET" + "/api/v5/account/balance")
+  ));
+  let binary = "";
+  for (const byte of expectedBytes) binary += String.fromCharCode(byte);
+  assert.equal(observed.headers["OK-ACCESS-TIMESTAMP"], timestamp);
+  assert.equal(observed.headers["OK-ACCESS-SIGN"], btoa(binary));
+  assert.equal(observed.headers["OK-ACCESS-KEY"], env.OKX_DEMO_API_KEY);
+  assert.equal(observed.headers["OK-ACCESS-PASSPHRASE"], env.OKX_DEMO_PASSPHRASE);
+  assert.equal(observed.headers["x-simulated-trading"], "1");
+});
