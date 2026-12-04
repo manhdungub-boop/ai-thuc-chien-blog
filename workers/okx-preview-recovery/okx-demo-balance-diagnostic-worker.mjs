@@ -112,7 +112,8 @@ export function createOkxBalanceDiagnosticWorker({
       ) {
         return json(503, { error: "DIAGNOSTIC_FLAGS_INVALID" });
       }
-      const apiBase = API_BASES[env?.OKX_API_REGION];
+      const region = env?.OKX_API_REGION;
+      const apiBase = Object.hasOwn(API_BASES, region) ? API_BASES[region] : undefined;
       if (!apiBase) return json(503, { error: "OKX_API_REGION_REQUIRED" });
 
       if (
