@@ -1,0 +1,27 @@
+name: OKX Preview Balance Diagnostic Tests
+
+on:
+  push:
+    branches:
+      - diagnostics/okx-balance-read-20261204
+    paths:
+      - "workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic-candidate.mjs"
+      - "workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs"
+      - ".github/workflows/okx-preview-balance-diagnostics.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-diagnostic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout isolated diagnostic branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run focused tests
+        run: node --test workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs
