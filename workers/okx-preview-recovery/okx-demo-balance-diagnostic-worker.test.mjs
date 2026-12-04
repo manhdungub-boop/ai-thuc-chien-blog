@@ -100,3 +100,35 @@ test("redacts response-body failures and emits exactly one stage event", async (
   assert.equal(lines[0].includes(token), false);
   assert.equal(lines[0].includes(env.OKX_DEMO_SECRET_KEY), false);
 });
+
+
+test("stops reading an oversized OKX response before buffering the full body", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  let cancelled = false;
+  try {
+    const oversized = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(256 * 1024));
+        controller.enqueue(new Uint8Array(1));
+      },
+      cancel() { cancelled = true; }
+    });
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      fetchImpl: async () => new Response(oversized, {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "OKX_READ_FAILED", stage: "response_body_read" });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"stage":"response_body_read"/);
+});
