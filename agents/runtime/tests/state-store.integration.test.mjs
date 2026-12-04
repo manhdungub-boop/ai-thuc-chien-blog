@@ -101,6 +101,18 @@ test("OIDC interruption cleanup cancels only its exact queued one-shot task", as
     const repeat = await call(stub, "/oidc-run/cancel-queued", { idempotencyKey: ownedKey });
     assert.equal(repeat.status, 200);
     assert.equal(repeat.body.changed, false);
+
+    const runningKey = "oidc-preview-e2e:running-task-0123456789";
+    const running = await call(stub, "/reserve", {
+      task: { type: "content.review", idempotencyKey: runningKey, payload: { articlePath: "articles/ai-agent-thuc-hanh-tu-thiet-ke-den-kiem-soat.html" } },
+    });
+    assert.equal(running.status, 201);
+    const claimed = await call(stub, "/claim", { taskId: running.body.task.taskId });
+    assert.equal(claimed.status, 200);
+    const runningCleanup = await call(stub, "/oidc-run/cancel-queued", { idempotencyKey: runningKey });
+    assert.deepEqual(runningCleanup.body, { ok: true, found: true, changed: false, state: "running" });
+    assert.equal((await call(stub, "/task?id=" + encodeURIComponent(running.body.task.taskId))).body.task.state, "running");
+
     assert.equal((await call(stub, "/oidc-run/cancel-queued", { idempotencyKey: "integration-test-unrelated-task-012345" })).status, 400);
   });
 });
