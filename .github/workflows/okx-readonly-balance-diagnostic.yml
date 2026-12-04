@@ -1,0 +1,32 @@
+name: OKX Read-only Diagnostic Validation
+
+on:
+  push:
+    branches:
+      - feat/okx-readonly-balance-diagnostic-20261205
+    paths:
+      - "workers/okx-preview-recovery/okx-demo-balance-diagnostic-worker.mjs"
+      - "workers/okx-preview-recovery/okx-demo-balance-diagnostic-worker.test.mjs"
+      - "workers/okx-preview-recovery/wrangler.preview.jsonc"
+      - ".github/workflows/okx-readonly-balance-diagnostic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-diagnostic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout isolated diagnostic branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check standalone diagnostic Worker syntax
+        run: node --check workers/okx-preview-recovery/okx-demo-balance-diagnostic-worker.mjs
+      - name: Validate isolated Wrangler config without deploying
+        run: npx --yes wrangler@4.135.0 deploy --dry-run --config workers/okx-preview-recovery/wrangler.preview.jsonc
+      - name: Run focused diagnostic tests
+        run: node --test workers/okx-preview-recovery/okx-demo-balance-diagnostic-worker.test.mjs
