@@ -23,3 +23,10 @@ The Worker code reads these classes from `env.OKX_DEMO_LEDGER` and `env.OKX_DEMO
 
 ## Current status
 Configuration authored only. No Preview was deployed, no secret was added, no active Worker version was changed, and no OKX endpoint was called by this setup work.
+
+
+## CI validation (2026-12-04)
+- GitHub Actions run `47354357544` completed successfully.
+- Full Worker bundle syntax check: passed.
+- Wrangler `4.135.0` `deploy --dry-run` with this Preview config: passed; no deployment was made.
+- Five Node.js tests passed: three balance-client diagnostic tests and two Preview configuration safety tests.
