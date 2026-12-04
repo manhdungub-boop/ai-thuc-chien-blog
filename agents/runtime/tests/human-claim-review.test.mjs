@@ -42,10 +42,11 @@ describe("human claim review record", () => {
   });
 
   it("rejects partial, duplicate, unknown, or unsupported decisions atomically", async () => {
-    const partial = await recordHumanClaimReview(ledger, decisions.slice(0, 1), reviewer);
-    const duplicate = await recordHumanClaimReview(ledger, [decisions[0], decisions[0]], reviewer);
-    const unknown = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], claim_id: "missing" }], reviewer);
-    const invalid = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], decision: "publish" }], reviewer);
+    const now = Date.parse("2026-11-18T12:01:00.000Z");
+    const partial = await recordHumanClaimReview(ledger, decisions.slice(0, 1), reviewer, { now });
+    const duplicate = await recordHumanClaimReview(ledger, [decisions[0], decisions[0]], reviewer, { now });
+    const unknown = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], claim_id: "missing" }], reviewer, { now });
+    const invalid = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], decision: "publish" }], reviewer, { now });
     expect(partial.status).toBe("review_decisions_incomplete");
     expect(duplicate.status).toBe("invalid_review_decision");
     expect(unknown.status).toBe("invalid_review_decision");
@@ -75,25 +76,27 @@ describe("human claim review record", () => {
   });
 
   it("requires a separate, exact-URL decision and note for every evidence source", async () => {
+    const now = Date.parse("2026-11-18T12:01:00.000Z");
     const missing = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [evidenceReviews[0]] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now });
     const mismatched = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [{ ...evidenceReviews[0], source_url: "https://forged.example/source" }, evidenceReviews[1]] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now });
     const falselySupported = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [evidenceReviews[0], { ...evidenceReviews[1], decision: "insufficient" }] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now });
     expect(missing.status).toBe("evidence_reviews_incomplete_or_inconsistent");
     expect(mismatched.status).toBe("evidence_reviews_incomplete_or_inconsistent");
     expect(falselySupported.status).toBe("evidence_reviews_incomplete_or_inconsistent");
   });
 
   it("requires a meaningful reviewer note for every claim", async () => {
-    const result = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], reviewer_note: "ok" }], reviewer);
+    const now = Date.parse("2026-11-18T12:01:00.000Z");
+    const result = await recordHumanClaimReview(ledger, [decisions[0], { ...decisions[1], reviewer_note: "ok" }], reviewer, { now });
     expect(result.status).toBe("invalid_review_decision");
   });
 });
