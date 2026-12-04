@@ -1,32 +1,35 @@
 # Isolated OKX diagnostic Preview
 
-This configuration is for a Cloudflare Worker Preview on the existing `okx-ai-agent-preview` Worker. It is not a production deployment and does not create a second Worker.
+This configuration targets a **separately named** Cloudflare Worker, `okx-ai-agent-preview-diagnostic-20261204`. It does not target or overwrite the active `okx-ai-agent-preview` Worker and is not a Production deployment.
 
 ## Isolation and safety
 - Uses the recovered Worker bundle with stage-only balance diagnostics.
-- Keeps `OKX_DEMO_EXECUTION_ENABLED=false` and `OKX_DEMO_ORDER_WRITES_ENABLED=false` in the Preview configuration.
-- Uses a separate execution scope identifier.
-- Declares SQLite Durable Object classes for `OKX_DEMO_LEDGER` and `OKX_DEMO_EXECUTION_LEDGER`; Cloudflare Worker Previews provision isolated Durable Object namespaces/storage per Preview.
-- Does not bind the existing Preview namespace IDs.
+- Sets both `OKX_DEMO_EXECUTION_ENABLED=false` and `OKX_DEMO_ORDER_WRITES_ENABLED=false` in top-level and Preview vars.
+- Uses a separate execution scope identifier: `okx-demo-diagnostic-preview-v1`.
+- Declares SQLite Durable Object classes for `OKX_DEMO_LEDGER` and `OKX_DEMO_EXECUTION_LEDGER`; the new Worker must receive its own namespaces.
+- Does not reuse the active Preview Worker's Durable Object namespace IDs.
 - Does not include OAuth client secrets, OKX credentials, Access tokens, CSRF tokens, or any other secret values.
-- Does not configure cron triggers or production routes.
+- Does not configure cron triggers or Production routes.
 
-## Required before an actual Preview deploy
+## Required before an actual diagnostic Preview deploy
 1. Confirm Wrangler 4.135.0 or later and run a dry-run build using this config.
-2. Deploy with `wrangler preview --config workers/okx-preview-recovery/wrangler.preview.jsonc` from this branch, after the owner has authorized the Cloudflare API token for the runner. The token must be stored as a GitHub Actions secret and must have least-privilege Workers Scripts edit access; never commit it.
-3. Configure Cloudflare Access for the Preview hostname before sending any authenticated requests. Preview URLs are public by default.
-4. Set Preview-only credentials as secrets only if needed for GET-only account diagnostics. Do not copy production credentials into source or plain-text vars. Do not enable order writes.
-5. Verify the Preview's DO bindings point to Preview-specific namespaces and confirm active Worker deployments/settings remain unchanged.
+2. Confirm Cloudflare billing/usage visibility for the correct account before creating or deploying another Worker. The latest Billing Usage and billable-usage API checks returned HTTP 403, so the no-cost boundary is not yet verified.
+3. Deploy only to `okx-ai-agent-preview-diagnostic-20261204`, never to `okx-ai-agent-preview`, and only after the owner authorizes a least-privilege Cloudflare API token for the runner. Store the token only as a GitHub Actions secret; never commit it.
+4. Configure Cloudflare Access for the diagnostic Preview hostname before sending authenticated requests. Preview URLs are public by default.
+5. Use a dedicated Preview-only OKX API key with **Read permission only** if private GET diagnostics are needed. Do not copy the existing API key with Trade permission into the diagnostic Worker.
+6. Verify the new Worker's Durable Object bindings point to new Preview-specific namespaces and confirm the active Worker's deployment/settings remain unchanged.
 
 ## Why the config declares both top-level and Preview DO bindings
-The Worker code reads these classes from `env.OKX_DEMO_LEDGER` and `env.OKX_DEMO_EXECUTION_LEDGER`. Cloudflare requires the Preview binding declarations when code uses `env` bindings; Preview Durable Object namespaces are provisioned separately from production and other Previews.
+The Worker code reads these classes from `env.OKX_DEMO_LEDGER` and `env.OKX_DEMO_EXECUTION_LEDGER`. Cloudflare requires Preview binding declarations when code uses `env` bindings; the diagnostic Worker must not reuse the active Preview's namespace IDs.
 
 ## Current status
-Configuration authored only. No Preview was deployed, no secret was added, no active Worker version was changed, and no OKX endpoint was called by this setup work.
-
+- The separate Worker name and both execution flags set to `false` are authored in the isolated branch.
+- No diagnostic Worker has been deployed, no secrets have been copied or added, no active Worker version has been changed, and no OKX endpoint has been called by this setup work.
+- The active `okx-ai-agent-preview` Worker remains separate and unchanged by these branch-only changes.
 
 ## CI validation (2026-12-04)
-- GitHub Actions run `47354357544` completed successfully.
-- Full Worker bundle syntax check: passed.
-- Wrangler `4.135.0` `deploy --dry-run` with this Preview config: passed; no deployment was made.
-- Five Node.js tests passed: three balance-client diagnostic tests and two Preview configuration safety tests.
+- Latest GitHub Actions run [47386272177](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/runs/47386272177) completed successfully.
+- Full diagnostic Worker bundle syntax check: passed.
+- Wrangler `4.135.0` `deploy --dry-run` using the isolated config: passed; no deployment was made.
+- Five Node.js tests passed: three account-client diagnostic tests and two Preview configuration safety tests.
+- An earlier run failed on an unsupported Wrangler config field and a stale Worker-name assertion; both were corrected before the successful run.
