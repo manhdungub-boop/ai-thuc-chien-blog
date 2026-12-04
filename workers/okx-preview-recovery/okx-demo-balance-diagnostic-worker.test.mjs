@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import { createOkxBalanceDiagnosticWorker } from "./okx-demo-balance-diagnostic-worker.mjs";
+
+const token = "diagnostic-bearer-token-sentinel-with-32-plus-chars";
+const env = {
+  OKX_DIAGNOSTIC_BEARER_TOKEN: token,
+  OKX_DEMO_MODE: "demo",
+  OKX_DEMO_EXECUTION_ENABLED: "false",
+  OKX_DEMO_ORDER_WRITES_ENABLED: "false",
+  OKX_DEMO_API_KEY: "read-only-api-key-sentinel-with-enough-length-123456789",
+  OKX_DEMO_SECRET_KEY: "read-only-secret-key-sentinel-with-enough-length-123456789",
+  OKX_DEMO_PASSPHRASE: "demo-passphrase"
+};
+
+function request(method = "GET", path = "/api/diagnostics/okx/balance", authorization = "Bearer " + token) {
+  return new Request("https://diagnostic.invalid" + path, {
+    method,
+    headers: authorization ? { authorization } : {}
+  });
+}
+
+test("rejects unauthenticated requests without calling OKX", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
+  const response = await worker.fetch(request("GET", undefined, ""), env);
+  assert.equal(response.status, 401);
+  assert.equal(called, false);
+});
+
+test("allows only fixed read-only balance GET and returns redacted metadata", async () => {
+  let observed;
+  const worker = createOkxBalanceDiagnosticWorker({
+    cryptoProvider: webcrypto,
+    clock: () => 1796428800000,
+    fetchImpl: async (url, init) => {
+      observed = { url, init };
+      return new Response(JSON.stringify({
+        code: "0",
+        data: [{ details: [{ ccy: "USDT", eq: "98765.4321" }, { ccy: "BTC", eq: "0.5" }] }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+  const response = await worker.fetch(request(), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.mode, "demo");
+  assert.equal(body.readOnly, true);
+  assert.equal(body.orderWritesEnabled, false);
+  assert.deepEqual(body.assetCodes, ["BTC", "USDT"]);
+  assert.equal(JSON.stringify(body).includes("98765.4321"), false);
+  assert.equal(observed.url, "https://openapi.okx.com/api/v5/account/balance");
+  assert.equal(observed.init.method, "GET");
+  assert.equal(observed.init.redirect, "error");
+  assert.equal(observed.init.headers["x-simulated-trading"], "1");
+  assert.equal(observed.init.headers["OK-ACCESS-PASSPHRASE"], env.OKX_DEMO_PASSPHRASE);
+});
+
+test("rejects non-GET methods and unknown paths", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
+  assert.equal((await worker.fetch(request("POST"), env)).status, 405);
+  assert.equal((await worker.fetch(request("GET", "/api/diagnostics/okx/other"), env)).status, 404);
+  assert.equal(called, false);
+});
+
+test("refuses any execution flag other than false", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
+  assert.equal((await worker.fetch(request(), { ...env, OKX_DEMO_EXECUTION_ENABLED: "true" })).status, 503);
+  assert.equal(called, false);
+});
+
+test("redacts response-body failures and emits exactly one stage event", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  try {
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      fetchImpl: async () => ({
+        status: 200,
+        ok: true,
+        headers: { get: (name) => name === "content-type" ? "application/json" : null },
+        body: {
+          getReader() {
+            return {
+              async read() { throw new TypeError("PRIVATE-ERROR-MESSAGE-SENTINEL"); },
+              releaseLock() {}
+            };
+          }
+        }
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "OKX_READ_FAILED", stage: "response_body_read" });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"stage":"response_body_read"/);
+  assert.equal(lines[0].includes("PRIVATE-ERROR-MESSAGE-SENTINEL"), false);
+  assert.equal(lines[0].includes(token), false);
+  assert.equal(lines[0].includes(env.OKX_DEMO_SECRET_KEY), false);
+});
+
+
+test("stops reading an oversized OKX response before buffering the full body", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  let cancelled = false;
+  try {
+    const oversized = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(256 * 1024));
+        controller.enqueue(new Uint8Array(1));
+      },
+      cancel() { cancelled = true; }
+    });
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      fetchImpl: async () => new Response(oversized, {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "OKX_READ_FAILED", stage: "response_body_read" });
+  } finally {
+    console.error = original;
+  }
+  await Promise.resolve();
+  assert.equal(cancelled, true);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"stage":"response_body_read"/);
+});
+
+
+test("aborts an upstream request when the diagnostic timeout expires", async () => {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(" "));
+  let aborted = false;
+  try {
+    const worker = createOkxBalanceDiagnosticWorker({
+      cryptoProvider: webcrypto,
+      clock: () => 1796428800000,
+      timeoutMs: 10,
+      fetchImpl: async (_url, init) => new Promise((_, reject) => {
+        init.signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(new DOMException("PRIVATE-TIMEOUT-DETAIL", "AbortError"));
+        }, { once: true });
+      })
+    });
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "OKX_READ_FAILED", stage: "fetch" });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(aborted, true);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"stage":"fetch"/);
+  assert.equal(lines[0].includes("PRIVATE-TIMEOUT-DETAIL"), false);
+});
