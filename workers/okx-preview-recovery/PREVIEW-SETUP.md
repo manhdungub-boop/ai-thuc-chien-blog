@@ -1,38 +1,51 @@
-# Isolated OKX diagnostic Preview
+# Isolated OKX read-only balance diagnostic Preview
 
 This configuration targets a **separately named** Cloudflare Worker, `okx-ai-agent-preview-diagnostic-20261204`. It does not target or overwrite the active `okx-ai-agent-preview` Worker and is not a Production deployment.
 
+## Diagnostic architecture
+
+- The entrypoint is `okx-demo-balance-diagnostic-worker.mjs`, a standalone Worker that implements only one fixed private REST request: `GET /api/v5/account/balance`.
+- It does not import the trade execution runtime, order signer, order coordinator, Durable Objects, D1, KV, queues, or cron handlers.
+- It rejects every route except `/api/diagnostics/okx/balance` and rejects every method except GET.
+- It requires a dedicated bearer secret and a separate OKX Demo API key with **Read permission only**.
+- It signs only the fixed balance GET path and sends the OKX demo header `x-simulated-trading: 1`.
+- The response contains only diagnostic metadata and asset currency codes. It does not return balances, equity, positions, or raw OKX response bodies.
+- Diagnostic logs contain only a bounded stage, HTTP status when available, and sanitized exception class. They never include secrets, headers, signatures, response bodies, account values, or exception messages.
+
 ## Isolation and safety
-- Uses the recovered Worker bundle with stage-only balance diagnostics; the bundled parser is kept in sync with the tested account-client module.
-- Sets both `OKX_DEMO_EXECUTION_ENABLED=false` and `OKX_DEMO_ORDER_WRITES_ENABLED=false` in top-level and Preview vars.
-- Uses a separate execution scope identifier: `okx-demo-diagnostic-preview-v1`.
-- Declares SQLite Durable Object classes for `OKX_DEMO_LEDGER` and `OKX_DEMO_EXECUTION_LEDGER`; the new Worker must receive its own namespaces.
-- Does not reuse the active Preview Worker's Durable Object namespace IDs.
-- Does not include OAuth client secrets, OKX credentials, Access tokens, CSRF tokens, or any other secret values.
-- Does not configure cron triggers or Production routes.
-- Disables both the public `workers.dev` hostname and Worker Preview URLs (`workers_dev=false`, `preview_urls=false`). No public endpoint is created by this config.
 
-## Required before an actual diagnostic Preview deploy
-1. Confirm Wrangler 4.135.0 or later and run a dry-run build using this config.
-2. Confirm Cloudflare billing/usage visibility for the correct account before creating or deploying another Worker. The latest Billing Usage and billable-usage API checks returned HTTP 403, so the no-cost boundary is not yet verified.
-3. Deploy only to `okx-ai-agent-preview-diagnostic-20261204`, never to `okx-ai-agent-preview`, and only after the owner authorizes a least-privilege Cloudflare API token for the runner. Store the token only as a GitHub Actions secret; never commit it.
-4. Before enabling any hostname, attach a dedicated custom domain and enforce Cloudflare Access on that hostname. Public `workers.dev` and Preview URLs are disabled in this candidate; do not re-enable them as a shortcut.
-5. Use a dedicated Preview-only OKX API key with **Read permission only** if private GET diagnostics are needed. Do not copy the existing API key with Trade permission into the diagnostic Worker.
-6. Verify the new Worker's Durable Object bindings point to new Preview-specific namespaces and confirm the active Worker's deployment/settings remain unchanged.
+- Worker name: `okx-ai-agent-preview-diagnostic-20261204`.
+- Both `OKX_DEMO_EXECUTION_ENABLED=false` and `OKX_DEMO_ORDER_WRITES_ENABLED=false` are required by the Worker and configured at top-level and Preview.
+- The Worker returns 503 if either execution flag is not exactly `false`.
+- `workers_dev=false` and `preview_urls=false`: public workers.dev and Preview URLs are disabled.
+- No routes, custom domains, Durable Objects, migrations, cron triggers, or production resources are configured.
+- No secrets or credential values are stored in the repository or Wrangler config.
 
-## Why the config declares both top-level and Preview DO bindings
-The Worker code reads these classes from `env.OKX_DEMO_LEDGER` and `env.OKX_DEMO_EXECUTION_LEDGER`. Cloudflare requires Preview binding declarations when code uses `env` bindings; the diagnostic Worker must not reuse the active Preview's namespace IDs.
+## Required secrets (must be added only after billing and access gates pass)
+
+1. `OKX_DIAGNOSTIC_BEARER_TOKEN`: a unique random token of at least 32 characters, stored as a Worker secret.
+2. `OKX_DEMO_API_KEY`, `OKX_DEMO_SECRET_KEY`, `OKX_DEMO_PASSPHRASE`: credentials for a dedicated OKX Demo API key with **Read only** permission; no Trade, Withdraw, or Transfer.
+
+Do not reuse the existing API key with Trade permission. Never paste secret values into chat, source control, workflow logs, or issue comments.
+
+## Required before any deployment
+
+1. Confirm Cloudflare billing/cost visibility for the correct account. Billable Usage API calls currently return HTTP 403, so the no-cost boundary remains unverified.
+2. Confirm that the account's free allowance and resource usage are sufficient; do not enable Pay-as-you-go or create paid resources.
+3. Add the three dedicated OKX Read-only secrets and the separate bearer token only to the diagnostic Worker, after the owner confirms they are available.
+4. Configure a dedicated custom hostname and Cloudflare Access policy before making the endpoint reachable. The default workers.dev and Preview hostnames remain disabled.
+5. Deploy only to `okx-ai-agent-preview-diagnostic-20261204`, never to `okx-ai-agent-preview`.
+6. Verify the active Worker's settings and deployment remain unchanged after the isolated diagnostic deployment.
+7. Call the diagnostic endpoint only with GET and verify the redacted response. No order endpoints are present in this Worker.
 
 ## Current status
-- The candidate is intentionally not externally reachable yet: `workers_dev=false` and `preview_urls=false`. A custom domain plus verified Cloudflare Access policy is a separate release prerequisite.
-- The diagnostic-only runtime path is not yet separated from the full execution runtime. Do not set `OKX_DEMO_EXECUTION_ENABLED=true` merely to bypass the current 404 guard; a dedicated read-only handler is required before runtime deployment.
-- The separate Worker name and both execution flags set to `false` are authored in the isolated branch.
-- No diagnostic Worker has been deployed, no secrets have been copied or added, no active Worker version has been changed, and no OKX endpoint has been called by this setup work.
-- The active `okx-ai-agent-preview` Worker remains separate and unchanged by these branch-only changes.
 
-## CI validation (2026-12-04)
-- Latest GitHub Actions run [47386272177](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/runs/47386272177) completed successfully.
-- Full diagnostic Worker bundle syntax check: passed.
-- Wrangler `4.135.0` `deploy --dry-run` using the isolated config: passed; no deployment was made.
-- Five Node.js tests passed: three account-client diagnostic tests and two Preview configuration safety tests.
-- An earlier run failed on an unsupported Wrangler config field and a stale Worker-name assertion; both were corrected before the successful run.
+- Standalone read-only Worker and focused tests are authored on the isolated GitHub branch.
+- Public workers.dev and Preview URLs are disabled.
+- No Worker deployment, secret write, custom-domain change, Access-policy change, OKX API call, order request, or Production change has been performed.
+- The active `okx-ai-agent-preview` Worker remains separate and unchanged by these branch-only changes.
+- Deployment remains blocked by billing visibility and missing dedicated Read-only credentials/bearer secret.
+
+## CI validation
+
+The focused GitHub Actions workflow checks the standalone Worker syntax, the retained account-client candidate syntax, Wrangler `4.135.0` deploy dry-run, and Node.js tests. It does not deploy the Worker or call OKX.
