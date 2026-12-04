@@ -20,7 +20,7 @@ async function readReplayResponse(response, signal) {
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
-  const cancelOnAbort = () => { try { void reader.cancel(); } catch {} };
+  const cancelOnAbort = () => { try { void reader.cancel().catch(() => {}); } catch {} };
   if (signal?.aborted) { cancelOnAbort(); return null; }
   signal?.addEventListener("abort", cancelOnAbort, { once: true });
   try {
