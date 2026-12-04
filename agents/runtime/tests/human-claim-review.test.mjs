@@ -79,15 +79,15 @@ describe("human claim review record", () => {
     const missing = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [evidenceReviews[0]] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now: fixedNow });
     const mismatched = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [{ ...evidenceReviews[0], source_url: "https://forged.example/source" }, evidenceReviews[1]] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now: fixedNow });
     const falselySupported = await recordHumanClaimReview(ledger, [
       { ...decisions[0], evidence_reviews: [evidenceReviews[0], { ...evidenceReviews[1], decision: "insufficient" }] },
       decisions[1]
-    ], reviewer);
+    ], reviewer, { now: fixedNow });
     expect(missing.status).toBe("evidence_reviews_incomplete_or_inconsistent");
     expect(mismatched.status).toBe("evidence_reviews_incomplete_or_inconsistent");
     expect(falselySupported.status).toBe("evidence_reviews_incomplete_or_inconsistent");
