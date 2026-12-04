@@ -1049,11 +1049,16 @@ const worker = {
               const cleanup = await writeStateStore(env, "/oidc-run/cancel-queued", {
                 idempotencyKey: "oidc-preview-e2e:" + startRequestId,
               }, { timeoutMs: 1_500 });
-              if (cleanup?.ok !== true || cleanup.found === false && cleanup.changed !== false ||
-                  cleanup.changed === true && cleanup.state !== "cancelled") {
+              const absent = cleanup?.found === false && cleanup.changed === false &&
+                !Object.hasOwn(cleanup, "state");
+              const cancelled = cleanup?.found === true && cleanup.changed === true &&
+                cleanup.state === "cancelled";
+              const alreadyClaimedOrTerminal = cleanup?.found === true && cleanup.changed === false &&
+                ["running", "succeeded", "failed", "cancelled"].includes(cleanup.state);
+              if (cleanup?.ok !== true || !(absent || cancelled || alreadyClaimedOrTerminal)) {
                 queuedTaskCleanup = { ok: false };
               } else {
-                queuedTaskCleanup = { ok: true, changed: cleanup.changed === true, state: cleanup.state ?? null };
+                queuedTaskCleanup = { ok: true, changed: cancelled, state: cleanup.state ?? null };
               }
             } catch {
               queuedTaskCleanup = { ok: false };
