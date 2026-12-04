@@ -1142,6 +1142,7 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
   let latestControlEvent = null;
   let startCommittedResolve;
   let reserveStartedResolve;
+  let queuedCleanupBody = null;
   const startCommitted = new Promise(resolve => { startCommittedResolve = resolve; });
   const reserveStarted = new Promise(resolve => { reserveStartedResolve = resolve; });
   const stateStoreStub = {
@@ -1171,6 +1172,10 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
           if (request.signal.aborted) aborted();
           else request.signal.addEventListener("abort", aborted, { once: true });
         });
+      }
+      if (url.pathname === "/oidc-run/cancel-queued" && request.method === "POST") {
+        queuedCleanupBody = await request.json();
+        return Response.json({ ok: true, found: false, changed: false });
       }
       if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
         const body = await request.json();
@@ -1291,6 +1296,7 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     assert.equal(caller.signal.aborted, true);
     assert.equal(protectedResponse.status, 503);
     assert.equal(routeResponse.status, 503);
+    assert.deepEqual(queuedCleanupBody, { idempotencyKey: "oidc-preview-e2e:" + claims.jti.replace(/^route-disconnect-/, "") });
     assert.equal(control.paused, true, "the durable control latch must be restored after disconnect");
     assert.equal(control.version, 2);
     assert.equal(latestControlEvent?.action, "pause");
