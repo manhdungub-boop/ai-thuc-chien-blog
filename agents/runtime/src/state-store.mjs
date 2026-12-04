@@ -369,6 +369,12 @@ export class AgentStateStore {
         );
         return jsonResponse(result.ok ? { ok: true, budget: result } : { ok: false, error: result.error }, result.ok ? 200 : 400);
       }
+      if (url.pathname === "/oidc-run/cancel-queued" && request.method === "POST") {
+        const parsedBody = await readBoundedJson(request, 1024);
+        if (!parsedBody.ok) return jsonResponse({ ok: false, error: parsedBody.status === 413 ? "request_body_too_large" : "request_invalid" }, parsedBody.status);
+        const result = this.cancelOidcQueuedTask(parsedBody.value, this.requestTime(request));
+        return jsonResponse(result.body, result.status);
+      }
       if (url.pathname === "/reserve" && request.method === "POST") {
         const parsedBody = await readBoundedJson(request, 16 * 1024);
         if (!parsedBody.ok) return jsonResponse({ ok: false, error: parsedBody.status === 413 ? "request_body_too_large" : "request_invalid" }, parsedBody.status);
@@ -1085,6 +1091,42 @@ if (url.pathname === "/task" && request.method === "GET") {
       });
     } catch {
       return { status: 503, body: { ok: false, error: "runtime_control_unavailable" } };
+    }
+  }
+
+  cancelOidcQueuedTask(body, now) {
+    if (!isObject(body) || Object.keys(body).length !== 1 ||
+        typeof body.idempotencyKey !== "string" ||
+        !/^oidc-preview-e2e:[A-Za-z0-9-]{16,64}$/.test(body.idempotencyKey) ||
+        !Number.isSafeInteger(now) || now < 0) {
+      return { status: 400, body: { ok: false, error: "oidc_run_cancel_request_invalid" } };
+    }
+    try {
+      return this.ctx.storage.transactionSync(() => {
+        const row = readRow(this.sql,
+          "SELECT task_id,state FROM tasks WHERE idempotency_key=? AND task_type='content.review'",
+          body.idempotencyKey,
+        );
+        if (!row) return { status: 200, body: { ok: true, found: false, changed: false } };
+        if (row.state !== "queued") {
+          return { status: 200, body: { ok: true, found: true, changed: false, state: row.state } };
+        }
+        this.sql.exec(
+          "UPDATE tasks SET state='cancelled',updated_at=?,terminal_at=?,error_code='oidc_run_interrupted_before_claim',last_error_code='oidc_run_interrupted_before_claim',next_attempt_at=NULL WHERE task_id=? AND state='queued' AND idempotency_key=?",
+          now, now, row.task_id, body.idempotencyKey,
+        );
+        const updated = readRow(this.sql, "SELECT state FROM tasks WHERE task_id=?", row.task_id);
+        if (updated?.state !== "cancelled") {
+          return { status: 409, body: { ok: false, error: "oidc_run_cancel_conflict" } };
+        }
+        this.audit(row.task_id, "task.cancelled", now, {
+          reason: "oidc_run_interrupted_before_claim",
+          source: "oidc_one_shot_cleanup",
+        });
+        return { status: 200, body: { ok: true, found: true, changed: true, state: "cancelled" } };
+      });
+    } catch {
+      return { status: 503, body: { ok: false, error: "state_store_unavailable" } };
     }
   }
 
