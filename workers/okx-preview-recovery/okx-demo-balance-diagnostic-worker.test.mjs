@@ -93,6 +93,33 @@ test("uses the allowlisted EEA host when explicitly configured", async () => {
   assert.equal(observedUrl, "https://eea.okx.com/api/v5/account/balance");
 });
 
+
+test("uses the allowlisted US/AU host when explicitly configured", async () => {
+  let observedUrl;
+  const worker = createOkxBalanceDiagnosticWorker({
+    cryptoProvider: webcrypto,
+    clock: () => 1796428800000,
+    fetchImpl: async (url) => {
+      observedUrl = url;
+      return new Response(JSON.stringify({ code: "0", data: [{ details: [] }] }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+  });
+  const response = await worker.fetch(request(), { ...env, OKX_API_REGION: "us-au" });
+  assert.equal(response.status, 200);
+  assert.equal(observedUrl, "https://us.okx.com/api/v5/account/balance");
+});
+
+test("refuses order writes when the order-write flag is not false", async () => {
+  let called = false;
+  const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
+  const response = await worker.fetch(request(), { ...env, OKX_DEMO_ORDER_WRITES_ENABLED: "true" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "DIAGNOSTIC_FLAGS_INVALID" });
+  assert.equal(called, false);
+});
+
 test("refuses any execution flag other than false", async () => {
   let called = false;
   const worker = createOkxBalanceDiagnosticWorker({ fetchImpl: async () => { called = true; } });
