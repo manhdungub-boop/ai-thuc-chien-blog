@@ -20,6 +20,10 @@ function validSecret(value) {
   return typeof value === "string" && value.trim().length >= 32;
 }
 
+function validCredential(value) {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
+}
+
 function sameSecret(left, right) {
   if (typeof left !== "string" || typeof right !== "string") return false;
   const a = new TextEncoder().encode(left);
@@ -104,9 +108,9 @@ export function createOkxBalanceDiagnosticWorker({
         return json(503, { error: "DIAGNOSTIC_FLAGS_INVALID" });
       }
       if (
-        !validSecret(env.OKX_DEMO_API_KEY) ||
-        !validSecret(env.OKX_DEMO_SECRET_KEY) ||
-        !validSecret(env.OKX_DEMO_PASSPHRASE) ||
+        !validCredential(env.OKX_DEMO_API_KEY) ||
+        !validCredential(env.OKX_DEMO_SECRET_KEY) ||
+        !validCredential(env.OKX_DEMO_PASSPHRASE) ||
         typeof fetchImpl !== "function" ||
         !cryptoProvider?.subtle
       ) {
