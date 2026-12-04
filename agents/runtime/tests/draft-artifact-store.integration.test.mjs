@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { expect } from "./test-compat.mjs";
 import { createLegacyStoresRuntime } from "./legacy-stores-test-harness.mjs";
 import { recordHumanClaimReview } from "../src/human-claim-review.mjs";
+import { compactEvidenceReadinessDiagnostics } from "../src/draft-artifact-store.mjs";
 import { buildArticleAuthoringBrief } from "../src/article-authoring-brief.mjs";
 
 const sources = [
@@ -266,6 +267,57 @@ describe("AgentDraftStore Durable Object", () => {
     expect((await store.storeEvidenceLedger("draft-ledger-0002", 1, evidence)).stored).toBe(true);
     expect(await store.storeEvidenceLedger("draft-ledger-0002", 2, evidence))
       .toMatchObject({ stored: false, reason: "evidence_ledger_already_exists" });
+  });
+
+  it("reserves review-record capacity by bounding the persisted evidence ledger", async () => {
+    const draft = validDraft();
+    draft.claims = Array.from({ length: 24 }, (_, index) => ({
+      claim_id: "claim-capacity-" + index,
+      claim: "This claim verifies bounded evidence-ledger persistence and preserves room for human review. " + "x".repeat(180),
+      evidence_urls: [sources[0].url, sources[1].url],
+      citation_indices: [1, 2]
+    }));
+    const excerptOne = ("OpenAI source excerpt for ledger capacity testing. " + "A".repeat(550)).slice(0, 600);
+    const excerptTwo = ("DeepMind source excerpt for ledger capacity testing. " + "B".repeat(550)).slice(0, 600);
+    const evidence = [
+      { source: "OpenAI News", title: "Capacity source one", url: sources[0].url, status: "source_retrieved_not_fact_checked", excerpt: excerptOne },
+      { source: "Google DeepMind", title: "Capacity source two", url: sources[1].url, status: "source_retrieved_not_fact_checked", excerpt: excerptTwo }
+    ];
+    const created = await store.createDraft("draft-ledger-capacity-01", draft, evidence);
+    expect(created.accepted).toBe(true);
+    const result = await store.storeEvidenceLedger("draft-ledger-capacity-01", created.artifact.version);
+    expect(result).toMatchObject({ stored: false, reason: "evidence_review_too_large" });
+    expect((await store.getDraft("draft-ledger-capacity-01")).evidence_review).toBeNull();
+  });
+
+  it("compacts repeated evidence-summary notes while retaining negative readiness status", async () => {
+    const note = "A detailed reviewer explanation that must remain in the original review record.";
+    const compacted = compactEvidenceReadinessDiagnostics({
+      status: "article_claim_evidence_not_ready",
+      publication_authorized: false,
+      evidence_summary: {
+        evidence_decision_counts: { supports: 2, contradicts: 1, insufficient: 1 },
+        contradiction_count: 1,
+        insufficient_count: 1,
+        claims_with_contradicting_evidence: ["claim-1"],
+        claims_with_insufficient_evidence: ["claim-2"],
+        contradicting_evidence: [{ claim_id: "claim-1", source_url: sources[0].url, reviewer_note: note }],
+        insufficient_evidence: [{ claim_id: "claim-2", source_url: sources[1].url, reviewer_note: note }]
+      },
+      issues: [{ code: "claim_not_supported", detail: note }],
+      unreviewed_quantitative_claim_candidates: []
+    });
+    expect(compacted.status).toBe("article_claim_evidence_not_ready");
+    expect(compacted.publication_authorized).toBe(false);
+    expect(compacted.evidence_summary.evidence_decision_counts).toEqual({ supports: 2, contradicts: 1, insufficient: 1 });
+    expect(compacted.evidence_summary.contradicting_evidence).toEqual([
+      { claim_id: "claim-1", source_host: "openai.com" }
+    ]);
+    expect(compacted.evidence_summary.insufficient_evidence).toEqual([
+      { claim_id: "claim-2", source_host: "deepmind.google" }
+    ]);
+    expect(JSON.stringify(compacted)).not.toContain(note);
+    expect(compacted.issues[0].code).toBe("claim_not_supported");
   });
 
   it("invalidates a persisted evidence ledger when the article draft is revised", async () => {
