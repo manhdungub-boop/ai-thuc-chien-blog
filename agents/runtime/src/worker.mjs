@@ -921,6 +921,7 @@ const worker = {
         let pauseOnCompletion = false;
         let startRequestId = null;
         let expectedStartVersion = null;
+        let queuedTaskCleanup = { ok: true, changed: false };
         const runDeadlineMs = 14_000;
         const deadlineAt = Date.now() + runDeadlineMs;
         try {
@@ -1043,6 +1044,21 @@ const worker = {
         } catch {
           response = json({ ok: false, error: "oidc_run_execution_unavailable" }, 503);
         } finally {
+          if (startRequestId) {
+            try {
+              const cleanup = await writeStateStore(env, "/oidc-run/cancel-queued", {
+                idempotencyKey: "oidc-preview-e2e:" + startRequestId,
+              }, { timeoutMs: 1_500 });
+              if (cleanup?.ok !== true || cleanup.found === false && cleanup.changed !== false ||
+                  cleanup.changed === true && cleanup.state !== "cancelled") {
+                queuedTaskCleanup = { ok: false };
+              } else {
+                queuedTaskCleanup = { ok: true, changed: cleanup.changed === true, state: cleanup.state ?? null };
+              }
+            } catch {
+              queuedTaskCleanup = { ok: false };
+            }
+          }
           if (pauseOnCompletion) {
             try {
               const pauseResult = await finishOidcRuntimeControl(env, {
@@ -1088,6 +1104,7 @@ const worker = {
             }
           }
         }
+        if (!queuedTaskCleanup.ok) return json({ ok: false, error: "oidc_run_queued_task_cleanup_failed" }, 503);
         if (!pauseVerified) return json({ ok: false, error: "oidc_run_pause_verification_failed", draft_store_sync: draftStoreSync }, 503);
         if (!draftStoreSync?.ok) return json({ ok: false, error: "draft_store_pause_sync_failed", draft_store_sync: draftStoreSync }, 503);
         return response ?? json({ ok: false, error: "oidc_run_result_unavailable" }, 503);
