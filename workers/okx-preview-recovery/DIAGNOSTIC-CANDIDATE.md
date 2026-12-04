@@ -27,3 +27,18 @@ Do not deploy this candidate to the active Worker. First run static checks and u
 - The tests are authored but have not been executed in a Node runtime in this session. Do not treat them as passing until run with `node --test workers/okx-preview-recovery/okx-demo-worker-account-client.diagnostic.test.mjs`.
 - The account-client candidate does not modify the signer implementation; the original recovered bundle preserves the demo HMAC signer and simulated-trading header.
 - No Worker deployment, secret update, or production change was made.
+
+
+## Automated verification (2026-12-04)
+- GitHub Actions run `47353624582`: focused tests passed, 3/3.
+- GitHub Actions run `47353760646`: full recovered Worker bundle syntax check passed and focused tests passed, 3/3.
+- The first CI attempt failed due to a duplicate `fail2` helper in the test harness; removed the duplicate helper and reran successfully.
+- Full candidate bundle `okx-demo-worker-cloudflare.diagnostic-candidate.js` was assembled by replacing only the recovered account-client module with the instrumented candidate.
+- Static checks confirm exactly one account-client module, diagnostic logger present, balance GET method retained, simulated-trading header retained, and no obvious PEM/API-key/secret/passphrase literal patterns found.
+- These are local/static tests with mocked responses. They do not validate real OKX connectivity or credentials.
+
+## Runtime status
+- Cloudflare GET-only verification after CI confirms active deployment is still `cc49b360-914d-43fa-b21d-a7dbce9877d6` / version `25eff628-bfd5-4b36-9286-311cfc5b45a5`.
+- Active Worker remains `mode=demo`, `OKX_DEMO_EXECUTION_ENABLED=true`, and `OKX_DEMO_ORDER_WRITES_ENABLED=false`.
+- No Worker deployment, secret write, order request, or Production change was performed.
+- The full candidate is not yet deployed to a second Preview Worker. Before doing so, create isolated bindings and separate Durable Object namespaces; do not reuse the active Preview's ledger namespace.
