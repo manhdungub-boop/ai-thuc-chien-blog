@@ -3,10 +3,11 @@
 This file documents the recovered `src/okx-demo-worker-account-client.js` module with narrowly scoped diagnostic logging.
 
 ## Diagnostic contract
-- Emits only a stage name, endpoint path without query parameters, HTTP status, MIME type, numeric content length, and exception class.
-- Never emits API credentials, request headers, signatures, passphrases, raw response bodies, account balances, or exception messages.
-- Preserves GET-only request method, existing endpoint allowlist, demo header, response size limits, and validation behavior.
-- No runtime deployment has been performed. This is a review candidate only.
+- Emits a fixed diagnostic event name, a stage identifier, the endpoint path without query parameters, and a sanitized exception class name.
+- Does **not** currently emit HTTP status, MIME type, response content length, raw response bodies, request headers, signatures, passphrases, API credentials, account balances, or exception messages.
+- The stage and path fields are bounded; the exception class is reduced to alphanumeric characters and truncated to 32 characters.
+- Preserves GET-only request method, existing endpoint constants, demo header, response size limits, and validation behavior.
+- A failed read can produce two events: the inner response parser records its failing stage, and the outer request wrapper records the request boundary. This is intentional stage context, not two requests.
 
 ## How to interpret the next Preview log
 - `request_signing`: failure while producing the HMAC signature.
@@ -25,7 +26,7 @@ Do not deploy this candidate to the active Worker. First run static checks and u
 - `okx-demo-worker-account-client.diagnostic-candidate.mjs` is an isolated importable copy of the candidate module with only the minimal bundle helpers supplied.
 - `okx-demo-worker-account-client.diagnostic.test.mjs` adds three Node built-in tests: successful read-only GET/header passthrough, fetch-boundary TypeError redaction, and response-body TypeError stage attribution.
 - Two additional tests verify the diagnostic Worker's distinct name, false execution flags, and separate Durable Object declarations.
-- All five tests passed in GitHub Actions run [47386272177](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/runs/47386272177).
+- All five tests passed in GitHub Actions run [47387385737](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/runs/47387385737).
 - The full candidate bundle `okx-demo-worker-cloudflare.diagnostic-candidate.js` was assembled by replacing only the recovered account-client module with the instrumented candidate.
 - Static tests use mocked responses. They do not validate real OKX connectivity, credentials, or live account data.
 - The candidate does not modify the signer implementation; the recovered bundle preserves the demo HMAC signer and simulated-trading header.
