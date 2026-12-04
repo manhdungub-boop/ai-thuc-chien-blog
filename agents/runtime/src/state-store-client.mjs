@@ -142,7 +142,7 @@ function operationUrl(operation, input) {
  * The OIDC Pause route uses the replay-consumption operation. All other exposed
  * operations remain constrained to their fixed allowlist and runtime gates.
  */
-export async function callStateStore(env = {}, operation, input = {}, { signal } = {}) {
+export async function callStateStore(env = {}, operation, input = {}) {
   const namespace = env.AGENT_STATE_STORE;
   const token = env.AGENT_STATE_STORE_TOKEN;
   if (!namespace || typeof namespace.idFromName !== "function" ||
@@ -157,7 +157,6 @@ export async function callStateStore(env = {}, operation, input = {}, { signal }
   const init = {
     method: definition.method,
     headers: { Authorization: "Bearer " + token },
-    ...(signal ? { signal } : {}),
   };
 
   if (definition.method === "POST") {
