@@ -92,6 +92,8 @@ test("response-body TypeError is attributed to body-read stage without logging b
     console.error = original;
   }
   const output = lines.join("\n");
+  assert.equal(lines.length, 1, "one diagnostic event should be emitted per failed request");
   assert.match(output, /"stage":"response_body_read"/);
+  assert.equal(output.includes('"stage":"response_received"'), false);
   assert.equal(output.includes("PRIVATE-BODY-ERROR-SENTINEL"), false);
 });
