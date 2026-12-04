@@ -135,44 +135,39 @@ function logOkxReadDiagnostic(stage, details = {}) {
   console.error("OKX_DEMO_READ_DIAGNOSTIC", JSON.stringify(payload));
 }
 __name(logOkxReadDiagnostic, "logOkxReadDiagnostic");
-async function readJsonResponse(response) {
-  let stage = "response_metadata";
-  try {
+async function readJsonResponse(response, onStage) {
+  onStage?.("response_metadata");
   if (!response || response.status !== 200 || response.ok !== true) {
     fail2("OKX_DEMO_HTTP_ERROR");
   }
   const contentType = response.headers?.get?.("content-type") ?? "";
-  stage = "content_type_validation";
+  onStage?.("content_type_validation");
   if (!/^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|$)/i.test(contentType)) {
     fail2("OKX_DEMO_CONTENT_TYPE_INVALID");
   }
   const contentLength = response.headers?.get?.("content-length");
-  stage = "content_length_validation";
+  onStage?.("content_length_validation");
   if (contentLength !== null && contentLength !== void 0) {
     const length = Number(contentLength);
     if (!Number.isSafeInteger(length) || length < 0 || length > MAX_RESPONSE_BYTES) {
       fail2("OKX_DEMO_RESPONSE_TOO_LARGE");
     }
   }
-  stage = "response_body_read";
+  onStage?.("response_body_read");
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength > MAX_RESPONSE_BYTES) fail2("OKX_DEMO_RESPONSE_TOO_LARGE");
   let body;
-  stage = "json_parse";
+  onStage?.("json_parse");
   try {
     body = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     fail2("OKX_DEMO_JSON_INVALID");
   }
-  stage = "okx_envelope_validation";
+  onStage?.("okx_envelope_validation");
   if (!body || body.code !== "0" || !Array.isArray(body.data)) {
     fail2("OKX_DEMO_API_ERROR");
   }
   return body.data;
-  } catch (error) {
-    logOkxReadDiagnostic(stage, { error });
-    throw error;
-  }
 }
 __name(readJsonResponse, "readJsonResponse");
 function createOkxDemoWorkerAccountClient({
@@ -208,7 +203,9 @@ function createOkxDemoWorkerAccountClient({
           signal: controller.signal
         });
         stage = "response_received";
-        return await readJsonResponse(response);
+        return await readJsonResponse(response, (nextStage) => {
+          stage = nextStage;
+        });
       })();
       return await Promise.race([operation, timeout]);
     } catch (error) {
