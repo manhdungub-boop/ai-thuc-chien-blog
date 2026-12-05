@@ -17,7 +17,7 @@ test("calculates depth-aware net profit after both taker fees", () => {
   assert.equal(result.baseQuantity, 1);
   assert.equal(result.buyQuote, 100);
   assert.equal(result.sellQuote, 102);
-  assert.equal(result.netProfitQuote, 1.797);
+  assert.equal(result.netProfitQuote, 1.798);
 });
 
 test("rejects stale books", () => {
@@ -60,4 +60,23 @@ test("ranks eligible routes by net profit", () => {
   assert.ok(routes.length > 0);
   assert.ok(routes.every(x => x.eligible));
   assert.ok(routes[0].netProfitQuote >= routes.at(-1).netProfitQuote);
+});
+
+test("rejects invalid timestamps", () => {
+  const invalid = { ...book("A", [["99", "2"]], [["100", "2"]]), timestamp: Number.NaN };
+  const result = evaluateRoute({
+    buyBook: invalid,
+    sellBook: book("B", [["102", "2"]], [["103", "2"]]),
+    quoteBudget: 100, buyFeeBps: 10, sellFeeBps: 10, now,
+  });
+  assert.equal(result.reason, "INVALID_TIMESTAMP");
+});
+
+test("rejects negative fee configuration", () => {
+  const result = evaluateRoute({
+    buyBook: book("A", [["99", "2"]], [["100", "2"]]),
+    sellBook: book("B", [["102", "2"]], [["103", "2"]]),
+    quoteBudget: 100, buyFeeBps: -1, sellFeeBps: 10, now,
+  });
+  assert.equal(result.reason, "FEE_NOT_CONFIGURED");
 });
