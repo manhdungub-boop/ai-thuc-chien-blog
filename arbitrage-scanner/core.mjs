@@ -68,7 +68,8 @@ export function evaluateRoute({
   if (!buyBook || !sellBook || buyBook.symbol !== sellBook.symbol) return reject("SYMBOL_MISMATCH");
   if (buyBook.exchange === sellBook.exchange) return reject("SAME_EXCHANGE");
   if (!(quoteBudget > 0)) return reject("INVALID_BUDGET");
-  if (!Number.isFinite(buyFeeBps) || !Number.isFinite(sellFeeBps)) return reject("FEE_NOT_CONFIGURED");
+  if (!Number.isFinite(buyFeeBps) || !Number.isFinite(sellFeeBps) || buyFeeBps < 0 || sellFeeBps < 0) return reject("FEE_NOT_CONFIGURED");
+  if (!Number.isFinite(buyBook.timestamp) || !Number.isFinite(sellBook.timestamp)) return reject("INVALID_TIMESTAMP");
   if (now - buyBook.timestamp > maxAgeMs || now - sellBook.timestamp > maxAgeMs) return reject("STALE_ORDER_BOOK");
   if (buyBook.timestamp > now + 1000 || sellBook.timestamp > now + 1000) return reject("FUTURE_TIMESTAMP");
   if (!buyBook.asks.length || !sellBook.bids.length) return reject("EMPTY_ORDER_BOOK");
