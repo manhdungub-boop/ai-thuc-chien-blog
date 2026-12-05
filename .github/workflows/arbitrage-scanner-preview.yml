@@ -1,0 +1,38 @@
+name: Arbitrage Scanner Preview Tests
+
+on:
+  push:
+    branches:
+      - feat/arbitrage-scanner-preview-20261206
+    paths:
+      - "arbitrage-scanner/**"
+      - ".github/workflows/arbitrage-scanner-preview.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "arbitrage-scanner/**"
+      - ".github/workflows/arbitrage-scanner-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arbitrage-scanner-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paper-engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out isolated branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Check scanner module syntax
+        run: node --check arbitrage-scanner/core.mjs
+      - name: Run offline paper-engine tests
+        run: node --test arbitrage-scanner/core.test.mjs
