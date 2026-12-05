@@ -17,7 +17,7 @@ test("calculates depth-aware net profit after both taker fees", () => {
   assert.equal(result.baseQuantity, 1);
   assert.equal(result.buyQuote, 100);
   assert.equal(result.sellQuote, 102);
-  assert.equal(result.netProfitQuote, 1.798);
+  assert.ok(Math.abs(result.netProfitQuote - 1.798) < 1e-10);
 });
 
 test("rejects stale books", () => {
