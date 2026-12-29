@@ -637,12 +637,31 @@ export async function finishOidcRuntimeControl(env, body) {
       if (latest?.control?.paused === false &&
           Number.isSafeInteger(latest.control.version) &&
           latest.control.version === body.expectedStartVersion) {
-        await pauseRuntimeControl(env, {
-          actor: body.actor,
-          requestId: crypto.randomUUID(),
-          reason: "one-shot OIDC Preview E2E cleanup fallback",
-          expectedVersion: body.expectedStartVersion,
-        });
+        try {
+          await pauseRuntimeControl(env, {
+            actor: body.actor,
+            requestId: crypto.randomUUID(),
+            reason: "one-shot OIDC Preview E2E cleanup fallback",
+            expectedVersion: body.expectedStartVersion,
+          });
+        } catch {
+          // An Emergency Pause may win the CAS after our first snapshot, or
+          // its response may be lost after commit. Re-read before deciding.
+          const raced = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+          if (raced?.control?.paused === true) {
+            const synced = await syncDraftStoreControl(env, raced.control);
+            return {
+              ok: true,
+              recoveredPause: true,
+              preservedConcurrentPause: true,
+              control: raced.control,
+              draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+            };
+          }
+          // A newer Resume remains authoritative; never copy it into Draft
+          // Store from this stale cleanup path.
+          throw new Error("runtime_control_pause_recovery_unverified");
+        }
         const verified = await readStateStore(env, "/control", { timeoutMs: 2_500 });
         if (verified?.control?.paused !== true) {
           throw Object.assign(new Error("runtime_control_pause_verification_failed"), { status: 503 });
