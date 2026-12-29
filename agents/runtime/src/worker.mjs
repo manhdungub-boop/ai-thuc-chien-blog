@@ -574,7 +574,10 @@ async function pauseRuntimeControl(env, body) {
 
   let result;
   try {
-    result = await writeStateStore(env, "/control/pause", { ...body, expectedVersion });
+    const pausePath = body.internalCompensation === true
+      ? "/control/compensate-resume"
+      : "/control/pause";
+    result = await writeStateStore(env, pausePath, { ...body, expectedVersion });
   } catch (error) {
     try {
       const current = await readStateStore(env, "/control");
@@ -731,10 +734,11 @@ async function performOperatorControlAction(env, action, actor, reason) {
         let currentControl = null;
         try {
           const paused = await pauseRuntimeControl(env, {
-            actor,
+            actor: "runtime-compensation",
             requestId: crypto.randomUUID(),
             reason: "compensate_resume_after_draft_store_sync_failure",
             expectedVersion: result.control.version,
+            internalCompensation: true,
           });
           currentControl = paused.control;
           compensation = {
