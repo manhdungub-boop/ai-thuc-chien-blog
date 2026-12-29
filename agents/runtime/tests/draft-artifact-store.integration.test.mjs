@@ -325,7 +325,7 @@ describe("AgentDraftStore Durable Object", () => {
 
     const unchanged = await store.getDraft("draft-pause-revision-01");
     expect(unchanged.version).toBe(created.artifact.version);
-    expect(unchanged.title).toBe(draft.title);
+    expect(unchanged.draft.title).toBe(draft.title);
     expect(unchanged.quality_review).toBe(created.artifact.quality_review);
     expect(await store.setRuntimePaused(false, 1))
       .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
