@@ -891,6 +891,44 @@ test("Pause reconciles Draft Store after State Store commits but the response is
     "the catch-path reconciliation must close the authoring latch at the committed version");
 });
 
+test("lost Pause response reconciles the newer authoritative Resume version", async () => {
+  let control = { paused: false, version: 4 };
+  let pauseCommitted = false;
+  const runtime = bridgeEnv({
+    initialDraftControl: { paused: false, version: 4 },
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        control = { paused: true, version: 5 };
+        pauseCommitted = true;
+        // A newer, authorized Resume wins before lost-response reconciliation.
+        control = { paused: false, version: 6 };
+        throw new Error("simulated_lost_pause_response_after_newer_resume");
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/pause", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "reconcile newer authoritative control after lost Pause response" }),
+  }), runtime.env);
+  const body = await response.json();
+
+  assert.equal(pauseCommitted, true);
+  assert.equal(response.status, 503,
+    "the original ambiguous Pause mutation must not be reported as success");
+  assert.equal(body.error, "control_unavailable");
+  assert.deepEqual(control, { paused: false, version: 6 },
+    "the newer authoritative Resume remains the State Store state");
+  assert.deepEqual(runtime.draftControl, { paused: false, version: 6 },
+    "reconciliation must sync the latest version, not replay the stale Pause");
+});
+
 test("emergency Pause reaches the State Store even when the Draft Store binding is unavailable", async () => {
   let pauseReached = false;
   const runtime = bridgeEnv({
