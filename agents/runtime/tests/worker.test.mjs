@@ -4,6 +4,41 @@ import worker, { canStartOidcOneShot, finishOidcRuntimeControl, registerProtecte
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
 import { verifyGitHubActionsOidcToken } from "../src/github-oidc-verify.mjs";
 
+test("authoring prepare remains fail-closed even when runtime flags claim enabled and unpaused", async () => {
+  let stateStoreCalls = 0;
+  let draftStoreCalls = 0;
+  const env = {
+    AGENT_ENABLED: "true",
+    AGENT_PAUSED: "false",
+    AGENT_STATE_STORE: {
+      idFromName() { stateStoreCalls++; throw new Error("authoring must not perform a non-atomic State Store read"); },
+      get() { stateStoreCalls++; throw new Error("authoring must not perform a non-atomic State Store read"); },
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName() { draftStoreCalls++; throw new Error("authoring must not attempt a cross-DO draft write"); },
+      get() { draftStoreCalls++; throw new Error("authoring must not attempt a cross-DO draft write"); },
+    },
+  };
+
+  const unauthenticated = await worker.fetch(new Request(
+    "https://agent-runtime-preview.example.workers.dev/internal/authoring/prepare",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "test" }) },
+  ), env);
+  assert.equal(unauthenticated.status, 503);
+  assert.deepEqual(await unauthenticated.json(), {
+    ok: false,
+    error: "authoring_route_disabled_pending_durable_pause_fencing",
+  });
+
+  const wrongMethod = await worker.fetch(new Request(
+    "https://agent-runtime-preview.example.workers.dev/internal/authoring/prepare",
+    { method: "GET" },
+  ), env);
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(stateStoreCalls, 0, "fail-closed authoring must not read the State Store");
+  assert.equal(draftStoreCalls, 0, "fail-closed authoring must not write the Draft Store");
+});
+
 test("OIDC one-shot cannot override an existing durable emergency pause", () => {
   assert.equal(canStartOidcOneShot({ paused: true, version: 4 }), false);
   assert.equal(canStartOidcOneShot({ paused: false, version: 4 }), true);
