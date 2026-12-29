@@ -89,7 +89,7 @@ test("authorizes only after the State Store atomically consumes the verified jti
     fetchImpl,
     env: { marker: "preview" },
     callStateStoreImpl: async (env, operation, input) => {
-      calls.push({ env, operation, input });
+      calls.push({ env, operation, input, options: arguments[3] });
       return jsonResponse({ ok: true, consumed: true });
     },
   });
@@ -101,6 +101,7 @@ test("authorizes only after the State Store atomically consumes the verified jti
     env: { marker: "preview" },
     operation: "oidcReplayConsume",
     input: { jti: claims.jti, expiresAt: String(claims.exp) },
+    options: { timeoutMs: 5_000 },
   }]);
 });
 

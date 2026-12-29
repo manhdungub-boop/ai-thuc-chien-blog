@@ -142,7 +142,17 @@ function operationUrl(operation, input) {
  * The OIDC Pause route uses the replay-consumption operation. All other exposed
  * operations remain constrained to their fixed allowlist and runtime gates.
  */
-export async function callStateStore(env = {}, operation, input = {}) {
+export async function callStateStore(env = {}, operation, input = {}, options = {}) {
+  if (!options || typeof options !== "object" || Array.isArray(options) ||
+      Object.keys(options).some((key) => key !== "timeoutMs")) {
+    throw new TypeError("state_store_options_invalid");
+  }
+  const timeoutMs = options.timeoutMs;
+  if (timeoutMs !== undefined &&
+      (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 15_000)) {
+    throw new TypeError("state_store_timeout_invalid");
+  }
+
   const namespace = env.AGENT_STATE_STORE;
   const token = env.AGENT_STATE_STORE_TOKEN;
   if (!namespace || typeof namespace.idFromName !== "function" ||
@@ -154,9 +164,11 @@ export async function callStateStore(env = {}, operation, input = {}) {
   if (!definition) throw new TypeError("state_store_operation_not_allowed");
 
   const url = operationUrl(operation, input);
+  const controller = timeoutMs === undefined ? null : new AbortController();
   const init = {
     method: definition.method,
     headers: { Authorization: "Bearer " + token },
+    ...(controller ? { signal: controller.signal } : {}),
   };
 
   if (definition.method === "POST") {
@@ -168,13 +180,29 @@ export async function callStateStore(env = {}, operation, input = {}) {
     init.body = body;
   }
 
+  let timeoutId;
   try {
     const id = namespace.idFromName(STORE_IDENTITY);
     const stub = namespace.get(id);
     if (!stub || typeof stub.fetch !== "function") throw unavailable();
-    return await stub.fetch(new Request(url, init));
+    const operationPromise = Promise.resolve(stub.fetch(new Request(url, init)));
+    if (timeoutMs === undefined) return await operationPromise;
+
+    let rejectTimeout;
+    const timeoutPromise = new Promise((_, reject) => { rejectTimeout = reject; });
+    timeoutId = setTimeout(() => {
+      const error = Object.assign(new Error("state_store_request_timeout"), {
+        code: "state_store_request_timeout",
+      });
+      controller.abort(error);
+      rejectTimeout(error);
+    }, timeoutMs);
+    operationPromise.catch(() => {});
+    return await Promise.race([operationPromise, timeoutPromise]);
   } catch (error) {
     if (error instanceof TypeError && error.message.startsWith("state_store_")) throw error;
     throw unavailable();
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
 }

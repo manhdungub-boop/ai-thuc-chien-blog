@@ -151,3 +151,39 @@ test("State Store client rejects malformed lease identities, generations, states
   }), /state_store_request_invalid/);
   assert.equal(calls.length, 0);
 });
+
+test("State Store client bounds replay-consume calls and aborts a stalled Durable Object request", async () => {
+  let observedSignal = null;
+  const namespace = {
+    idFromName(name) {
+      assert.equal(name, "agent-runtime-global");
+      return "agent-runtime-global";
+    },
+    get() {
+      return {
+        fetch(request) {
+          observedSignal = request.signal;
+          return new Promise(() => {});
+        },
+      };
+    },
+  };
+  const env = { AGENT_STATE_STORE: namespace, AGENT_STATE_STORE_TOKEN: TOKEN };
+  const startedAt = Date.now();
+  await assert.rejects(() => callStateStore(env, "oidcReplayConsume", {
+    jti: "timeout-test-jti-0001",
+    expiresAt: "1800000300",
+  }, { timeoutMs: 10 }), /state_store_unavailable/);
+  assert.equal(observedSignal?.aborted, true);
+  assert.ok(Date.now() - startedAt < 1000, "the replay call must not hang beyond its explicit timeout");
+});
+
+test("State Store client rejects invalid timeout options before contacting the Durable Object", async () => {
+  const { namespace, calls } = mockNamespace();
+  const env = { AGENT_STATE_STORE: namespace, AGENT_STATE_STORE_TOKEN: TOKEN };
+  const input = { jti: "timeout-test-jti-0001", expiresAt: "1800000300" };
+  await assert.rejects(() => callStateStore(env, "oidcReplayConsume", input, { timeoutMs: 0 }), /state_store_timeout_invalid/);
+  await assert.rejects(() => callStateStore(env, "oidcReplayConsume", input, { timeoutMs: 20_000 }), /state_store_timeout_invalid/);
+  await assert.rejects(() => callStateStore(env, "oidcReplayConsume", input, { timeoutMs: 100, extra: true }), /state_store_options_invalid/);
+  assert.equal(calls.length, 0);
+});

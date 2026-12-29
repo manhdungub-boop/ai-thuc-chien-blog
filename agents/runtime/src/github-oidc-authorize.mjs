@@ -2,6 +2,7 @@ import { callStateStore } from "./state-store-client.mjs";
 import { verifyGitHubActionsOidcTokenWithTrustedJwks } from "./github-oidc-trusted-verify.mjs";
 
 const MAX_REPLAY_RESPONSE_BYTES = 1024;
+const OIDC_REPLAY_STORE_TIMEOUT_MS = 5_000;
 
 async function readReplayResponse(response) {
   if (!response || response.status !== 200 ||
@@ -82,7 +83,7 @@ export async function authorizeGitHubActionsOperator(token, {
     response = await callStateStoreImpl(env, "oidcReplayConsume", {
       jti: verified.identity.jti,
       expiresAt: String(verified.identity.expiresAt),
-    });
+    }, { timeoutMs: OIDC_REPLAY_STORE_TIMEOUT_MS });
   } catch {
     return { ok: false, error: "oidc_replay_store_unavailable" };
   }
