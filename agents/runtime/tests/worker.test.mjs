@@ -110,6 +110,60 @@ test("OIDC finish failure never overwrites a newer Resume or unpauses Draft Stor
   assert.equal(draftSyncCalls, 0, "stale cleanup must not copy an unpaused state into Draft Store");
 });
 
+test("OIDC cleanup reconciles an Emergency Pause that wins the fallback CAS race", async () => {
+  let control = { paused: false, version: 7, changedAt: 1 };
+  let draftControl = { paused: false, version: 7 };
+  let draftSyncCalls = 0;
+  const env = {
+    AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: {
+      idFromName: () => "agent-runtime-global",
+      get: () => ({
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname === "/control" && request.method === "GET") {
+            return Response.json({ ok: true, control });
+          }
+          if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+            return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+          }
+          if (url.pathname === "/control/pause" && request.method === "POST") {
+            const body = await request.json();
+            assert.equal(body.expectedVersion, 7);
+            // A separately authorized Emergency Pause wins immediately before
+            // the OIDC cleanup's conditional Pause reaches the State Store.
+            control = { paused: true, version: 8, changedAt: 2 };
+            return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+          }
+          throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+        },
+      }),
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused(paused, version) {
+          draftSyncCalls++;
+          draftControl = { paused, version };
+          return { updated: true, paused, version };
+        },
+      }),
+    },
+  };
+
+  const result = await finishOidcRuntimeControl(env, {
+    actor: "github-actions:342528485",
+    requestId: "oidc-finish-emergency-race-0001",
+    reason: "one-shot OIDC Preview E2E complete",
+    expectedStartVersion: 7,
+  });
+  assert.equal(result.preservedConcurrentPause, true);
+  assert.equal(result.control.paused, true);
+  assert.equal(result.control.version, 8);
+  assert.deepEqual(draftControl, { paused: true, version: 8 });
+  assert.equal(draftSyncCalls, 2, "the pre-fence and post-race reconciliation must both preserve Pause");
+});
+
 test("protected execution registers waitUntil before starting and survives caller disconnect", async () => {
   let registered = null;
   let started = false;
