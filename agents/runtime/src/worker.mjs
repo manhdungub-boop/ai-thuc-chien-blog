@@ -615,6 +615,13 @@ async function pauseRuntimeControl(env, body) {
   }
   return { ...result, draftStoreSync };
 }
+function failedDraftStoreControlSync(error) {
+  return {
+    ok: false,
+    error: "draft_store_control_sync_failed",
+    ...(error?.detail && typeof error.detail === "object" ? { detail: error.detail } : {}),
+  };
+}
 export async function finishOidcRuntimeControl(env, body) {
   // Close admission in the authoritative State Store first. A Draft Store
   // pre-fence must never block this durable, ownership-checked transition.
@@ -627,13 +634,25 @@ export async function finishOidcRuntimeControl(env, body) {
     try {
       const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
       if (latest?.control?.paused === true) {
-        const synced = await syncDraftStoreControl(env, latest.control);
-        return {
-          ok: true,
-          preservedPause: true,
-          control: latest.control,
-          draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
-        };
+        try {
+          const synced = await syncDraftStoreControl(env, latest.control);
+          return {
+            ok: true,
+            preservedPause: true,
+            control: latest.control,
+            draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+          };
+        } catch (syncError) {
+          // The authoritative State Store Pause is verified even when the
+          // secondary Draft Store is unavailable. Preserve both facts so the
+          // caller reports a sync failure, not a false Pause-verification failure.
+          return {
+            ok: true,
+            preservedPause: true,
+            control: latest.control,
+            draftStoreSync: failedDraftStoreControlSync(syncError),
+          };
+        }
       }
       // If the exact one-shot version is still open, close it with a separate
       // version-conditional Pause. A concurrent newer operator transition wins.
@@ -690,16 +709,24 @@ export async function finishOidcRuntimeControl(env, body) {
       !Number.isSafeInteger(latest.control.version) || latest.control.version < 0) {
     throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
   }
-  const synced = await syncDraftStoreControl(env, latest.control);
-  return {
-    ok: true,
-    control: latest.control,
-    draftStoreSync: {
+  try {
+    const synced = await syncDraftStoreControl(env, latest.control);
+    return {
       ok: true,
-      paused: synced.paused,
-      version: synced.version,
-    },
-  };
+      control: latest.control,
+      draftStoreSync: {
+        ok: true,
+        paused: synced.paused,
+        version: synced.version,
+      },
+    };
+  } catch (syncError) {
+    return {
+      ok: true,
+      control: latest.control,
+      draftStoreSync: failedDraftStoreControlSync(syncError),
+    };
+  }
 }
 
 async function performOperatorControlAction(env, action, actor, reason) {
