@@ -23,7 +23,7 @@ async function readReplayResponse(response, { signal } = {}) {
   let abortHandler;
   const aborted = signal ? new Promise((resolve) => {
     abortHandler = () => {
-      try { void reader.cancel(); } catch {}
+      try { void reader.cancel().catch(() => {}); } catch {}
       resolve({ aborted: true });
     };
     if (signal.aborted) abortHandler();
