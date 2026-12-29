@@ -48,7 +48,7 @@ function rpcNamespace(mf, binding) {
   };
 }
 
-export async function createLegacyStoresRuntime() {
+export async function createLegacyStoresRuntime({ bindings = {} } = {}) {
   const mf = new Miniflare({
     modules: true,
     scriptPath: workerPath,
@@ -59,7 +59,8 @@ export async function createLegacyStoresRuntime() {
       AGENT_REVIEWER_AUTH_STORE: { className: "TestAgentReviewerAuthStore", useSQLite: true }
     },
     bindings: {
-      AGENT_REVIEWER_AUTH_ENABLED: "false"
+      AGENT_REVIEWER_AUTH_ENABLED: "false",
+      ...bindings
     }
   });
   return {
