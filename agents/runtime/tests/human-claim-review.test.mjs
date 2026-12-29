@@ -19,6 +19,10 @@ const evidenceReviews = [
   { source_url: sources[0].url, decision: "supports", reviewer_note: "This passage directly supports the exact claim statement." },
   { source_url: sources[1].url, decision: "supports", reviewer_note: "This second passage independently supports the exact claim statement." }
 ];
+const TEST_NOW = Date.parse("2026-11-18T12:01:00.000Z");
+const recordReview = (reviewLedger, reviewDecisions, reviewIdentity, options = {}) =>
+  recordHumanClaimReview(reviewLedger, reviewDecisions, reviewIdentity, { now: TEST_NOW, ...options });
+
 const decisions = [
   { claim_id: "claim-1", decision: "supported", reviewer_note: "Both excerpts directly address the exact claim wording.", evidence_reviews: evidenceReviews },
   { claim_id: "claim-2", decision: "needs_revision", reviewer_note: "The second source is relevant but does not support this wording.", evidence_reviews: [evidenceReviews[0], { ...evidenceReviews[1], decision: "insufficient", reviewer_note: "This passage does not provide sufficient support for the exact claim wording." }] }
@@ -26,7 +30,7 @@ const decisions = [
 
 describe("human claim review record", () => {
   it("records a complete reviewer decision set with SHA-256 claim snapshots", async () => {
-    const result = await recordHumanClaimReview(ledger, decisions, reviewer, { now: Date.parse("2026-11-18T12:01:00.000Z") });
+    const result = await recordReview(ledger, decisions, reviewer, { now: Date.parse("2026-11-18T12:01:00.000Z") });
     expect(result).toMatchObject({
       ok: true,
       status: "human_review_recorded_pending_release_gates",
