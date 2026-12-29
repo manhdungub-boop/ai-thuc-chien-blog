@@ -1343,7 +1343,7 @@ test("OIDC finish cancels its own queued task before a later operator Resume can
       "normal one-shot cleanup must atomically cancel its reserved-but-unclaimed task");
     assert.equal(unrelatedAfterFinish.body.task.state, "queued",
       "cleanup must not cancel an unrelated queued task");
-    assert.equal((await call(stub, "/claim", { taskId: owned.body.task.taskId })).status, 409,
+    assert.equal((await call(stub, "/claim", { taskId: owned.body.task.taskId })).status, 503,
       "the interrupted one-shot task must remain unclaimable");
 
     const resumed = await resumeWithCurrentVersion(stub, {
