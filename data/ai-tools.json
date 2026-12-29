@@ -28,12 +28,12 @@
         "desktop"
       ],
       "description": "Trợ lý AI đa năng cho hỏi đáp, viết, phân tích tệp và sáng tạo nội dung.",
-      "free_tier_summary": "Gói Free $0: trò chuyện văn bản rộng rãi (chịu guardrails); tải tệp, tạo ảnh, thoại, deep research, bộ nhớ và Codex/Work đều có hạn mức riêng. Hạn mức và khả năng truy cập tính năng có thể thay đổi theo thời điểm.",
+      "free_tier_summary": "Gói Free $0 cho phép trò chuyện văn bản thông thường rộng rãi nhưng vẫn chịu các biện pháp chống lạm dụng. Tìm kiếm web, phân tích dữ liệu, tải tệp/hình ảnh và tạo ảnh có hạn mức riêng; hạn mức và tính năng có thể thay đổi. Tài khoản cá nhân Free không thể tạo hoặc xuất bản GPT mới. ChatGPT Free là ứng dụng người dùng cuối, không đồng nghĩa API miễn phí; API có bảng giá riêng. Không dùng API trả phí hoặc bật thanh toán trong quy trình 0 đồng.",
       "official_sources": [
         "https://chatgpt.com/pricing/",
         "https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq"
       ],
-      "last_verified": "2026-11-15",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -126,11 +126,12 @@
         "android"
       ],
       "description": "Công cụ tìm kiếm và nghiên cứu web có trích dẫn nguồn.",
-      "free_tier_summary": "Có gói Free $0 với lượt sử dụng hằng ngày giới hạn, tìm kiếm cơ bản và trích dẫn trong câu trả lời.",
+      "free_tier_summary": "Perplexity Standard là gói Free $0: có lịch sử tìm kiếm, gần như không giới hạn tìm kiếm cơ bản, nhưng Pro Search rất hạn chế (bảng so sánh hiện nêu 3 lượt/ngày), Research giới hạn (1 truy vấn/tháng) và tải tệp cơ bản có giới hạn. Không bao gồm model AI nâng cao, tạo ảnh hoặc hỗ trợ cao cấp. API Platform là sản phẩm riêng, không được coi là miễn phí theo gói Standard.",
       "official_sources": [
+        "https://www.perplexity.ai/help-center/en/articles/11187416-which-perplexity-subscription-plan-is-right-for-you",
         "https://www.perplexity.ai/enterprise/pricing"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -190,11 +191,12 @@
         "desktop"
       ],
       "description": "Nền tảng thiết kế trực quan cho bài đăng, hình ảnh, slide và tài liệu.",
-      "free_tier_summary": "Canva Free $0 cho một người, gồm công cụ thiết kế cơ bản và 5GB lưu trữ. AI có hạn mức miễn phí chia sẻ; trang giá hiện công bố tối đa khoảng 20 lượt Standard hoặc Premium AI/tháng tùy tính năng và độ phức tạp. Một số tính năng AI cao cấp không có trong Free; không mua AI Pass/top-up nếu giữ ngân sách 0 đồng.",
+      "free_tier_summary": "Canva Free có giá 0₫/tháng cho một người tại trang giá Việt Nam, gồm trình biên tập thiết kế, thư viện mẫu/tài nguyên miễn phí và 5 GB lưu trữ. Mức sử dụng AI bị giới hạn; tính năng, lượt dùng và nội dung cao cấp có thể yêu cầu Pro hoặc AI Pass trả phí. Không dùng thử trả phí, không mua AI Pass/top-up trong quy trình 0 đồng.",
       "official_sources": [
-        "https://www.canva.com/pricing/"
+        "https://www.canva.com/vi_vn/pricing/",
+        "https://www.canva.com/vi_vn/pro/"
       ],
-      "last_verified": "2026-11-15",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -219,12 +221,12 @@
         "web"
       ],
       "description": "Công cụ tạo và chỉnh sửa hình ảnh, vector, video và audio bằng AI trong hệ sinh thái Adobe; các tính năng tiêu thụ generative credits theo loại tính năng và gói.",
-      "free_tier_summary": "Người dùng miễn phí chưa đăng ký gói được cấp một số lượt tạo nội dung AI miễn phí mỗi ngày, dùng chung trên các tính năng AI tạo sinh được hỗ trợ và một nhóm model được chọn. Hạn mức được làm mới hằng ngày nhưng số lượt, tính năng và model có thể thay đổi. Muốn tạo thêm hoặc dùng đầy đủ model/tính năng cần gói Adobe trả phí; không coi lượt miễn phí là một số credits cố định mỗi tháng.",
+      "free_tier_summary": "Adobe Firefly Free cho người chưa đăng ký gói có số lượt tạo nội dung miễn phí hằng ngày, dùng trên các tính năng AI tạo sinh và một nhóm model được chọn. Hạn mức, số lượt, model và tính năng có thể thay đổi; khi hết lượt hoặc cần đầy đủ tính năng/model thì cần gói trả phí. Không giả định có số credits miễn phí cố định mỗi tháng; không mua credits hoặc đăng ký gói trong quy trình 0 đồng.",
       "official_sources": [
-        "https://firefly.adobe.com/",
+        "https://www.adobe.com/products/firefly/plans.html",
         "https://helpx.adobe.com/creative-cloud/apps/generative-ai/generative-credits-faq.html"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -285,11 +287,13 @@
         "web"
       ],
       "description": "Nền tảng tạo và chỉnh sửa video, hình ảnh bằng mô hình AI.",
-      "free_tier_summary": "Gói Free cung cấp 125 credits một lần (không hết hạn, không làm mới), 5 GB lưu trữ và quyền truy cập một số công cụ/model được chọn; danh sách có thể thay đổi. Video tạo trên Free plan có watermark Runway. Không thể mua thêm credits trên Free; muốn thêm credits hoặc bỏ watermark phải nâng cấp gói trả phí. Vì dự án yêu cầu 0 đồng và video chuyên nghiệp không watermark, chỉ dùng Runway để thử nghiệm nội bộ nếu chấp nhận watermark; không dùng làm nguồn xuất bản chính. Không nhập dữ liệu riêng tư hoặc nội dung chưa công khai vào dịch vụ cloud.",
+      "free_tier_summary": "Runway Free cấp 125 credits một lần, không hết hạn và không tự làm mới, cùng 5 GB lưu trữ và quyền truy cập một nhóm công cụ/model được chọn. Video tạo từ gói Free có watermark; không thể mua thêm credits khi vẫn ở gói Free. Danh sách model và tính năng miễn phí có thể thay đổi. Chỉ dùng thử nội bộ nếu chấp nhận watermark; không nâng cấp, mua credits hoặc gửi dữ liệu riêng tư.",
       "official_sources": [
+        "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details",
+        "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
         "https://runway.com/pricing"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
