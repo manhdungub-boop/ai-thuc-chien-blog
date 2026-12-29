@@ -107,7 +107,7 @@ describe("human review record verifier", () => {
     const boundedRecord = await recordHumanClaimReview(
       fourClaimLedger, shortDecisions, reviewer, { now }
     );
-    const maximumNote = "\\u0800".repeat(500);
+    const maximumNote = "\u0800".repeat(500);
     const oversizedRecord = {
       ...boundedRecord,
       claims: boundedRecord.claims.map(claim => ({
