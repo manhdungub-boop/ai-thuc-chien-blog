@@ -1140,6 +1140,8 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
 
   let control = { paused: true, version: 0, changedAt: 0 };
   let latestControlEvent = null;
+  let delayedFinishObserved = false;
+  let delayedDraftSyncObserved = false;
   let startCommittedResolve;
   let reserveStartedResolve;
   const startCommitted = new Promise(resolve => { startCommittedResolve = resolve; });
@@ -1174,6 +1176,8 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
       }
       if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
         const body = await request.json();
+        await new Promise(resolve => setTimeout(resolve, 25));
+        delayedFinishObserved = true;
         if (control.paused) {
           return Response.json({ ok: true, changed: false, preservedPause: true, control });
         }
@@ -1192,6 +1196,8 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
   };
   const draftStoreStub = {
     async setRuntimePaused(paused, version) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+      delayedDraftSyncObserved = true;
       return { updated: true, paused, version };
     },
   };
@@ -1295,6 +1301,8 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     assert.equal(control.version, 2);
     assert.equal(latestControlEvent?.action, "pause");
     assert.equal(latestControlEvent?.reason, "one-shot OIDC Preview E2E complete");
+    assert.equal(delayedFinishObserved, true, "waitUntil must retain the delayed durable Pause finish after disconnect");
+    assert.equal(delayedDraftSyncObserved, true, "waitUntil must retain the delayed Draft Store Pause fence after disconnect");
   } finally {
     globalThis.fetch = originalFetch;
   }
