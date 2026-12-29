@@ -607,8 +607,22 @@ if (url.pathname === "/task" && request.method === "GET") {
       const next = readRow(this.sql,
         "SELECT MIN(lease_expires_at) AS next_at FROM tasks WHERE state='running' AND lease_expires_at IS NOT NULL");
       if (!next || next.next_at === null || next.next_at === undefined) {
+        // A lease may be claimed while deleteAlarm() is awaiting storage. Re-read
+        // durable state after deletion so stale cleanup cannot erase the alarm
+        // installed by that concurrent claim.
         await this.ctx.storage.deleteAlarm();
-        return false;
+        const latestControl = this.controlState();
+        if (latestControl.paused ||
+            this.env.AGENT_RECOVERY_ALARM_ENABLED !== "true" ||
+            this.env.AGENT_ENABLED !== "true" || this.env.AGENT_PAUSED !== "false") {
+          return false;
+        }
+        const latest = readRow(this.sql,
+          "SELECT MIN(lease_expires_at) AS next_at FROM tasks WHERE state='running' AND lease_expires_at IS NOT NULL");
+        if (!latest || latest.next_at === null || latest.next_at === undefined) return false;
+        const latestDesired = Math.max(now + 5 * 60 * 1000, latest.next_at);
+        await this.ctx.storage.setAlarm(latestDesired);
+        return true;
       }
       // One shared alarm per DO, with a five-minute minimum cadence.
       // This is recovery-only; it never claims or executes queued work.
