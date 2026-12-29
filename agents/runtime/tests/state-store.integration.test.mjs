@@ -1559,6 +1559,86 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
   }
 });
 
+test("one-shot OIDC ownership, running task, and durable Pause survive State Store restart", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-oidc-restart-"));
+  let first;
+  let second;
+  try {
+    first = await createRuntime({ persistDir: directory, resumeControl: false });
+    const actor = "github-actions:12345";
+    const requestId = crypto.randomUUID();
+    const started = await call(first.stub, "/control/oidc-run/start", {
+      actor,
+      requestId,
+      reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(started.status, 200);
+    assert.equal(started.body.control.paused, false);
+    assert.equal(started.body.control.version, 1);
+
+    const created = await call(first.stub, "/reserve", { task: {
+      type: "content.review",
+      idempotencyKey: "oidc-preview-e2e:" + requestId,
+      payload: { articlePath: "articles/restart-fixture.html" },
+    } });
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(first.stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+    await first.mf.dispose();
+    first = null;
+
+    second = await createRuntime({ persistDir: directory, resumeControl: false });
+    const restoredControl = await call(second.stub, "/control");
+    assert.equal(restoredControl.status, 200);
+    assert.equal(restoredControl.body.control.paused, false);
+    assert.equal(restoredControl.body.control.version, 1);
+
+    const restoredTask = await call(second.stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(restoredTask.status, 200);
+    assert.equal(restoredTask.body.task.state, "running");
+    assert.equal(restoredTask.body.task.leaseGeneration, claimed.body.lease.generation);
+
+    const finished = await call(second.stub, "/control/oidc-run/finish", {
+      actor,
+      requestId,
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.body.control.paused, true);
+    assert.equal(finished.body.control.version, 2);
+
+    const cancelled = await call(second.stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.task.state, "cancelled");
+    const staleHeartbeat = await call(second.stub, "/heartbeat", {
+      taskId,
+      leaseOwner: claimed.body.lease.owner,
+      leaseGeneration: claimed.body.lease.generation,
+    });
+    assert.equal(staleHeartbeat.status, 409);
+
+    const repeatedFinish = await call(second.stub, "/control/oidc-run/finish", {
+      actor,
+      requestId,
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(repeatedFinish.status, 200);
+    assert.equal(repeatedFinish.body.preservedPause, true);
+    const finalControl = await call(second.stub, "/control");
+    assert.equal(finalControl.body.control.paused, true);
+    assert.equal(finalControl.body.control.version, 2);
+  } finally {
+    if (first) await first.mf.dispose();
+    if (second) await second.mf.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("persisted v1 State Store migrates transactionally to v6 without losing task or usage", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-v1-migration-"));
   let first;
