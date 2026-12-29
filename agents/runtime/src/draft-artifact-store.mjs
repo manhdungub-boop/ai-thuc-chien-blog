@@ -314,7 +314,14 @@ export class AgentDraftStore extends DurableObject {
     });
   }
 
-  async createDraft(id, draft, retrievedEvidence = []) { return this.createDraftInternal(id, draft, retrievedEvidence); }
+  async createDraft(id, draft, retrievedEvidence = []) {
+    return this.ctx.storage.transactionSync(() => {
+      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      if (!control) return { accepted: false, reason: "runtime_control_unavailable" };
+      if (control.paused === 1) return { accepted: false, reason: "runtime_paused" };
+      return this.#createDraftInternal(id, draft, retrievedEvidence);
+    });
+  }
 
   async createDraftFromAgent(id, draft, retrievedEvidence = [], expectedControlVersion) {
     if (!Number.isSafeInteger(expectedControlVersion) || expectedControlVersion < 0) return { accepted: false, reason: "runtime_control_version_invalid" };
@@ -323,11 +330,11 @@ export class AgentDraftStore extends DurableObject {
       if (!control) return { accepted: false, reason: "runtime_control_unavailable" };
       if (control.paused === 1) return { accepted: false, reason: "runtime_paused" };
       if (control.version !== expectedControlVersion) return { accepted: false, reason: "runtime_control_version_conflict" };
-      return this.createDraftInternal(id, draft, retrievedEvidence);
+      return this.#createDraftInternal(id, draft, retrievedEvidence);
     });
   }
 
-  createDraftInternal(id, draft, retrievedEvidence = []) {
+  #createDraftInternal(id, draft, retrievedEvidence = []) {
     if (typeof id !== "string" || !ID_PATTERN.test(id)) return { accepted: false, reason: "invalid_artifact_id" };
     const validated = validateDraft(draft);
     if (!validated.ok) return { accepted: false, reason: validated.reason };
