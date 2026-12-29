@@ -456,6 +456,15 @@ export class AgentDraftStore extends DurableObject {
    * This Durable Object method is intentionally not exposed as a public HTTP route.
    */
   async storeEvidenceLedger(id, expectedVersion, retrievedEvidence = undefined) {
+    return this.ctx.storage.transactionSync(() => {
+      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      if (!control) return { stored: false, reason: "runtime_control_unavailable" };
+      if (control.paused === 1) return { stored: false, reason: "runtime_paused" };
+      return this.#storeEvidenceLedgerInternal(id, expectedVersion, retrievedEvidence);
+    });
+  }
+
+  #storeEvidenceLedgerInternal(id, expectedVersion, retrievedEvidence = undefined) {
     if (typeof id !== "string" || !ID_PATTERN.test(id) || !Number.isInteger(expectedVersion) || expectedVersion < 1) {
       return { stored: false, reason: "invalid_evidence_ledger_request" };
     }
