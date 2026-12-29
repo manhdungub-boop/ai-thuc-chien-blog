@@ -159,29 +159,6 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function compactEvidenceDecisions(items) {
-  if (!Array.isArray(items)) return [];
-  const seen = new Set();
-  const result = [];
-  for (const item of items) {
-    if (!item || typeof item !== "object" ||
-        typeof item.claim_id !== "string" ||
-        typeof item.source_url !== "string") continue;
-    let host;
-    try {
-      const url = new URL(item.source_url);
-      if (url.protocol !== "https:" || url.username || url.password) continue;
-      host = url.hostname;
-    } catch { continue; }
-    const key = item.claim_id + "|" + host;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push({ claim_id: item.claim_id, source_host: host });
-    if (result.length >= MAX_CLAIMS * 4) break;
-  }
-  return result;
-}
-
 export function compactEvidenceReadinessDiagnostics(readiness) {
   const issues = Array.isArray(readiness?.issues) ? readiness.issues : [];
   const candidates = Array.isArray(readiness?.unreviewed_quantitative_claim_candidates)
