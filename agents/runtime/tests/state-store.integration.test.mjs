@@ -1559,6 +1559,48 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
   }
 });
 
+test("durable Pause survives restart and a stale recovery alarm cannot re-arm or revive work", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-paused-alarm-restart-"));
+  let first;
+  let second;
+  try {
+    first = await createRuntime({ persistDir: directory, recoveryAlarmEnabled: "true" });
+    const created = await call(first.stub, "/reserve", task("paused-alarm-restart"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    assert.equal((await call(first.stub, "/claim", { taskId })).status, 200);
+    assert.equal(typeof (await call(first.stub, "/__test/alarm-state")).body.alarmAt, "number");
+
+    const paused = await call(first.stub, "/control/pause", {
+      actor: "restart-alarm-operator",
+      requestId: crypto.randomUUID(),
+      reason: "persist emergency pause before restart",
+    });
+    assert.equal(paused.status, 200);
+    assert.equal(paused.body.control.paused, true);
+    assert.equal((await call(first.stub, "/__test/alarm-state")).body.alarmAt, null);
+    assert.equal((await call(first.stub, "/task?id=" + encodeURIComponent(taskId))).body.task.state, "cancelled");
+
+    await first.mf.dispose();
+    first = null;
+
+    second = await createRuntime({ persistDir: directory, recoveryAlarmEnabled: "true", resumeControl: false });
+    const restoredControl = await call(second.stub, "/control");
+    assert.equal(restoredControl.body.control.paused, true);
+    const staleAlarm = await call(second.stub, "/__test/fire-alarm", {});
+    assert.equal(staleAlarm.status, 200);
+    assert.equal(staleAlarm.body.alarmAt, null,
+      "a stale alarm callback after restart must not re-arm while durable Pause is active");
+    assert.equal((await call(second.stub, "/control")).body.control.paused, true);
+    assert.equal((await call(second.stub, "/task?id=" + encodeURIComponent(taskId))).body.task.state, "cancelled",
+      "alarm recovery must never revive work cancelled by Emergency Pause");
+  } finally {
+    if (first) await first.mf.dispose();
+    if (second) await second.mf.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("one-shot OIDC ownership, running task, and durable Pause survive State Store restart", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-oidc-restart-"));
   let first;
