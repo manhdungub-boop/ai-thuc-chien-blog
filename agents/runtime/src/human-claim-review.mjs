@@ -237,7 +237,7 @@ export function estimateMaxHumanClaimReviewRecordBytes(ledger) {
     noteLengths[index] += extra;
     remainingBytes -= extra * 3;
   }
-  const notes = noteLengths.map(length => "\\u0800".repeat(length));
+  const notes = noteLengths.map(length => "\u0800".repeat(length));
   let noteIndex = 0;
   const reviewerRef = "a" + "x".repeat(63);
   const reviewedAt = "9999-12-31T23:59:59.999Z";
