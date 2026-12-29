@@ -529,11 +529,12 @@ test("run requires operator authentication if both safety flags are opened", asy
 
 const OPERATOR_TOKEN = "worker-bridge-operator-token-034252848589abcdef";
 const STATE_TOKEN = "worker-bridge-state-store-token-034252848589abcdef";
-function bridgeEnv({ responseBody = { ok: true, dayUtc: "2026-11-19", acceptedToday: 2, inFlight: 1 }, response = null, responseStatus = 200, initialDraftControl = { paused: true, version: 0 }, draftSyncFailures = 0 } = {}) {
+function bridgeEnv({ responseBody = { ok: true, dayUtc: "2026-11-19", acceptedToday: 2, inFlight: 1 }, response = null, responseStatus = 200, initialDraftControl = { paused: true, version: 0 }, draftSyncFailures = 0, beforeDraftSync = null } = {}) {
   const calls = [];
   let draftControl = { ...initialDraftControl };
   const draftStub = {
     async setRuntimePaused(paused, version) {
+      if (beforeDraftSync) await beforeDraftSync(paused, version);
       if (draftSyncFailures > 0 && paused === false) {
         draftSyncFailures--;
         throw new Error("injected_draft_store_sync_failure");
@@ -995,6 +996,76 @@ test("operator resume bridge sends the observed control version and preserves st
   const forwarded = await calls[1].json();
   assert.equal(forwarded.expectedVersion, 7);
   assert.equal(forwarded.actor, "project-operator-01");
+});
+
+test("a delayed stale Resume sync cannot reopen Draft Store after a newer Emergency Pause", async () => {
+  let control = { paused: true, version: 7 };
+  let releaseResumeSync;
+  let enteredResumeSync;
+  const resumeSyncEntered = new Promise((resolve) => { enteredResumeSync = resolve; });
+  const resumeSyncRelease = new Promise((resolve) => { releaseResumeSync = resolve; });
+  const runtime = bridgeEnv({
+    initialDraftControl: { paused: true, version: 7 },
+    beforeDraftSync: async (paused, version) => {
+      if (paused === false && version === 8) {
+        enteredResumeSync();
+        await resumeSyncRelease;
+      }
+    },
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/resume" && internalRequest.method === "POST") {
+        const body = await internalRequest.json();
+        if (body.expectedVersion !== control.version || control.paused !== true) {
+          return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+        }
+        control = { paused: false, version: 8 };
+        return Response.json({ ok: true, changed: true, control });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        const body = await internalRequest.json();
+        if (body.expectedVersion !== control.version) {
+          return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+        }
+        control = { paused: true, version: control.version + 1 };
+        return Response.json({ ok: true, changed: true, control });
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const resumePromise = worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/resume", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "exercise delayed stale Resume sync" }),
+  }), runtime.env);
+  await resumeSyncEntered;
+
+  const pauseResponse = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/pause", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "newer Emergency Pause wins" }),
+  }), runtime.env);
+  const pauseBody = await pauseResponse.json();
+  assert.equal(pauseResponse.status, 200);
+  assert.equal(pauseBody.control.paused, true);
+  assert.equal(pauseBody.control.version, 9);
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 9 },
+    "Emergency Pause must durably fence the Draft Store before the delayed stale Resume is released");
+
+  releaseResumeSync();
+  const resumeResponse = await resumePromise;
+  const resumeBody = await resumeResponse.json();
+  assert.equal(resumeResponse.status, 503);
+  assert.equal(resumeBody.error, "resume_draft_store_sync_failed");
+  assert.equal(resumeBody.compensation.error, "runtime_control_version_conflict");
+  assert.deepEqual(control, { paused: true, version: 9 },
+    "stale Resume compensation must not overwrite the newer authoritative Pause");
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 9 },
+    "the delayed version-8 Draft Store sync must be rejected after version-9 Pause");
 });
 
 test("failed Draft Store sync after Resume conditionally compensates to a durable Pause", async () => {
