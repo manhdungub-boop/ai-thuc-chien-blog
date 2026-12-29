@@ -338,10 +338,22 @@ export class AgentStateStore {
         if (result.status === 200) await this.scheduleRecoveryAlarm(this.requestTime(request));
         return jsonResponse(result.body, result.status);
       }
+      if (url.pathname === "/control/compensate-resume" && request.method === "POST") {
+        const parsedBody = await readBoundedControlJson(request, 2048);
+        if (!parsedBody.ok) {
+          return jsonResponse({ ok: false, error: parsedBody.status === 413 ? "request_body_too_large" : "request_invalid" }, parsedBody.status);
+        }
+        const result = this.setPaused(true, parsedBody.value, this.requestTime(request));
+        if (result.status === 200) await this.scheduleRecoveryAlarm(this.requestTime(request));
+        return jsonResponse(result.body, result.status);
+      }
       if ((url.pathname === "/control/pause" || url.pathname === "/control/resume") && request.method === "POST") {
         const parsedBody = await readBoundedControlJson(request, 16 * 1024);
         if (!parsedBody.ok) {
           return jsonResponse({ ok: false, error: parsedBody.status === 413 ? "request_body_too_large" : "request_invalid" }, parsedBody.status);
+        }
+        if (parsedBody.value?.internalCompensation !== undefined) {
+          return jsonResponse({ ok: false, error: "runtime_control_request_invalid" }, 400);
         }
         const result = this.setPaused(url.pathname.endsWith("/pause"), parsedBody.value, this.requestTime(request));
         if (result.status === 200) await this.scheduleRecoveryAlarm(this.requestTime(request));
@@ -1017,7 +1029,7 @@ if (url.pathname === "/task" && request.method === "GET") {
   }
 
   setPaused(paused, body, now) {
-    if (!isObject(body) || Object.keys(body).some((key) => !["reason", "actor", "requestId", "expectedVersion", "internalCleanup"].includes(key)) ||
+    if (!isObject(body) || Object.keys(body).some((key) => !["reason", "actor", "requestId", "expectedVersion", "internalCleanup", "internalCompensation"].includes(key)) ||
         typeof body.actor !== "string" || !/^[a-zA-Z0-9._:-]{3,64}$/.test(body.actor) ||
         typeof body.requestId !== "string" || !/^[a-zA-Z0-9-]{16,64}$/.test(body.requestId) ||
         (!paused && (!Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0)) ||
@@ -1028,14 +1040,19 @@ if (url.pathname === "/task" && request.method === "GET") {
           body.reason !== "one-shot OIDC Preview E2E complete")) ||
         (body.internalCleanup === true &&
           (!Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0)) ||
+        (body.internalCompensation !== undefined && (body.internalCompensation !== true || !paused ||
+          body.internalCleanup === true || body.actor !== "runtime-compensation" ||
+          body.reason !== "compensate_resume_after_draft_store_sync_failure" ||
+          !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0)) ||
         (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 160 ||
           [...body.reason].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)))) {
       return { status: 400, body: { ok: false, error: "runtime_control_request_invalid" } };
     }
     const internalCleanup = body.internalCleanup === true;
+    const internalCompensation = body.internalCompensation === true;
     try {
       return this.ctx.storage.transactionSync(() => {
-        if (!internalCleanup) {
+        if (!internalCleanup && !internalCompensation) {
           const rate = readRow(this.sql, "SELECT window_started_at, request_count FROM runtime_control_rate_limit WHERE actor = ?", body.actor);
           const windowStart = rate && now - rate.window_started_at < 60_000 ? rate.window_started_at : now;
           const requestCount = rate && windowStart === rate.window_started_at ? rate.request_count : 0;
