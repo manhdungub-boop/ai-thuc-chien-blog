@@ -1008,6 +1008,54 @@ test("failed Draft Store sync after Resume conditionally compensates to a durabl
   assert.deepEqual(runtime.draftControl, { paused: true, version: 9 });
 });
 
+test("Resume compensation preserves a newer Emergency Pause without stale retry", async () => {
+  let control = { paused: true, version: 7 };
+  const stateMutations = [];
+  const runtime = bridgeEnv({
+    initialDraftControl: { paused: true, version: 7 },
+    draftSyncFailures: 1,
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/resume" && internalRequest.method === "POST") {
+        const body = await internalRequest.json();
+        assert.equal(body.expectedVersion, 7);
+        control = { paused: false, version: 8 };
+        // A newer Emergency Pause commits before the failed Resume sync is compensated.
+        control = { paused: true, version: 9 };
+        stateMutations.push("resume");
+        return Response.json({ ok: true, changed: true, control: { paused: false, version: 8 } });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        stateMutations.push("stale-compensation-pause");
+        return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/resume", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "preserve concurrent Emergency Pause" }),
+  }), runtime.env);
+  const body = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "resume_draft_store_sync_failed");
+  assert.deepEqual(body.resume_committed_control, { paused: false, version: 8 });
+  assert.deepEqual(control, { paused: true, version: 9 });
+  assert.deepEqual(body.control, { paused: true, version: 9 });
+  assert.equal(body.compensation.ok, false);
+  assert.equal(body.compensation.error, "runtime_control_version_conflict");
+  assert.deepEqual(stateMutations, ["resume"],
+    "stale compensation must not overwrite or retry over the newer Emergency Pause");
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 7 },
+    "the existing Draft Store Pause fence remains closed");
+});
+
 test("operator resume bridge returns 409 without retrying after a newer Pause", async () => {
   const { env, calls } = bridgeEnv({
     response: async (internalRequest) => {
