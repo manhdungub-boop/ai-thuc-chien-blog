@@ -179,3 +179,38 @@ A successful Emergency Pause response means **paused**, not merely pause_pending
 5. Run exact-head CI and safe isolated Preview E2E only after an authorized least-privilege path is established.
 6. Obtain independent human security review.
 7. Keep PR #430 Draft/unmerged and Production unchanged until all gates pass.
+
+### Repository-grounded implementation constraints (verified 2026-12-30)
+
+The current implementation was inspected before planning the first code change:
+
+- `agents/runtime/src/state-store.mjs` currently declares `SCHEMA_VERSION = 8`.
+- The existing `runtime_control` row stores only `paused`, `changed_at`, and `version`; it has no `pause_pending` phase or authoring epoch.
+- `AgentStateStore.setPaused()` currently commits a Boolean Pause/Resume in one SQLite transaction and immediately cancels running task leases. It cannot represent "admission closed, reviewer leases draining, final pause not yet acknowledged".
+- `scheduleRecoveryAlarm()` and `alarm()` currently serve task lease recovery. The scheduler deletes the alarm when the task runtime is paused, when `AGENT_RECOVERY_ALARM_ENABLED` is false, or when the runtime is disabled. Reusing this alarm for reviewer lease draining would couple the safety protocol to an unrelated optional task-recovery feature and can silently remove the drain wake-up.
+- `state-store-client.mjs` exposes only a fixed allowlist of State Store operations; adding a lease route requires an explicit operation/schema addition there as well as the authenticated Durable Object handler.
+- Existing tests use Miniflare SQLite persistence and can exercise restart by disposing and recreating the runtime with the same `persistDir`.
+
+Therefore, implementation must not simply append a lease table and reuse the existing alarm.
+
+#### Required migration and state model
+
+1. Introduce schema version 9 using the existing transactional migration chain. Fresh databases must traverse the same v1→…→v9 migration path as persisted databases. Migration must be idempotent only through the existing version guard; do not use a destructive reset or recreate Production storage.
+2. Add a durable, singleton authoring gate with an explicit constrained phase (`active`, `pause_pending`, `paused`), monotonic epoch/version, and bounded timestamps/operation ID. Keep task `runtime_control` semantics separate until a reviewed compatibility migration can safely unify them.
+3. Add a bounded `authoring_mutation_leases` table with: opaque lease ID (unique), epoch, actor hash or bounded actor identifier (never bearer/session token), operation scope allowlist, issued-at, expires-at, and bounded idempotency/request ID. Add indexes for expiry and epoch. Enforce a hard maximum outstanding lease count and a hard maximum TTL in the State Store transaction; reject instead of silently evicting an unexpired lease.
+4. Acquire lease and change `active`→`pause_pending` must serialize through the same State Store `transactionSync()` boundary. The transaction order decides whether acquisition happened before Pause or is rejected after Pause admission closes.
+5. Use a dedicated authoring-drain alarm/reconciliation path whose scheduling is independent from `AGENT_RECOVERY_ALARM_ENABLED` and task recovery alarm cleanup. Before implementing, confirm the platform's one-alarm-per-DO behavior and choose one of two safe designs: (a) a single alarm multiplexer that derives the next due task-recovery or authoring-drain event from durable state and never deletes an alarm while either obligation exists; or (b) a separately named Durable Object solely for authoring control/drain. Do not assume multiple independent alarms can coexist on one Durable Object.
+6. On `pause_pending`, all new lease acquisitions fail immediately. Drain reconciliation computes the maximum expiry for every pre-pause epoch; it may transition to `paused` only after all such proofs are expired and the Draft Store has acknowledged the matching final Pause fence. If the alarm cannot be scheduled or storage cannot be read, keep `pause_pending`, return a non-success/pending result, and never report `paused`.
+7. On restart, initialization must inspect durable phase and outstanding leases, then re-arm the correct alarm. A missing alarm must be repairable by an authenticated idempotent reconcile request; it must never cause admission to reopen.
+8. Resume must not reuse the existing Boolean `setPaused(false)` as the sole authorization. It must require `phase=paused`, zero unexpired old-epoch leases, exact Draft Store paused-version acknowledgement, and the existing operator/resume gates. Any partial failure remains fail-closed.
+9. Test migration from v8 persisted SQLite, fresh migration through v9, transaction-order races, maximum outstanding lease enforcement, expiry boundary, alarm multiplexer preservation of task recovery, alarm scheduling failure, restart with `pause_pending`, and retry after Draft Store outage.
+
+#### First implementation boundary
+
+The first implementation PR should contain only:
+- schema v9 and bounded lease/gate persistence;
+- State Store acquire/inspect/reconcile operations and strict request validation;
+- unit/integration tests for the State Store transaction ordering, migration, expiry, bounds, and restart;
+- no lease proof signing, no reviewer-route integration, no Draft Store changes, no new secret, no alarm trigger enabling, and no deployment.
+
+A later PR may add dedicated proof signing/verification and Draft Store commit-boundary enforcement only after the State Store foundation is reviewed. Until then, reviewer authoring routes remain disabled/fail-closed and the new State Store lease API must not be treated as sufficient authorization by itself.
