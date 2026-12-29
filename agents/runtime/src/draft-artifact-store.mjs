@@ -569,16 +569,23 @@ export class AgentDraftStore extends DurableObject {
     const reviewBytes = new TextEncoder().encode(ledgerJson + reviewRecordJson + readinessJson).byteLength;
     if (reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) return { recorded: false, reason: "evidence_review_too_large" };
 
-    const updated = this.ctx.storage.sql.exec(
-      "UPDATE draft_artifacts SET ledger_json = ?, review_record_json = ?, evidence_readiness_json = ?, version = version + 1, updated_at = ? " +
-      "WHERE id = ? AND version = ? AND status = 'pending_human_review' RETURNING *",
-      ledgerJson, reviewRecordJson, readinessJson, new Date().toISOString(), id, expectedVersion
-    ).toArray();
-    if (updated.length !== 1) return { recorded: false, reason: "version_conflict" };
+    const commit = this.ctx.storage.transactionSync(() => {
+      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      if (!control) return { recorded: false, reason: "runtime_control_unavailable" };
+      if (control.paused === 1) return { recorded: false, reason: "runtime_paused" };
+      const updated = this.ctx.storage.sql.exec(
+        "UPDATE draft_artifacts SET ledger_json = ?, review_record_json = ?, evidence_readiness_json = ?, version = version + 1, updated_at = ? " +
+        "WHERE id = ? AND version = ? AND status = 'pending_human_review' RETURNING *",
+        ledgerJson, reviewRecordJson, readinessJson, new Date().toISOString(), id, expectedVersion
+      ).toArray();
+      if (updated.length !== 1) return { recorded: false, reason: "version_conflict" };
+      return { recorded: true, artifact: safeArtifact(updated[0]) };
+    });
+    if (commit.recorded !== true) return commit;
     return {
       recorded: true,
       owner_release_review_eligible: readiness.status === "eligible_for_owner_release_review",
-      artifact: safeArtifact(updated[0]),
+      artifact: commit.artifact,
       readiness: persistedReadiness
     };
   }
