@@ -159,6 +159,17 @@ async function stateStoreRequest(env, path, method = "GET", body, signal) {
     return { ok: false, status: 503, body: { ok: false, error: "state_store_unavailable" } };
   }
 }
+async function authoringControlSnapshot(env) {
+  const result = await stateStoreRequest(env, "/control");
+  const control = result.body?.control;
+  if (!result.ok || !control || typeof control.paused !== "boolean" ||
+      !Number.isSafeInteger(control.version) || control.version < 0) {
+    return { ok: false, status: 503, error: "state_store_unavailable" };
+  }
+  if (control.paused) return { ok: false, status: 503, error: "runtime_paused" };
+  return { ok: true, version: control.version };
+}
+
 async function handleOperatorControl(request, env, url, operatorControlAction) {
   if (request.method !== "GET" && request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
   if (request.method === "POST" && !sameOrigin(request, true)) return json({ ok: false, error: "same_origin_required" }, 403);
@@ -389,7 +400,11 @@ async function handleReviewerApi(request, env, url) {
     if (!isValidReviewerDraftAuthoringRequest(parsed.value)) {
       return json({ ok: false, error: "draft_authoring_request_invalid" }, 400);
     }
-    const result = await store.reviseDraftForReviewer(authoringId, parsed.value.expected_version, parsed.value.draft, auth.token);
+    const control = await authoringControlSnapshot(env);
+    if (!control.ok) return json({ ok: false, error: control.error, publication_authorized: false }, control.status);
+    const result = await store.reviseDraftForReviewer(
+      authoringId, parsed.value.expected_version, parsed.value.draft, auth.token, control.version
+    );
     return reviewerResultResponse(result);
   }
 
@@ -402,7 +417,11 @@ async function handleReviewerApi(request, env, url) {
     if (!Number.isSafeInteger(parsed.value.expected_version) || !Array.isArray(parsed.value.decisions)) {
       return json({ ok: false, error: "evidence_review_request_invalid" }, 400);
     }
-    const result = await store.recordReviewerClaimDecisions(evidenceId, parsed.value.expected_version, parsed.value.decisions, auth.token);
+    const control = await authoringControlSnapshot(env);
+    if (!control.ok) return json({ ok: false, error: control.error, publication_authorized: false }, control.status);
+    const result = await store.recordReviewerClaimDecisions(
+      evidenceId, parsed.value.expected_version, parsed.value.decisions, auth.token, control.version
+    );
     return reviewerResultResponse(result);
   }
 
