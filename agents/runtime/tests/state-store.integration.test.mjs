@@ -1559,7 +1559,7 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
   }
 });
 
-test("recovery alarm retries after a transient re-arm failure without losing expired lease recovery", async () => {
+test("recovery alarm preserves committed lease recovery across repeated scheduling failures and platform retry", async () => {
   await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
     const created = await call(stub, "/reserve", task("alarm-rearm-retry"));
     assert.equal(created.status, 201);
@@ -1571,18 +1571,17 @@ test("recovery alarm retries after a transient re-arm failure without losing exp
     const before = await call(stub, "/__test/alarm-state");
     assert.equal(typeof before.body.alarmAt, "number");
 
-    // The recovery transaction runs, but its subsequent alarm re-arm fails once.
-    await call(stub, "/__test/arm-next-alarm-schedule-failure", {});
-    const failedAttempt = await call(stub, "/__test/fail-next-alarm-schedule", { mode: "fire" });
+    // Both the normal post-recovery schedule and the catch-path reconciliation fail.
+    const failedAttempt = await call(stub, "/__test/fail-next-alarm-schedule", { mode: "fire", count: 2 });
     assert.equal(failedAttempt.status, 503);
     assert.equal(failedAttempt.body.error, "alarm_retry_required");
 
     const recovered = await call(stub, "/task?id=" + encodeURIComponent(taskId));
     assert.equal(recovered.status, 200);
     assert.equal(recovered.body.task.state, "queued",
-      "the expired lease recovery transaction must remain committed despite re-arm failure");
+      "the expired lease recovery transaction must remain committed despite repeated alarm storage failures");
 
-    // Simulate the platform retrying the alarm handler after the propagated failure.
+    // The next platform retry must be idempotent and reconcile the now-empty lease set.
     const retry = await call(stub, "/__test/fire-alarm", {});
     assert.equal(retry.status, 200);
     assert.equal(retry.body.alarmAt, null,
