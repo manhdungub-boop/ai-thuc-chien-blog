@@ -42,8 +42,8 @@ export class TestAgentStateStore extends AgentStateStore {
     const originalDeleteAlarm = this.ctx.storage.deleteAlarm.bind(this.ctx.storage);
     this.ctx.storage.deleteAlarm = async (...args) => {
       const gate = this.alarmDeleteGate;
-      if (gate) {
-        this.alarmDeleteGate = null;
+      if (gate && !gate.entered) {
+        gate.entered = true;
         gate.enteredResolve();
         await gate.releasePromise;
       }
@@ -419,7 +419,7 @@ export class TestAgentStateStore extends AgentStateStore {
         let releaseResolve;
         const enteredPromise = new Promise((resolve) => { enteredResolve = resolve; });
         const releasePromise = new Promise((resolve) => { releaseResolve = resolve; });
-        this.alarmDeleteGate = { enteredPromise, enteredResolve, releasePromise, releaseResolve };
+        this.alarmDeleteGate = { enteredPromise, enteredResolve, releasePromise, releaseResolve, entered: false };
         return jsonResponse({ ok: true });
       }
       if (url.pathname === "/__test/wait-alarm-delete-gate" && request.method === "POST") {
@@ -432,6 +432,7 @@ export class TestAgentStateStore extends AgentStateStore {
         const gate = this.alarmDeleteGate;
         if (!gate) return jsonResponse({ ok: false, error: "alarm_delete_gate_not_armed" }, 409);
         gate.releaseResolve();
+        this.alarmDeleteGate = null;
         return jsonResponse({ ok: true });
       }
       if (url.pathname === "/__test/alarm-state" && request.method === "GET") {
