@@ -190,6 +190,32 @@ test("bounds a State Store replay response whose body never completes", async ()
   assert.equal(receivedSignal.aborted, true);
 });
 
+test("fails closed when cancellation of a stalled replay body rejects", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let receivedSignal;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    replayConsumeTimeoutMs: 10,
+    setTimeoutImpl: (callback) => {
+      queueMicrotask(() => queueMicrotask(() => queueMicrotask(callback)));
+      return 1;
+    },
+    clearTimeoutImpl: () => {},
+    callStateStoreImpl: async (_env, _operation, _input, options) => {
+      receivedSignal = options.signal;
+      const stream = new ReadableStream({
+        start(controller) { controller.enqueue(new TextEncoder().encode('{"ok":true,')); },
+        cancel() { throw new Error("cancel_rejected"); },
+      });
+      return new Response(stream, { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_unavailable" });
+  assert.equal(receivedSignal.aborted, true);
+});
+
 test("does not contact State Store when JWT verification fails", async () => {
   const { token, fetchImpl } = await makeFixture();
   let called = false;
