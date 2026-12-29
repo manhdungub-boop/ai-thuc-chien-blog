@@ -618,9 +618,10 @@ describe("AgentDraftStore Durable Object", () => {
       new TextEncoder().encode(JSON.stringify(persisted.evidence_review.ledger)).byteLength +
       new TextEncoder().encode(JSON.stringify(persisted.evidence_review.review_record)).byteLength +
       new TextEncoder().encode(JSON.stringify(persisted.evidence_review.readiness)).byteLength;
-    expect(new TextEncoder().encode(JSON.stringify(persisted.evidence_review.readiness)).byteLength)
-      .toBeLessThanOrEqual(8 * 1024);
-    expect(persistedBytes).toBeLessThanOrEqual(48 * 1024);
+    expect(
+      new TextEncoder().encode(JSON.stringify(persisted.evidence_review.readiness)).byteLength <= 8 * 1024
+    ).toBe(true);
+    expect(persistedBytes <= 48 * 1024).toBe(true);
     expect(await store.listOwnerReleaseReviews()).toHaveLength(0);
   });
 
