@@ -423,6 +423,34 @@ jobs:
           console.log('PASS: fault suite deploys only to a separate, disabled, paused Worker with one SQLite test namespace and mandatory one-run secret removal and public-URL disablement; Preview and Production are not deployment targets.');
           NODE
 
+      - name: Verify Preview deployment is owner-gated and Free-only
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          const workflow = await readFile('.github/workflows/agent-runtime-preview-deploy.yml', 'utf8');
+          const start = workflow.indexOf('  deploy-preview:');
+          assert.notEqual(start, -1, 'Preview deploy job must exist');
+          const deploy = workflow.slice(start);
+          assert.match(deploy, /github\.actor_id == '342528485'/,
+            'only the repository owner may deploy the dedicated Preview Worker');
+          assert.match(deploy, /github\.event_name == 'workflow_dispatch'/,
+            'Preview deployment must remain manual-only');
+          assert.match(deploy, /inputs\.confirm_preview_deploy == true/,
+            'deployment requires explicit confirmation');
+          assert.match(deploy, /inputs\.confirm_free_workers_plan == true/,
+            'deployment requires explicit Free-plan confirmation');
+          assert.match(deploy, /CLOUDFLARE_BILLING_READ_API_TOKEN/,
+            'Billing Read verification is mandatory before resource creation');
+          assert.match(deploy, /CLOUDFLARE_AGENT_PREVIEW_API_TOKEN/,
+            'only the scoped Preview deployment credential may deploy');
+          assert.match(deploy, /wrangler@4\.166\.0 deploy --config wrangler\.preview\.jsonc/,
+            'deployment target must be the dedicated Preview config');
+          assert.doesNotMatch(deploy, /--env production|--env prod|wrangler[^\n]*wrangler\.jsonc/,
+            'Production configuration must never be a deployment target');
+          console.log('PASS: Preview deployment requires owner identity, manual confirmation, Free-plan verification, and the dedicated Preview config.');
+          NODE
+
       - name: Verify OIDC operator workflow is manual and pause-only
         run: |
           node --input-type=module <<'NODE'
