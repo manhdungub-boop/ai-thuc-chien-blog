@@ -68,6 +68,35 @@ describe("AgentDraftStore Durable Object", () => {
     expect(await store.getDraft("agent-late-0001")).toBeNull();
   });
 
+  it("serializes concurrent draft admission and emergency Pause without a post-Pause commit", async () => {
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: true, paused: false, version: 1 });
+
+    const [created, paused] = await Promise.all([
+      store.createDraftFromAgent("agent-concurrent-pause-0001", validDraft(), [], 1),
+      store.setRuntimePaused(true, 2)
+    ]);
+
+    expect(paused).toMatchObject({ updated: true, paused: true, version: 2 });
+    if (created.accepted) {
+      // If the create transaction linearized first, that draft predates Pause.
+      expect(created.duplicate).toBe(false);
+      expect(await store.getDraft("agent-concurrent-pause-0001")).not.toBeNull();
+    } else {
+      expect(created).toEqual({ accepted: false, reason: "runtime_paused" });
+      expect(await store.getDraft("agent-concurrent-pause-0001")).toBeNull();
+    }
+
+    // Once Pause has committed, no later call with either the old or current
+    // version may create an agent draft until an explicit newer Resume.
+    expect(await store.createDraftFromAgent("agent-after-concurrent-pause-0002", validDraft(), [], 1))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.createDraftFromAgent("agent-after-concurrent-pause-0003", validDraft(), [], 2))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
+  });
+
   it("keeps the durable Draft Store Pause fence across a runtime restart", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-draft-pause-restart-"));
     let first;
