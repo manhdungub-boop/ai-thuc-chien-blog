@@ -323,7 +323,7 @@ describe("AgentDraftStore Durable Object", () => {
     expect(compacted.evidence_summary.insufficient_count).toBe(1);
     expect(compacted.evidence_summary).not.toHaveProperty("contradicting_evidence");
     expect(compacted.evidence_summary).not.toHaveProperty("insufficient_evidence");
-    expect(compacted.article_quality.issues).toEqual([{ code: "unsafe_markup" }]);
+    expect(compacted.article_quality.issue_codes).toEqual(["unsafe_markup"]);
     expect(compacted).not.toHaveProperty("arbitrary_nested_payload");
     expect(JSON.stringify(compacted)).not.toContain(note);
     expect(compacted.issues[0].code).toBe("claim_not_supported");
