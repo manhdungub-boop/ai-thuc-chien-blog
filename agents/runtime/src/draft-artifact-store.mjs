@@ -641,8 +641,12 @@ export class AgentDraftStore extends DurableObject {
 
     const persistedReadiness = compactEvidenceReadinessDiagnostics(readiness);
     const readinessJson = JSON.stringify(persistedReadiness);
+    const readinessBytes = new TextEncoder().encode(readinessJson).byteLength;
     const reviewBytes = new TextEncoder().encode(ledgerJson + reviewRecordJson + readinessJson).byteLength;
-    if (reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) return { recorded: false, reason: "evidence_review_too_large" };
+    if (readinessBytes > MAX_EVIDENCE_READINESS_BYTES ||
+        reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) {
+      return { recorded: false, reason: "evidence_review_too_large" };
+    }
 
     const updated = this.ctx.storage.sql.exec(
       "UPDATE draft_artifacts SET ledger_json = ?, review_record_json = ?, evidence_readiness_json = ?, version = version + 1, updated_at = ? " +
