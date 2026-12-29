@@ -856,6 +856,41 @@ test("emergency Pause fences an unpaused Draft Store whose local version is ahea
   assert.deepEqual(runtime.draftControl, { paused: true, version: 10 });
 });
 
+test("Pause reconciles Draft Store after State Store commits but the response is lost", async () => {
+  let control = { paused: false, version: 4 };
+  let pauseCommitted = false;
+  const runtime = bridgeEnv({
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        control = { paused: true, version: 5 };
+        pauseCommitted = true;
+        // Simulate a network failure after the authoritative transaction committed.
+        throw new Error("simulated_lost_pause_response");
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/pause", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "recover lost Pause response" }),
+  }), runtime.env);
+  const body = await response.json();
+
+  assert.equal(pauseCommitted, true);
+  assert.equal(response.status, 503, "an ambiguous mutation response must not be reported as ordinary success");
+  assert.equal(body.error, "control_unavailable");
+  assert.deepEqual(control, { paused: true, version: 5 },
+    "the authoritative State Store commit remains paused");
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 5 },
+    "the catch-path reconciliation must close the authoring latch at the committed version");
+});
+
 test("emergency Pause reaches the State Store even when the Draft Store binding is unavailable", async () => {
   let pauseReached = false;
   const runtime = bridgeEnv({
