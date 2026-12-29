@@ -21,6 +21,35 @@ function validDraft() {
     copyright_notice: "© DUNG - AI. Bản quyền nội dung thuộc về tác giả; các nguồn tham khảo được ghi nhận riêng."
   };
 }
+
+const REVIEWER_AUTH_BINDINGS = {
+  AGENT_REVIEWER_AUTH_ENABLED: "true",
+  GOOGLE_REVIEWER_CLIENT_ID: "test-reviewer-client-id-12345678901234567890",
+  GOOGLE_REVIEWER_CLIENT_SECRET: "test-reviewer-client-secret-12345678901234567890",
+  GOOGLE_REVIEWER_REDIRECT_URI: "https://ai-thuc-chien-agent-runtime-preview.manhdungub.workers.dev/auth/google/callback",
+  GOOGLE_REVIEWER_ALLOWED_EMAILS: "reviewer@gmail.com",
+  GOOGLE_REVIEWER_STATE_SECRET: "isolated-test-state-secret-12345678901234567890",
+  GOOGLE_REVIEWER_SESSION_SECRET: "isolated-test-session-secret-12345678901234567890"
+};
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function makeSignedReviewerSession(payload) {
+  const encoded = base64url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(REVIEWER_AUTH_BINDINGS.GOOGLE_REVIEWER_SESSION_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(encoded));
+  return encoded + "." + base64url(new Uint8Array(signature));
+}
 describe("AgentDraftStore Durable Object", () => {
   let store; let runtime; let testIndex = 0;
   beforeEach(async () => {
@@ -305,19 +334,57 @@ describe("AgentDraftStore Durable Object", () => {
         insufficient_evidence: [{ claim_id: "claim-2", source_url: sources[1].url, reviewer_note: note }]
       },
       issues: [{ code: "claim_not_supported", detail: note }],
-      unreviewed_quantitative_claim_candidates: []
+      unreviewed_quantitative_claim_candidates: [],
+      article_quality: {
+        ok: false, status: "needs_revision",
+        metrics: { word_count: 700, section_count: 4, source_count: 3 },
+        issues: [{ code: "unsafe_markup", detail: "x".repeat(100_000) }],
+        arbitrary_nested_payload: "x".repeat(100_000)
+      },
+      arbitrary_nested_payload: { padding: "x".repeat(100_000) }
     });
     expect(compacted.status).toBe("article_claim_evidence_not_ready");
     expect(compacted.publication_authorized).toBe(false);
     expect(compacted.evidence_summary.evidence_decision_counts).toEqual({ supports: 2, contradicts: 1, insufficient: 1 });
-    expect(compacted.evidence_summary.contradicting_evidence).toEqual([
-      { claim_id: "claim-1", source_host: "openai.com" }
-    ]);
-    expect(compacted.evidence_summary.insufficient_evidence).toEqual([
-      { claim_id: "claim-2", source_host: "deepmind.google" }
-    ]);
+    expect(compacted.evidence_summary.insufficient_count).toBe(1);
+    expect(compacted.evidence_summary).not.toHaveProperty("contradicting_evidence");
+    expect(compacted.evidence_summary).not.toHaveProperty("insufficient_evidence");
+    expect(compacted.article_quality.issue_codes).toEqual(["unsafe_markup"]);
+    expect(compacted).not.toHaveProperty("arbitrary_nested_payload");
     expect(JSON.stringify(compacted)).not.toContain(note);
     expect(compacted.issues[0].code).toBe("claim_not_supported");
+    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength <= 8 * 1024).toBe(true);
+  });
+
+  it("keeps readiness within its reserved byte budget while preserving the release status", async () => {
+    const longId = "c".repeat(64);
+    const compacted = compactEvidenceReadinessDiagnostics({
+      ok: false,
+      status: "article_claim_evidence_not_ready",
+      review_status: "human_review_record_verified",
+      claims_assessed: 40,
+      evidence_summary: {
+        evidence_decision_counts: { supports: 0, contradicts: 80, insufficient: 80 },
+        contradiction_count: 80,
+        insufficient_count: 80,
+        claims_with_contradicting_evidence: Array.from({ length: 40 }, () => longId),
+        claims_with_insufficient_evidence: Array.from({ length: 40 }, () => longId)
+      },
+      issues: Array.from({ length: 20 }, () => ({
+        code: "x".repeat(64), claim_id: longId, detection: "y".repeat(64), decision: "z".repeat(32)
+      })),
+      unreviewed_quantitative_claim_candidates: Array.from({ length: 20 }, () => ({
+        code: "x".repeat(64), claim_id: longId, detection: "y".repeat(64), decision: "z".repeat(32)
+      })),
+      publication_authorized: true,
+      content_published: true,
+      social_post_published: true
+    });
+    expect(compacted.status).toBe("article_claim_evidence_not_ready");
+    expect(compacted.publication_authorized).toBe(false);
+    expect(compacted.content_published).toBe(false);
+    expect(compacted.social_post_published).toBe(false);
+    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength <= 8 * 1024).toBe(true);
   });
 
   it("invalidates a persisted evidence ledger when the article draft is revised", async () => {
@@ -471,6 +538,91 @@ describe("AgentDraftStore Durable Object", () => {
     expect(queue).toMatchObject({ authorized: false, reason: "reviewer_auth_not_configured" });
     expect(authoringQueue).toMatchObject({ authorized: false, reason: "reviewer_auth_not_configured" });
     expect(detail).toMatchObject({ authorized: false, reason: "reviewer_auth_not_configured" });
+  });
+
+  it("persists an authenticated evidence review atomically and rejects a concurrent stale write", async () => {
+    await runtime.mf.dispose();
+    runtime = await createLegacyStoresRuntime({ bindings: REVIEWER_AUTH_BINDINGS });
+    store = runtime.drafts.get(runtime.drafts.idFromName("agent-draft-store-authenticated-review"));
+
+    const id = "draft-authenticated-review-01";
+    const draft = validDraft();
+    const claim = "Trí tuệ nhân tạo đang thay đổi cách tổ chức nghiên cứu, phát triển phần mềm và tự động hóa quy trình.";
+    draft.claims = [{
+      claim_id: "claim-authenticated-01",
+      claim,
+      evidence_urls: [sources[0].url, sources[1].url],
+      citation_indices: [1, 2]
+    }];
+    const retrievedEvidence = [
+      {
+        source: "OpenAI News", title: "Evidence storage", url: sources[0].url,
+        retrieved_at: "2026-11-19T00:00:00.000Z", status: "source_retrieved_not_fact_checked",
+        excerpt: "This retrieved excerpt discusses artificial intelligence in research and software workflows, including practical automation, organizational change, evaluation, and operational safeguards."
+      },
+      {
+        source: "Google DeepMind", title: "AI research workflow", url: sources[1].url,
+        retrieved_at: "2026-11-19T00:00:00.000Z", status: "source_retrieved_not_fact_checked",
+        excerpt: "This second retrieved excerpt discusses artificial intelligence research workflows, software development practices, automation, evaluation methods, and the limitations of deployed systems."
+      }
+    ];
+    const created = await store.createDraft(id, draft, retrievedEvidence);
+    expect(created.accepted).toBe(true);
+    const storedLedger = await store.storeEvidenceLedger(id, created.artifact.version);
+    expect(storedLedger.stored).toBe(true);
+    const ledger = storedLedger.artifact.evidence_review.ledger;
+    const now = Date.now();
+    const reviewerRef = "google:test-reviewer-001";
+    const reviewRecord = await recordHumanClaimReview(
+      ledger,
+      ledger.claims.map(item => ({
+        claim_id: item.claim_id,
+        decision: "supported",
+        reviewer_note: "The reviewed source excerpts directly address the exact claim wording.",
+        evidence_reviews: item.sources.map(source => ({
+          source_url: source.url,
+          decision: "supports",
+          reviewer_note: "This retrieved passage supports the exact claim statement under review."
+        }))
+      })),
+      { reviewer_ref: reviewerRef, reviewed_at: new Date(now - 1000).toISOString() },
+      { now }
+    );
+    expect(reviewRecord.ok).toBe(true);
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const reviewerSessionToken = await makeSignedReviewerSession({
+      provider: "google",
+      sub: "test-reviewer-001",
+      email: "reviewer@gmail.com",
+      reviewer_ref: reviewerRef,
+      iat: nowSeconds,
+      exp: nowSeconds + 300
+    });
+    const attempts = await Promise.all([
+      store.recordEvidenceReview(id, storedLedger.artifact.version, ledger, reviewRecord, reviewerSessionToken),
+      store.recordEvidenceReview(id, storedLedger.artifact.version, ledger, reviewRecord, reviewerSessionToken)
+    ]);
+    expect(attempts.filter(result => result.recorded === true)).toHaveLength(1);
+    expect(attempts.filter(result => result.reason === "version_conflict")).toHaveLength(1);
+
+    const persisted = await store.getDraft(id);
+    expect(persisted.version).toBe(storedLedger.artifact.version + 1);
+    expect(persisted.evidence_review.review_record.status)
+      .toBe("human_review_recorded_pending_release_gates");
+    expect(persisted.evidence_review.readiness).toBeTruthy();
+    expect(persisted.evidence_review.readiness.publication_authorized).toBe(false);
+    expect(persisted.evidence_review.readiness.content_published).toBe(false);
+    expect(persisted.evidence_review.readiness.social_post_published).toBe(false);
+    const persistedBytes =
+      new TextEncoder().encode(JSON.stringify(persisted.evidence_review.ledger)).byteLength +
+      new TextEncoder().encode(JSON.stringify(persisted.evidence_review.review_record)).byteLength +
+      new TextEncoder().encode(JSON.stringify(persisted.evidence_review.readiness)).byteLength;
+    expect(
+      new TextEncoder().encode(JSON.stringify(persisted.evidence_review.readiness)).byteLength <= 8 * 1024
+    ).toBe(true);
+    expect(persistedBytes <= 48 * 1024).toBe(true);
+    expect(await store.listOwnerReleaseReviews()).toHaveLength(0);
   });
 
   it("returns bounded queue metadata and retrieves full content by ID", async () => {
