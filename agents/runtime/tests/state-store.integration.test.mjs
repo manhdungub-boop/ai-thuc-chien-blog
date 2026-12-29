@@ -905,6 +905,62 @@ test("one-shot OIDC cleanup Pause bypasses an exhausted actor rate limit without
   });
 });
 
+test("Resume compensation bypasses only the exhausted operator rate limit and is version fenced", async () => {
+  await withRuntime({}, async ({ stub }) => {
+    const actor = "resume-operator";
+    for (let index = 0; index < 9; index += 1) {
+      const paused = await call(stub, "/control/pause", {
+        actor, requestId: crypto.randomUUID(), reason: "resume compensation warmup",
+      });
+      assert.equal(paused.status, 200);
+    }
+    const beforeResume = await call(stub, "/control");
+    const resumed = await call(stub, "/control/resume", {
+      actor,
+      requestId: crypto.randomUUID(),
+      reason: "operator resume",
+      expectedVersion: beforeResume.body.control.version,
+    });
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.body.control.paused, false);
+
+    const stale = await call(stub, "/control/compensate-resume", {
+      actor: "runtime-compensation",
+      requestId: crypto.randomUUID(),
+      reason: "compensate_resume_after_draft_store_sync_failure",
+      expectedVersion: resumed.body.control.version - 1,
+      internalCompensation: true,
+    });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.error, "runtime_control_version_conflict");
+
+    const compensated = await call(stub, "/control/compensate-resume", {
+      actor: "runtime-compensation",
+      requestId: crypto.randomUUID(),
+      reason: "compensate_resume_after_draft_store_sync_failure",
+      expectedVersion: resumed.body.control.version,
+      internalCompensation: true,
+    });
+    assert.equal(compensated.status, 200, "compensation must not consume the exhausted operator quota");
+    assert.equal(compensated.body.control.paused, true);
+    assert.equal(compensated.body.control.version, resumed.body.control.version + 1);
+
+    const forged = await call(stub, "/control/pause", {
+      actor: "runtime-compensation",
+      requestId: crypto.randomUUID(),
+      reason: "compensate_resume_after_draft_store_sync_failure",
+      expectedVersion: compensated.body.control.version,
+      internalCompensation: true,
+    });
+    assert.equal(forged.status, 400, "the compensation marker is accepted only on its dedicated internal route");
+
+    const ordinaryPause = await call(stub, "/control/pause", {
+      actor, requestId: crypto.randomUUID(), reason: "ordinary operator pause",
+    });
+    assert.equal(ordinaryPause.status, 429, "ordinary operator actions remain rate limited");
+  });
+});
+
 test("concurrent paused admission and claim attempts remain fail-closed", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-pause-race-"));
   let active;
