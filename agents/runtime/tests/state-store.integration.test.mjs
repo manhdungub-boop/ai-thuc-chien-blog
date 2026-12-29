@@ -1559,6 +1559,32 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
   }
 });
 
+test("concurrent recovery alarm invocations recover one expired lease exactly once", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const created = await call(stub, "/reserve", task("concurrent-alarm-recovery"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+    await call(stub, "/__test/expire-lease", { taskId });
+
+    const [first, second] = await Promise.all([
+      call(stub, "/__test/fire-alarm", {}),
+      call(stub, "/__test/fire-alarm", {}),
+    ]);
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+
+    const recovered = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.task.state, "queued");
+    assert.equal(recovered.body.task.leaseExpiresAt, null);
+    const alarm = await call(stub, "/__test/alarm-state");
+    assert.equal(alarm.body.alarmAt, null,
+      "concurrent idempotent recovery must not leave an unnecessary alarm after the only lease is recovered");
+  });
+});
+
 test("recovery alarm preserves committed lease recovery across repeated scheduling failures and platform retry", async () => {
   await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
     const created = await call(stub, "/reserve", task("alarm-rearm-retry"));
