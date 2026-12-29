@@ -1589,7 +1589,8 @@ test("recovery alarm retries after a transient re-arm failure without losing exp
       "retry must reconcile an empty running-lease set without re-arming unnecessary alarms");
     const finalTask = await call(stub, "/task?id=" + encodeURIComponent(taskId));
     assert.equal(finalTask.body.task.state, "queued");
-    assert.equal(finalTask.body.task.leaseOwner, null);
+    assert.equal(finalTask.body.task.leaseExpiresAt, null,
+      "the recovered task must not retain an active lease");
   });
 });
 
