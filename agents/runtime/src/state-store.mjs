@@ -127,7 +127,7 @@ function parseControlJson(text) {
       const value = Number(match[0]);
       if (!Number.isSafeInteger(value) || value < 0) throw new Error("control_json_invalid");
       result[key] = value;
-    } else if (key === "internalCleanup") {
+    } else if (key === "internalCleanup" || key === "internalCompensation") {
       if (text.slice(index, index + 4) !== "true") throw new Error("control_json_invalid");
       index += 4;
       const delimiter = text[index];
