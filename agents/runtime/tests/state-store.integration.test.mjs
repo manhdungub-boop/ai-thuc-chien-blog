@@ -1559,6 +1559,37 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
   }
 });
 
+test("alarm cleanup cannot delete a newly claimed lease recovery alarm", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const first = await call(stub, "/reserve", task("alarm-delete-race-first"));
+    const second = await call(stub, "/reserve", task("alarm-delete-race-second"));
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 201);
+    const firstTaskId = first.body.task.taskId;
+    const secondTaskId = second.body.task.taskId;
+    assert.equal((await call(stub, "/claim", { taskId: firstTaskId })).status, 200);
+    await call(stub, "/__test/expire-lease", { taskId: firstTaskId });
+
+    assert.equal((await call(stub, "/__test/arm-alarm-delete-gate", {})).status, 200);
+    const alarmInFlight = call(stub, "/__test/fire-alarm", {});
+    assert.equal((await call(stub, "/__test/wait-alarm-delete-gate", {})).status, 200,
+      "the recovery handler must reach its stale no-running-lease alarm deletion");
+
+    const secondClaim = await call(stub, "/claim", { taskId: secondTaskId });
+    assert.equal(secondClaim.status, 200);
+    assert.equal(typeof (await call(stub, "/__test/alarm-state")).body.alarmAt, "number",
+      "a new running lease must have a recovery alarm before the stale delete is released");
+
+    assert.equal((await call(stub, "/__test/release-alarm-delete-gate", {})).status, 200);
+    const alarmResult = await alarmInFlight;
+    assert.equal(alarmResult.status, 200);
+    const secondTask = await call(stub, "/task?id=" + encodeURIComponent(secondTaskId));
+    assert.equal(secondTask.body.task.state, "running");
+    assert.equal(typeof (await call(stub, "/__test/alarm-state")).body.alarmAt, "number",
+      "stale alarm cleanup must reconcile and preserve the alarm for the concurrently claimed lease");
+  });
+});
+
 test("concurrent recovery alarm invocations recover one expired lease exactly once", async () => {
   await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
     const created = await call(stub, "/reserve", task("concurrent-alarm-recovery"));
