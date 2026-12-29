@@ -1559,6 +1559,40 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
   }
 });
 
+test("recovery alarm retries after a transient re-arm failure without losing expired lease recovery", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const created = await call(stub, "/reserve", task("alarm-rearm-retry"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+
+    await call(stub, "/__test/expire-lease", { taskId });
+    const before = await call(stub, "/__test/alarm-state");
+    assert.equal(typeof before.body.alarmAt, "number");
+
+    // The recovery transaction runs, but its subsequent alarm re-arm fails once.
+    await call(stub, "/__test/arm-next-alarm-schedule-failure", {});
+    const failedAttempt = await call(stub, "/__test/fail-next-alarm-schedule", { mode: "fire" });
+    assert.equal(failedAttempt.status, 503);
+    assert.equal(failedAttempt.body.error, "alarm_retry_required");
+
+    const recovered = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.task.state, "queued",
+      "the expired lease recovery transaction must remain committed despite re-arm failure");
+
+    // Simulate the platform retrying the alarm handler after the propagated failure.
+    const retry = await call(stub, "/__test/fire-alarm", {});
+    assert.equal(retry.status, 200);
+    assert.equal(retry.body.alarmAt, null,
+      "retry must reconcile an empty running-lease set without re-arming unnecessary alarms");
+    const finalTask = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(finalTask.body.task.state, "queued");
+    assert.equal(finalTask.body.task.leaseOwner, null);
+  });
+});
+
 test("durable Pause survives restart and a stale recovery alarm cannot re-arm or revive work", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-paused-alarm-restart-"));
   let first;
