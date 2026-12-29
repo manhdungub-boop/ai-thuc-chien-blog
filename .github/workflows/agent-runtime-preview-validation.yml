@@ -857,7 +857,9 @@ jobs:
 
           // Use one valid token for exactly one allowlisted read-only review.
           const token = await getOidcToken(process.env.OIDC_AUDIENCE);
-          const first = await invokeRun(token, 'oidc-preview-e2e:task-' + runKey, 25000);
+          // End-to-end bound covers up to 10s GitHub JWKS fetches, 5s replay consumption,
+          // the 14s protected run window, persistence verification, and bounded Pause cleanup.
+          const first = await invokeRun(token, 'oidc-preview-e2e:task-' + runKey, 60000);
           const result = first.result;
           const item = result?.items?.[0];
           if (!first.response.ok || result?.ok !== true || result?.summary?.total !== 1 ||

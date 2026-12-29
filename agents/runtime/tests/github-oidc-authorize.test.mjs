@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authorizeGitHubActionsOperator } from "../src/github-oidc-authorize.mjs";
+import { authorizeGitHubActionsOperator, readReplayResponse } from "../src/github-oidc-authorize.mjs";
 
 const now = 1_800_000_000;
 const expected = Object.freeze({
@@ -88,8 +88,8 @@ test("authorizes only after the State Store atomically consumes the verified jti
     nowSeconds: now,
     fetchImpl,
     env: { marker: "preview" },
-    callStateStoreImpl: async (env, operation, input) => {
-      calls.push({ env, operation, input });
+    callStateStoreImpl: async (env, operation, input, options) => {
+      calls.push({ env, operation, input, options });
       return jsonResponse({ ok: true, consumed: true });
     },
   });
@@ -101,6 +101,7 @@ test("authorizes only after the State Store atomically consumes the verified jti
     env: { marker: "preview" },
     operation: "oidcReplayConsume",
     input: { jti: claims.jti, expiresAt: String(claims.exp) },
+    options: { timeoutMs: 5_000 },
   }]);
 });
 
@@ -154,4 +155,43 @@ test("does not contact State Store when JWT verification fails", async () => {
   });
   assert.equal(result.ok, false);
   assert.equal(called, false);
+});
+
+test("fails closed when bounded replay consumption times out and preserves the one-shot timeout contract", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let observedOptions = null;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    callStateStoreImpl: async (_env, operation, input, options) => {
+      assert.equal(operation, "oidcReplayConsume");
+      assert.equal(input.jti, "authorize-test-jti-0001");
+      observedOptions = options;
+      const error = new Error("state_store_request_timeout");
+      error.code = "state_store_request_timeout";
+      throw error;
+    },
+  });
+
+  assert.deepEqual(observedOptions, { timeoutMs: 5_000 });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_unavailable" });
+});
+
+
+test("bounds a stalled OIDC replay response body read and cancels its reader", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull() {},
+    cancel() { cancelled = true; },
+  });
+  const response = new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+  const replay = await readReplayResponse(response, Date.now() + 25);
+
+  assert.equal(replay, null);
+  assert.equal(cancelled, true);
 });

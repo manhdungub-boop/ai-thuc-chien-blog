@@ -905,6 +905,62 @@ test("one-shot OIDC cleanup Pause bypasses an exhausted actor rate limit without
   });
 });
 
+test("Resume compensation bypasses only the exhausted operator rate limit and is version fenced", async () => {
+  await withRuntime({}, async ({ stub }) => {
+    const actor = "resume-operator";
+    for (let index = 0; index < 9; index += 1) {
+      const paused = await call(stub, "/control/pause", {
+        actor, requestId: crypto.randomUUID(), reason: "resume compensation warmup",
+      });
+      assert.equal(paused.status, 200);
+    }
+    const beforeResume = await call(stub, "/control");
+    const resumed = await call(stub, "/control/resume", {
+      actor,
+      requestId: crypto.randomUUID(),
+      reason: "operator resume",
+      expectedVersion: beforeResume.body.control.version,
+    });
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.body.control.paused, false);
+
+    const stale = await call(stub, "/control/compensate-resume", {
+      actor: "runtime-compensation",
+      requestId: crypto.randomUUID(),
+      reason: "compensate_resume_after_draft_store_sync_failure",
+      expectedVersion: resumed.body.control.version - 1,
+      internalCompensation: true,
+    });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.error, "runtime_control_version_conflict");
+
+    const compensated = await call(stub, "/control/compensate-resume", {
+      actor: "runtime-compensation",
+      requestId: crypto.randomUUID(),
+      reason: "compensate_resume_after_draft_store_sync_failure",
+      expectedVersion: resumed.body.control.version,
+      internalCompensation: true,
+    });
+    assert.equal(compensated.status, 200, "compensation must not consume the exhausted operator quota");
+    assert.equal(compensated.body.control.paused, true);
+    assert.equal(compensated.body.control.version, resumed.body.control.version + 1);
+
+    const forged = await call(stub, "/control/pause", {
+      actor: "runtime-compensation",
+      requestId: crypto.randomUUID(),
+      reason: "compensate_resume_after_draft_store_sync_failure",
+      expectedVersion: compensated.body.control.version,
+      internalCompensation: true,
+    });
+    assert.equal(forged.status, 400, "the compensation marker is accepted only on its dedicated internal route");
+
+    const ordinaryPause = await call(stub, "/control/pause", {
+      actor, requestId: crypto.randomUUID(), reason: "ordinary operator pause",
+    });
+    assert.equal(ordinaryPause.status, 429, "ordinary operator actions remain rate limited");
+  });
+});
+
 test("concurrent paused admission and claim attempts remain fail-closed", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-pause-race-"));
   let active;
@@ -1256,6 +1312,53 @@ test("OIDC finish cancels only its request-owned running task and fences the lea
   });
 });
 
+test("OIDC finish cancels its own queued task before a later operator Resume can dispatch it", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const actor = "github-actions:12345";
+    const requestId = crypto.randomUUID();
+    const started = await call(stub, "/control/oidc-run/start", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0, startDeadlineAt: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(started.status, 200);
+    const owned = await call(stub, "/reserve", { task: {
+      type: "content.review",
+      idempotencyKey: "oidc-preview-e2e:" + requestId,
+      payload: { articlePath: "articles/demo-article.html" },
+    } });
+    assert.equal(owned.status, 201);
+    const unrelated = await call(stub, "/reserve", task("unrelated-queued-after-oidc"));
+    assert.equal(unrelated.status, 201);
+
+    const finished = await call(stub, "/control/oidc-run/finish", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.body.control.paused, true);
+
+    const ownedAfterFinish = await call(stub, "/task?id=" + encodeURIComponent(owned.body.task.taskId));
+    const unrelatedAfterFinish = await call(stub, "/task?id=" + encodeURIComponent(unrelated.body.task.taskId));
+    assert.equal(ownedAfterFinish.body.task.state, "cancelled",
+      "normal one-shot cleanup must atomically cancel its reserved-but-unclaimed task");
+    assert.equal(unrelatedAfterFinish.body.task.state, "queued",
+      "cleanup must not cancel an unrelated queued task");
+    assert.equal((await call(stub, "/claim", { taskId: owned.body.task.taskId })).status, 503,
+      "the interrupted one-shot task must remain unclaimable");
+
+    const resumed = await resumeWithCurrentVersion(stub, {
+      actor: "operator-after-oidc",
+      requestId: crypto.randomUUID(),
+      reason: "resume after interrupted one-shot",
+    });
+    assert.equal(resumed.status, 200);
+    assert.equal((await call(stub, "/claim", { taskId: owned.body.task.taskId })).status, 409,
+      "operator Resume must never dispatch the cancelled one-shot task");
+    assert.equal((await call(stub, "/claim", { taskId: unrelated.body.task.taskId })).status, 200,
+      "unrelated queued work remains available after operator Resume");
+  });
+});
+
 test("OIDC finish cancels its queued task when an operator Pause wins before claim", async () => {
   await withRuntime({ resumeControl: false }, async ({ stub }) => {
     const actor = "github-actions:12345";
@@ -1552,6 +1655,219 @@ test("running lease and recovery alarm survive a Durable Object runtime restart"
     assert.equal(restored.body.task.leaseGeneration, claimed.body.lease.generation);
     assert.equal(afterControl.body.control.paused, false,
       "durable operator control state must persist across runtime restart");
+  } finally {
+    if (first) await first.mf.dispose();
+    if (second) await second.mf.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("alarm cleanup cannot delete a newly claimed lease recovery alarm", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const first = await call(stub, "/reserve", task("alarm-delete-race-first"));
+    const second = await call(stub, "/reserve", task("alarm-delete-race-second"));
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 201);
+    const firstTaskId = first.body.task.taskId;
+    const secondTaskId = second.body.task.taskId;
+    assert.equal((await call(stub, "/claim", { taskId: firstTaskId })).status, 200);
+    await call(stub, "/__test/expire-lease", { taskId: firstTaskId });
+
+    assert.equal((await call(stub, "/__test/arm-alarm-delete-gate", {})).status, 200);
+    const alarmInFlight = call(stub, "/__test/fire-alarm", {});
+    assert.equal((await call(stub, "/__test/wait-alarm-delete-gate", {})).status, 200,
+      "the recovery handler must reach its stale no-running-lease alarm deletion");
+
+    const secondClaim = await call(stub, "/claim", { taskId: secondTaskId });
+    assert.equal(secondClaim.status, 200);
+    assert.equal(typeof (await call(stub, "/__test/alarm-state")).body.alarmAt, "number",
+      "a new running lease must have a recovery alarm before the stale delete is released");
+
+    assert.equal((await call(stub, "/__test/release-alarm-delete-gate", {})).status, 200);
+    const alarmResult = await alarmInFlight;
+    assert.equal(alarmResult.status, 200);
+    const secondTask = await call(stub, "/task?id=" + encodeURIComponent(secondTaskId));
+    assert.equal(secondTask.body.task.state, "running");
+    assert.equal(typeof (await call(stub, "/__test/alarm-state")).body.alarmAt, "number",
+      "stale alarm cleanup must reconcile and preserve the alarm for the concurrently claimed lease");
+  });
+});
+
+test("concurrent recovery alarm invocations recover one expired lease exactly once", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const created = await call(stub, "/reserve", task("concurrent-alarm-recovery"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+    await call(stub, "/__test/expire-lease", { taskId });
+
+    const [first, second] = await Promise.all([
+      call(stub, "/__test/fire-alarm", {}),
+      call(stub, "/__test/fire-alarm", {}),
+    ]);
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+
+    const recovered = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.task.state, "queued");
+    assert.equal(recovered.body.task.leaseExpiresAt, null);
+    const alarm = await call(stub, "/__test/alarm-state");
+    assert.equal(alarm.body.alarmAt, null,
+      "concurrent idempotent recovery must not leave an unnecessary alarm after the only lease is recovered");
+  });
+});
+
+test("recovery alarm preserves committed lease recovery across repeated scheduling failures and platform retry", async () => {
+  await withRuntime({ recoveryAlarmEnabled: "true" }, async ({ stub }) => {
+    const created = await call(stub, "/reserve", task("alarm-rearm-retry"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+
+    await call(stub, "/__test/expire-lease", { taskId });
+    const before = await call(stub, "/__test/alarm-state");
+    assert.equal(typeof before.body.alarmAt, "number");
+
+    // Both the normal post-recovery schedule and the catch-path reconciliation fail.
+    const failedAttempt = await call(stub, "/__test/fail-next-alarm-schedule", { mode: "fire", count: 2 });
+    assert.equal(failedAttempt.status, 503);
+    assert.equal(failedAttempt.body.error, "alarm_retry_required");
+
+    const recovered = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.task.state, "queued",
+      "the expired lease recovery transaction must remain committed despite repeated alarm storage failures");
+
+    // The next platform retry must be idempotent and reconcile the now-empty lease set.
+    const retry = await call(stub, "/__test/fire-alarm", {});
+    assert.equal(retry.status, 200);
+    assert.equal(retry.body.alarmAt, null,
+      "retry must reconcile an empty running-lease set without re-arming unnecessary alarms");
+    const finalTask = await call(stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(finalTask.body.task.state, "queued");
+    assert.equal(finalTask.body.task.leaseExpiresAt, null,
+      "the recovered task must not retain an active lease");
+  });
+});
+
+test("durable Pause survives restart and a stale recovery alarm cannot re-arm or revive work", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-paused-alarm-restart-"));
+  let first;
+  let second;
+  try {
+    first = await createRuntime({ persistDir: directory, recoveryAlarmEnabled: "true" });
+    const created = await call(first.stub, "/reserve", task("paused-alarm-restart"));
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    assert.equal((await call(first.stub, "/claim", { taskId })).status, 200);
+    assert.equal(typeof (await call(first.stub, "/__test/alarm-state")).body.alarmAt, "number");
+
+    const paused = await call(first.stub, "/control/pause", {
+      actor: "restart-alarm-operator",
+      requestId: crypto.randomUUID(),
+      reason: "persist emergency pause before restart",
+    });
+    assert.equal(paused.status, 200);
+    assert.equal(paused.body.control.paused, true);
+    assert.equal((await call(first.stub, "/__test/alarm-state")).body.alarmAt, null);
+    assert.equal((await call(first.stub, "/task?id=" + encodeURIComponent(taskId))).body.task.state, "cancelled");
+
+    await first.mf.dispose();
+    first = null;
+
+    second = await createRuntime({ persistDir: directory, recoveryAlarmEnabled: "true", resumeControl: false });
+    const restoredControl = await call(second.stub, "/control");
+    assert.equal(restoredControl.body.control.paused, true);
+    const staleAlarm = await call(second.stub, "/__test/fire-alarm", {});
+    assert.equal(staleAlarm.status, 200);
+    assert.equal(staleAlarm.body.alarmAt, null,
+      "a stale alarm callback after restart must not re-arm while durable Pause is active");
+    assert.equal((await call(second.stub, "/control")).body.control.paused, true);
+    assert.equal((await call(second.stub, "/task?id=" + encodeURIComponent(taskId))).body.task.state, "cancelled",
+      "alarm recovery must never revive work cancelled by Emergency Pause");
+  } finally {
+    if (first) await first.mf.dispose();
+    if (second) await second.mf.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("one-shot OIDC ownership, running task, and durable Pause survive State Store restart", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-do-oidc-restart-"));
+  let first;
+  let second;
+  try {
+    first = await createRuntime({ persistDir: directory, resumeControl: false });
+    const actor = "github-actions:12345";
+    const requestId = crypto.randomUUID();
+    const started = await call(first.stub, "/control/oidc-run/start", {
+      actor,
+      requestId,
+      reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0,
+      startDeadlineAt: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(started.status, 200);
+    assert.equal(started.body.control.paused, false);
+    assert.equal(started.body.control.version, 1);
+
+    const created = await call(first.stub, "/reserve", { task: {
+      type: "content.review",
+      idempotencyKey: "oidc-preview-e2e:" + requestId,
+      payload: { articlePath: "articles/restart-fixture.html" },
+    } });
+    assert.equal(created.status, 201);
+    const taskId = created.body.task.taskId;
+    const claimed = await call(first.stub, "/claim", { taskId });
+    assert.equal(claimed.status, 200);
+    await first.mf.dispose();
+    first = null;
+
+    second = await createRuntime({ persistDir: directory, resumeControl: false });
+    const restoredControl = await call(second.stub, "/control");
+    assert.equal(restoredControl.status, 200);
+    assert.equal(restoredControl.body.control.paused, false);
+    assert.equal(restoredControl.body.control.version, 1);
+
+    const restoredTask = await call(second.stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(restoredTask.status, 200);
+    assert.equal(restoredTask.body.task.state, "running");
+    assert.equal(restoredTask.body.task.leaseGeneration, claimed.body.lease.generation);
+
+    const finished = await call(second.stub, "/control/oidc-run/finish", {
+      actor,
+      requestId,
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.body.control.paused, true);
+    assert.equal(finished.body.control.version, 2);
+
+    const cancelled = await call(second.stub, "/task?id=" + encodeURIComponent(taskId));
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.task.state, "cancelled");
+    const staleHeartbeat = await call(second.stub, "/heartbeat", {
+      taskId,
+      leaseOwner: claimed.body.lease.owner,
+      leaseGeneration: claimed.body.lease.generation,
+    });
+    assert.equal(staleHeartbeat.status, 409);
+
+    const repeatedFinish = await call(second.stub, "/control/oidc-run/finish", {
+      actor,
+      requestId,
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(repeatedFinish.status, 200);
+    assert.equal(repeatedFinish.body.preservedPause, true);
+    const finalControl = await call(second.stub, "/control");
+    assert.equal(finalControl.body.control.paused, true);
+    assert.equal(finalControl.body.control.version, 2);
   } finally {
     if (first) await first.mf.dispose();
     if (second) await second.mf.dispose();

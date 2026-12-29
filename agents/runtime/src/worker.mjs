@@ -8,10 +8,6 @@ import { createReadOnlyAgentManager } from "./read-only-agent-manager.mjs";
 import { createReadOnlyTaskSnapshotAdapter } from "./task-snapshot-adapters.mjs";
 import { createPreviewReadOnlyReaders } from "./preview-read-only-sources.mjs";
 import { currentUtcBudgetDay } from "./utc-budget-day.mjs";
-import { discoverResearchSignals } from "./research-discovery.mjs";
-import { retrieveResearchEvidence } from "./research-evidence.mjs";
-import { buildArticleAuthoringBrief } from "./article-authoring-brief.mjs";
-import { selectProvider } from "./provider-policy.mjs";
 export { AgentStateStore } from "./state-store.mjs";
 export { AgentAIBankCandidateStore } from "./ai-bank-candidate-store.mjs";
 export { AgentDraftStore } from "./draft-artifact-store.mjs";
@@ -236,42 +232,6 @@ function parseControlJson(text) {
     skipWhitespace();
   }
   throw new Error("control_json_invalid");
-}
-
-async function readBoundedJsonRequest(request, maxBytes) {
-  const declared = request.headers.get("content-length");
-  if (declared !== null) {
-    if (!/^(0|[1-9][0-9]*)$/.test(declared)) return { ok: false, status: 400 };
-    if (Number(declared) > maxBytes) return { ok: false, status: 413 };
-  }
-  if (!request.body) return { ok: false, status: 400 };
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        try { await reader.cancel(); } catch {}
-        return { ok: false, status: 413 };
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, status: 400 };
-  } finally {
-    try { reader.releaseLock(); } catch {}
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  try {
-    return { ok: true, value: parseControlJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
-  } catch {
-    return { ok: false, status: 400 };
-  }
 }
 
 async function readBoundedControlJson(request, maxBytes) {
@@ -574,7 +534,10 @@ async function pauseRuntimeControl(env, body) {
 
   let result;
   try {
-    result = await writeStateStore(env, "/control/pause", { ...body, expectedVersion });
+    const pausePath = body.internalCompensation === true
+      ? "/control/compensate-resume"
+      : "/control/pause";
+    result = await writeStateStore(env, pausePath, { ...body, expectedVersion });
   } catch (error) {
     try {
       const current = await readStateStore(env, "/control");
@@ -612,28 +575,133 @@ async function pauseRuntimeControl(env, body) {
   }
   return { ...result, draftStoreSync };
 }
-async function finishOidcRuntimeControl(env, body) {
+function failedDraftStoreControlSync(error) {
+  return {
+    ok: false,
+    error: "draft_store_control_sync_failed",
+    ...(error?.detail && typeof error.detail === "object" ? { detail: error.detail } : {}),
+  };
+}
+export async function syncVerifiedPauseSnapshot(env, control, metadata = {}) {
+  try {
+    const synced = await syncDraftStoreControl(env, control);
+    return {
+      pauseVerified: true,
+      draftStoreSync: {
+        ok: true,
+        pre_fence_succeeded: true,
+        ...metadata,
+        draft_store_version: synced.version,
+      },
+    };
+  } catch (error) {
+    return {
+      pauseVerified: true,
+      draftStoreSync: {
+        ...failedDraftStoreControlSync(error),
+        ...metadata,
+      },
+    };
+  }
+}
+export async function finishOidcRuntimeControl(env, body) {
   // Close admission in the authoritative State Store first. A Draft Store
   // pre-fence must never block this durable, ownership-checked transition.
   try {
     await writeStateStore(env, "/control/oidc-run/finish", body, { timeoutMs: 2_500 });
   } catch (error) {
-    // The finish may have committed before its response was lost, or a newer
-    // operator Pause may have won. A verified paused snapshot plus a successful
-    // Draft Store sync is sufficient proof that cleanup completed safely.
+    // The finish may have committed before its response was lost. Never sync an
+    // unpaused snapshot from a failed cleanup: it could reopen the authoring
+    // fence after the one-shot execution has ended.
     try {
       const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
       if (latest?.control?.paused === true) {
-        const synced = await syncDraftStoreControl(env, latest.control);
-        return {
-          ok: true,
-          preservedPause: true,
-          control: latest.control,
-          draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
-        };
+        try {
+          const synced = await syncDraftStoreControl(env, latest.control);
+          return {
+            ok: true,
+            preservedPause: true,
+            control: latest.control,
+            draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+          };
+        } catch (syncError) {
+          // The authoritative State Store Pause is verified even when the
+          // secondary Draft Store is unavailable. Preserve both facts so the
+          // caller reports a sync failure, not a false Pause-verification failure.
+          return {
+            ok: true,
+            preservedPause: true,
+            control: latest.control,
+            draftStoreSync: failedDraftStoreControlSync(syncError),
+          };
+        }
       }
-      if (latest?.control) await syncDraftStoreControl(env, latest.control);
-    } catch {}
+      // If the exact one-shot version is still open, close it with a separate
+      // version-conditional Pause. A concurrent newer operator transition wins.
+      if (latest?.control?.paused === false &&
+          Number.isSafeInteger(latest.control.version) &&
+          latest.control.version === body.expectedStartVersion) {
+        try {
+          await pauseRuntimeControl(env, {
+            actor: body.actor,
+            requestId: crypto.randomUUID(),
+            reason: "one-shot OIDC Preview E2E cleanup fallback",
+            expectedVersion: body.expectedStartVersion,
+          });
+        } catch {
+          // An Emergency Pause may win the CAS after our first snapshot, or
+          // its response may be lost after commit. Re-read before deciding.
+          const raced = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+          if (raced?.control?.paused === true) {
+            try {
+              const synced = await syncDraftStoreControl(env, raced.control);
+              return {
+                ok: true,
+                recoveredPause: true,
+                preservedConcurrentPause: true,
+                control: raced.control,
+                draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+              };
+            } catch (syncError) {
+              return {
+                ok: true,
+                recoveredPause: true,
+                preservedConcurrentPause: true,
+                control: raced.control,
+                draftStoreSync: failedDraftStoreControlSync(syncError),
+              };
+            }
+          }
+          // A newer Resume remains authoritative; never copy it into Draft
+          // Store from this stale cleanup path.
+          throw new Error("runtime_control_pause_recovery_unverified");
+        }
+        const verified = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+        if (verified?.control?.paused !== true) {
+          throw Object.assign(new Error("runtime_control_pause_verification_failed"), { status: 503 });
+        }
+        try {
+          const synced = await syncDraftStoreControl(env, verified.control);
+          return {
+            ok: true,
+            recoveredPause: true,
+            control: verified.control,
+            draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+          };
+        } catch (syncError) {
+          return {
+            ok: true,
+            recoveredPause: true,
+            control: verified.control,
+            draftStoreSync: failedDraftStoreControlSync(syncError),
+          };
+        }
+      }
+      // A newer Resume/transition is authoritative. Do not overwrite it and,
+      // critically, do not copy its unpaused state into the Draft Store here.
+    } catch (recoveryError) {
+      if (recoveryError?.message === "runtime_control_pause_verification_failed") throw recoveryError;
+    }
     throw error;
   }
 
@@ -642,16 +710,24 @@ async function finishOidcRuntimeControl(env, body) {
       !Number.isSafeInteger(latest.control.version) || latest.control.version < 0) {
     throw Object.assign(new Error("runtime_control_snapshot_invalid"), { status: 503 });
   }
-  const synced = await syncDraftStoreControl(env, latest.control);
-  return {
-    ok: true,
-    control: latest.control,
-    draftStoreSync: {
+  try {
+    const synced = await syncDraftStoreControl(env, latest.control);
+    return {
       ok: true,
-      paused: synced.paused,
-      version: synced.version,
-    },
-  };
+      control: latest.control,
+      draftStoreSync: {
+        ok: true,
+        paused: synced.paused,
+        version: synced.version,
+      },
+    };
+  } catch (syncError) {
+    return {
+      ok: true,
+      control: latest.control,
+      draftStoreSync: failedDraftStoreControlSync(syncError),
+    };
+  }
 }
 
 async function performOperatorControlAction(env, action, actor, reason) {
@@ -686,10 +762,11 @@ async function performOperatorControlAction(env, action, actor, reason) {
         let currentControl = null;
         try {
           const paused = await pauseRuntimeControl(env, {
-            actor,
+            actor: "runtime-compensation",
             requestId: crypto.randomUUID(),
             reason: "compensate_resume_after_draft_store_sync_failure",
             expectedVersion: result.control.version,
+            internalCompensation: true,
           });
           currentControl = paused.control;
           compensation = {
@@ -735,88 +812,6 @@ async function performOperatorControlAction(env, action, actor, reason) {
     }
     return json({ ok: false, error: "control_unavailable" }, 503);
   }
-}
-
-function startAuthoringControlWatch(env, expectedVersion) {
-  const controller = new AbortController();
-  let stopped = false, timer = null;
-  const poll = async () => {
-    if (stopped || controller.signal.aborted) return;
-    try {
-      const control = (await readStateStore(env, "/control"))?.control;
-      if (!control || control.paused !== false || control.version !== expectedVersion) { controller.abort(new Error("authoring_control_changed")); return; }
-    } catch { controller.abort(new Error("authoring_control_unavailable")); return; }
-    if (!stopped && !controller.signal.aborted) timer = setTimeout(poll, 1000);
-  };
-  timer = setTimeout(poll, 1000);
-  return { signal: controller.signal, stop() { stopped = true; if (timer !== null) clearTimeout(timer); } };
-}
-
-const AUTHORING_IDEMPOTENCY_KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$/;
-const CONTENT_RESEARCH_DAILY_LIMIT = 8;
-
-async function consumeContentResearchBudget(env, count) {
-  if (!Number.isSafeInteger(count) || count < 0 || count > CONTENT_RESEARCH_DAILY_LIMIT) {
-    throw Object.assign(new Error("research_budget_request_invalid"), { status: 503 });
-  }
-  const day = currentUtcBudgetDay();
-  const validBudget = (value) => value && value.ok === true && value.day === day &&
-    value.scope === "content_research" && Number.isSafeInteger(value.used) && value.used >= 0 &&
-    value.limit === CONTENT_RESEARCH_DAILY_LIMIT && Number.isSafeInteger(value.remaining) &&
-    value.remaining >= 0 && value.used + value.remaining === value.limit;
-  if (count === 0) {
-    const snapshot = await readStateStore(
-      env,
-      "/external-budget?day=" + encodeURIComponent(day) + "&scope=content_research",
-    );
-    if (!validBudget(snapshot?.budget)) {
-      throw Object.assign(new Error("research_budget_snapshot_invalid"), { status: 503 });
-    }
-    return { day, used: snapshot.budget.used, remaining: snapshot.budget.remaining };
-  }
-  // Reserve the complete batch in one State Store transaction. A read-then-loop
-  // can partially consume quota when concurrent callers race for the last units.
-  const reserved = await writeStateStore(env, "/external-budget/consume", {
-    day,
-    scope: "content_research",
-    count,
-  });
-  const budget = reserved?.budget;
-  if (!validBudget(budget) || typeof budget.allowed !== "boolean") {
-    throw Object.assign(new Error("research_budget_reservation_invalid"), { status: 503 });
-  }
-  if (!budget.allowed) {
-    throw Object.assign(new Error("research_budget_exhausted"), { status: 429 });
-  }
-  if (budget.used < count || budget.remaining > CONTENT_RESEARCH_DAILY_LIMIT - count) {
-    throw Object.assign(new Error("research_budget_reservation_invalid"), { status: 503 });
-  }
-  return { day, used: budget.used, remaining: budget.remaining };
-}
-
-async function authoringArtifactId(idempotencyKey, topic) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([idempotencyKey, topic])));
-  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return "authoring-" + hex.slice(0, 48);
-}
-
-function authoringArtifactSummary(artifact) {
-  if (!artifact || typeof artifact.id !== "string" ||
-      !["pending_human_review", "needs_revision"].includes(artifact.status) ||
-      !Number.isSafeInteger(artifact.version) || artifact.version < 1 ||
-      !artifact.draft || typeof artifact.draft.title !== "string" ||
-      typeof artifact.draft.slug !== "string" ||
-      artifact.quality_review?.publication_authorized !== false) return null;
-  return {
-    id: artifact.id,
-    status: artifact.status,
-    version: artifact.version,
-    title: artifact.draft.title,
-    slug: artifact.draft.slug,
-    quality_status: artifact.quality_review.status || (artifact.quality_review.ok ? "pass" : "needs_revision"),
-    human_authoring_required: true,
-    publication_authorized: false,
-  };
 }
 
 const worker = {
@@ -1057,15 +1052,13 @@ const worker = {
               // If a newer emergency Pause won, preserve it and verify its
               // matching Draft Store fence instead of overwriting its audit origin.
               try {
-                const control = await readStateStore(env, "/control");
+                const control = await readStateStore(env, "/control", { timeoutMs: 2_500 });
                 if (control?.control?.paused === true) {
-                  const synced = await syncDraftStoreControl(env, control.control);
-                  draftStoreSync = {
-                    ok: true, pre_fence_succeeded: true,
+                  const verified = await syncVerifiedPauseSnapshot(env, control.control, {
                     emergency_pause_preserved: error?.status === 409,
-                    draft_store_version: synced.version,
-                  };
-                  pauseVerified = true;
+                  });
+                  draftStoreSync = verified.draftStoreSync;
+                  pauseVerified = verified.pauseVerified;
                 } else if (control?.control?.paused === false &&
                     Number.isSafeInteger(control.control.version) &&
                     control.control.version === expectedStartVersion) {

@@ -1,8 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { canStartOidcOneShot, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
+import worker, { canStartOidcOneShot, finishOidcRuntimeControl, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult, syncVerifiedPauseSnapshot } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
 import { verifyGitHubActionsOidcToken } from "../src/github-oidc-verify.mjs";
+
+test("authoring prepare remains fail-closed even when runtime flags claim enabled and unpaused", async () => {
+  let stateStoreCalls = 0;
+  let draftStoreCalls = 0;
+  const env = {
+    AGENT_ENABLED: "true",
+    AGENT_PAUSED: "false",
+    AGENT_STATE_STORE: {
+      idFromName() { stateStoreCalls++; throw new Error("authoring must not perform a non-atomic State Store read"); },
+      get() { stateStoreCalls++; throw new Error("authoring must not perform a non-atomic State Store read"); },
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName() { draftStoreCalls++; throw new Error("authoring must not attempt a cross-DO draft write"); },
+      get() { draftStoreCalls++; throw new Error("authoring must not attempt a cross-DO draft write"); },
+    },
+  };
+
+  const unauthenticated = await worker.fetch(new Request(
+    "https://agent-runtime-preview.example.workers.dev/internal/authoring/prepare",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "test" }) },
+  ), env);
+  assert.equal(unauthenticated.status, 503);
+  assert.deepEqual(await unauthenticated.json(), {
+    ok: false,
+    error: "authoring_route_disabled_pending_durable_pause_fencing",
+  });
+
+  const wrongMethod = await worker.fetch(new Request(
+    "https://agent-runtime-preview.example.workers.dev/internal/authoring/prepare",
+    { method: "GET" },
+  ), env);
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(stateStoreCalls, 0, "fail-closed authoring must not read the State Store");
+  assert.equal(draftStoreCalls, 0, "fail-closed authoring must not write the Draft Store");
+});
 
 test("OIDC one-shot cannot override an existing durable emergency pause", () => {
   assert.equal(canStartOidcOneShot({ paused: true, version: 4 }), false);
@@ -10,6 +45,300 @@ test("OIDC one-shot cannot override an existing durable emergency pause", () => 
   assert.equal(canStartOidcOneShot({ paused: false, version: -1 }), false);
   assert.equal(canStartOidcOneShot({ paused: false, version: 1.5 }), false);
   assert.equal(canStartOidcOneShot(null), false);
+});
+
+test("verified State Store Pause remains verified when emergency Draft Store sync fails", async () => {
+  const control = { paused: true, version: 19, changedAt: 123 };
+  const result = await syncVerifiedPauseSnapshot({
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused() {
+          throw new Error("simulated_draft_store_unavailable");
+        },
+      }),
+    },
+  }, control, { emergency_pause_preserved: true });
+
+  assert.equal(result.pauseVerified, true,
+    "authoritative State Store Pause must remain verified");
+  assert.equal(result.draftStoreSync.ok, false,
+    "secondary Draft Store failure must remain separately visible");
+  assert.equal(result.draftStoreSync.error, "draft_store_control_sync_failed");
+  assert.equal(result.draftStoreSync.emergency_pause_preserved, true);
+  assert.deepEqual(control, { paused: true, version: 19, changedAt: 123 });
+});
+
+test("verified State Store Pause reports a successful bounded Draft Store sync", async () => {
+  const result = await syncVerifiedPauseSnapshot({
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused(paused, version) {
+          return { updated: true, paused, version };
+        },
+      }),
+    },
+  }, { paused: true, version: 20, changedAt: 124 });
+
+  assert.equal(result.pauseVerified, true);
+  assert.equal(result.draftStoreSync.ok, true);
+  assert.equal(result.draftStoreSync.draft_store_version, 20);
+});
+
+test("OIDC finish failure applies a version-fenced fallback Pause and verifies both stores", async () => {
+  let control = { paused: false, version: 7, changedAt: 1 };
+  let draftControl = { paused: false, version: 7 };
+  const env = {
+    AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: {
+      idFromName: () => "agent-runtime-global",
+      get: () => ({
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname === "/control" && request.method === "GET") {
+            return Response.json({ ok: true, control });
+          }
+          if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+            return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+          }
+          if (url.pathname === "/control/pause" && request.method === "POST") {
+            const body = await request.json();
+            assert.equal(body.expectedVersion, 7);
+            assert.equal(body.reason, "one-shot OIDC Preview E2E cleanup fallback");
+            control = { paused: true, version: 8, changedAt: 2 };
+            return Response.json({ ok: true, changed: true, control });
+          }
+          throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+        },
+      }),
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused(paused, version) {
+          draftControl = { paused, version };
+          return { updated: true, paused, version };
+        },
+      }),
+    },
+  };
+
+  const result = await finishOidcRuntimeControl(env, {
+    actor: "github-actions:342528485",
+    requestId: "oidc-finish-fallback-0001",
+    reason: "one-shot OIDC Preview E2E complete",
+    expectedStartVersion: 7,
+  });
+  assert.equal(result.recoveredPause, true);
+  assert.equal(result.control.paused, true);
+  assert.equal(result.control.version, 8);
+  assert.deepEqual(draftControl, { paused: true, version: 8 });
+});
+
+test("OIDC finish reports Draft Store sync failure separately after a verified Pause", async () => {
+  for (const loseFinishResponse of [false, true]) {
+    const control = { paused: true, version: 8, changedAt: 2 };
+    const env = {
+      AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+      AGENT_STATE_STORE: {
+        idFromName: () => "agent-runtime-global",
+        get: () => ({
+          async fetch(request) {
+            const url = new URL(request.url);
+            if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+              if (loseFinishResponse) {
+                return Response.json({ ok: false, error: "simulated_lost_finish_response" }, { status: 503 });
+              }
+              return Response.json({ ok: true, changed: true, control });
+            }
+            if (url.pathname === "/control" && request.method === "GET") {
+              return Response.json({ ok: true, control });
+            }
+            throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+          },
+        }),
+      },
+      AGENT_DRAFT_STORE: {
+        idFromName: () => "agent-authoring-global",
+        get: () => ({
+          async setRuntimePaused() {
+            throw new Error("simulated_draft_store_unavailable");
+          },
+        }),
+      },
+    };
+
+    const result = await finishOidcRuntimeControl(env, {
+      actor: "github-actions:342528485",
+      requestId: "oidc-finish-sync-failure-" + (loseFinishResponse ? "lost" : "normal"),
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: 7,
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.control.paused, true,
+      "the authoritative State Store Pause remains verified");
+    assert.equal(result.control.version, 8);
+    assert.equal(result.draftStoreSync.ok, false,
+      "secondary Draft Store failure must be reported independently");
+    assert.equal(result.draftStoreSync.error, "draft_store_control_sync_failed");
+  }
+});
+
+test("OIDC fallback Pause remains verified when Draft Store sync fails after commit", async () => {
+  for (const losePauseResponse of [false, true]) {
+    let control = { paused: false, version: 7, changedAt: 1 };
+    const env = {
+      AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+      AGENT_STATE_STORE: {
+        idFromName: () => "agent-runtime-global",
+        get: () => ({
+          async fetch(request) {
+            const url = new URL(request.url);
+            if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+              return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+            }
+            if (url.pathname === "/control" && request.method === "GET") {
+              return Response.json({ ok: true, control });
+            }
+            if (url.pathname === "/control/pause" && request.method === "POST") {
+              const body = await request.json();
+              assert.equal(body.expectedVersion, 7);
+              control = { paused: true, version: 8, changedAt: 2 };
+              if (losePauseResponse) throw new Error("simulated_pause_response_lost_after_commit");
+              return Response.json({ ok: true, changed: true, control });
+            }
+            throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+          },
+        }),
+      },
+      AGENT_DRAFT_STORE: {
+        idFromName: () => "agent-authoring-global",
+        get: () => ({
+          async setRuntimePaused() {
+            throw new Error("simulated_draft_store_unavailable");
+          },
+        }),
+      },
+    };
+
+    const result = await finishOidcRuntimeControl(env, {
+      actor: "github-actions:342528485",
+      requestId: "oidc-fallback-sync-failure-" + (losePauseResponse ? "lost" : "normal"),
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: 7,
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.recoveredPause, true);
+    assert.equal(result.control.paused, true,
+      "the authoritative State Store Pause must remain reported as verified");
+    assert.equal(result.control.version, 8);
+    assert.equal(result.draftStoreSync.ok, false,
+      "a secondary Draft Store failure must not erase successful Pause verification");
+    assert.equal(result.draftStoreSync.error, "draft_store_control_sync_failed");
+  }
+});
+
+test("OIDC finish failure never overwrites a newer Resume or unpauses Draft Store", async () => {
+  let pauseCalls = 0;
+  let draftSyncCalls = 0;
+  const control = { paused: false, version: 8, changedAt: 2 };
+  const env = {
+    AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: {
+      idFromName: () => "agent-runtime-global",
+      get: () => ({
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname === "/control" && request.method === "GET") {
+            return Response.json({ ok: true, control });
+          }
+          if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+            return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+          }
+          if (url.pathname === "/control/pause" && request.method === "POST") {
+            pauseCalls++;
+            return Response.json({ ok: false, error: "unexpected_stale_pause" }, { status: 409 });
+          }
+          throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+        },
+      }),
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused() {
+          draftSyncCalls++;
+          return { updated: true, paused: false, version: 8 };
+        },
+      }),
+    },
+  };
+
+  await assert.rejects(
+    finishOidcRuntimeControl(env, {
+      actor: "github-actions:342528485",
+      requestId: "oidc-finish-stale-0001",
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: 7,
+    }),
+  );
+  assert.equal(pauseCalls, 0, "cleanup must not overwrite a newer versioned Resume");
+  assert.equal(draftSyncCalls, 0, "stale cleanup must not copy an unpaused state into Draft Store");
+});
+
+test("OIDC cleanup reconciles an Emergency Pause that wins the fallback CAS race", async () => {
+  let control = { paused: false, version: 7, changedAt: 1 };
+  let draftControl = { paused: false, version: 7 };
+  let draftSyncCalls = 0;
+  const env = {
+    AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: {
+      idFromName: () => "agent-runtime-global",
+      get: () => ({
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname === "/control" && request.method === "GET") {
+            return Response.json({ ok: true, control });
+          }
+          if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+            return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+          }
+          if (url.pathname === "/control/pause" && request.method === "POST") {
+            const body = await request.json();
+            assert.equal(body.expectedVersion, 7);
+            // A separately authorized Emergency Pause wins immediately before
+            // the OIDC cleanup's conditional Pause reaches the State Store.
+            control = { paused: true, version: 8, changedAt: 2 };
+            return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+          }
+          throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+        },
+      }),
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused(paused, version) {
+          draftSyncCalls++;
+          draftControl = { paused, version };
+          return { updated: true, paused, version };
+        },
+      }),
+    },
+  };
+
+  const result = await finishOidcRuntimeControl(env, {
+    actor: "github-actions:342528485",
+    requestId: "oidc-finish-emergency-race-0001",
+    reason: "one-shot OIDC Preview E2E complete",
+    expectedStartVersion: 7,
+  });
+  assert.equal(result.preservedConcurrentPause, true);
+  assert.equal(result.control.paused, true);
+  assert.equal(result.control.version, 8);
+  assert.deepEqual(draftControl, { paused: true, version: 8 });
+  assert.equal(draftSyncCalls, 3, "the pre-fence, State Store conflict recovery, and post-race reconciliation must all preserve Pause");
 });
 
 test("protected execution registers waitUntil before starting and survives caller disconnect", async () => {
@@ -377,11 +706,12 @@ test("run requires operator authentication if both safety flags are opened", asy
 
 const OPERATOR_TOKEN = "worker-bridge-operator-token-034252848589abcdef";
 const STATE_TOKEN = "worker-bridge-state-store-token-034252848589abcdef";
-function bridgeEnv({ responseBody = { ok: true, dayUtc: "2026-11-19", acceptedToday: 2, inFlight: 1 }, response = null, responseStatus = 200, initialDraftControl = { paused: true, version: 0 }, draftSyncFailures = 0 } = {}) {
+function bridgeEnv({ responseBody = { ok: true, dayUtc: "2026-11-19", acceptedToday: 2, inFlight: 1 }, response = null, responseStatus = 200, initialDraftControl = { paused: true, version: 0 }, draftSyncFailures = 0, beforeDraftSync = null } = {}) {
   const calls = [];
   let draftControl = { ...initialDraftControl };
   const draftStub = {
     async setRuntimePaused(paused, version) {
+      if (beforeDraftSync) await beforeDraftSync(paused, version);
       if (draftSyncFailures > 0 && paused === false) {
         draftSyncFailures--;
         throw new Error("injected_draft_store_sync_failure");
@@ -704,6 +1034,79 @@ test("emergency Pause fences an unpaused Draft Store whose local version is ahea
   assert.deepEqual(runtime.draftControl, { paused: true, version: 10 });
 });
 
+test("Pause reconciles Draft Store after State Store commits but the response is lost", async () => {
+  let control = { paused: false, version: 4 };
+  let pauseCommitted = false;
+  const runtime = bridgeEnv({
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        control = { paused: true, version: 5 };
+        pauseCommitted = true;
+        // Simulate a network failure after the authoritative transaction committed.
+        throw new Error("simulated_lost_pause_response");
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/pause", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "recover lost Pause response" }),
+  }), runtime.env);
+  const body = await response.json();
+
+  assert.equal(pauseCommitted, true);
+  assert.equal(response.status, 503, "an ambiguous mutation response must not be reported as ordinary success");
+  assert.equal(body.error, "control_unavailable");
+  assert.deepEqual(control, { paused: true, version: 5 },
+    "the authoritative State Store commit remains paused");
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 5 },
+    "the catch-path reconciliation must close the authoring latch at the committed version");
+});
+
+test("lost Pause response reconciles the newer authoritative Resume version", async () => {
+  let control = { paused: false, version: 4 };
+  let pauseCommitted = false;
+  const runtime = bridgeEnv({
+    initialDraftControl: { paused: false, version: 4 },
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        control = { paused: true, version: 5 };
+        pauseCommitted = true;
+        // A newer, authorized Resume wins before lost-response reconciliation.
+        control = { paused: false, version: 6 };
+        throw new Error("simulated_lost_pause_response_after_newer_resume");
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/pause", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "reconcile newer authoritative control after lost Pause response" }),
+  }), runtime.env);
+  const body = await response.json();
+
+  assert.equal(pauseCommitted, true);
+  assert.equal(response.status, 503,
+    "the original ambiguous Pause mutation must not be reported as success");
+  assert.equal(body.error, "control_unavailable");
+  assert.deepEqual(control, { paused: false, version: 6 },
+    "the newer authoritative Resume remains the State Store state");
+  assert.deepEqual(runtime.draftControl, { paused: false, version: 6 },
+    "reconciliation must sync the latest version, not replay the stale Pause");
+});
+
 test("emergency Pause reaches the State Store even when the Draft Store binding is unavailable", async () => {
   let pauseReached = false;
   const runtime = bridgeEnv({
@@ -772,6 +1175,76 @@ test("operator resume bridge sends the observed control version and preserves st
   assert.equal(forwarded.actor, "project-operator-01");
 });
 
+test("a delayed stale Resume sync cannot reopen Draft Store after a newer Emergency Pause", async () => {
+  let control = { paused: true, version: 7 };
+  let releaseResumeSync;
+  let enteredResumeSync;
+  const resumeSyncEntered = new Promise((resolve) => { enteredResumeSync = resolve; });
+  const resumeSyncRelease = new Promise((resolve) => { releaseResumeSync = resolve; });
+  const runtime = bridgeEnv({
+    initialDraftControl: { paused: true, version: 7 },
+    beforeDraftSync: async (paused, version) => {
+      if (paused === false && version === 8) {
+        enteredResumeSync();
+        await resumeSyncRelease;
+      }
+    },
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/resume" && internalRequest.method === "POST") {
+        const body = await internalRequest.json();
+        if (body.expectedVersion !== control.version || control.paused !== true) {
+          return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+        }
+        control = { paused: false, version: 8 };
+        return Response.json({ ok: true, changed: true, control });
+      }
+      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+        const body = await internalRequest.json();
+        if (body.expectedVersion !== control.version) {
+          return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+        }
+        control = { paused: true, version: control.version + 1 };
+        return Response.json({ ok: true, changed: true, control });
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const resumePromise = worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/resume", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "exercise delayed stale Resume sync" }),
+  }), runtime.env);
+  await resumeSyncEntered;
+
+  const pauseResponse = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/pause", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "newer Emergency Pause wins" }),
+  }), runtime.env);
+  const pauseBody = await pauseResponse.json();
+  assert.equal(pauseResponse.status, 200);
+  assert.equal(pauseBody.control.paused, true);
+  assert.equal(pauseBody.control.version, 9);
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 9 },
+    "Emergency Pause must durably fence the Draft Store before the delayed stale Resume is released");
+
+  releaseResumeSync();
+  const resumeResponse = await resumePromise;
+  const resumeBody = await resumeResponse.json();
+  assert.equal(resumeResponse.status, 503);
+  assert.equal(resumeBody.error, "resume_draft_store_sync_failed");
+  assert.equal(resumeBody.compensation.error, "runtime_control_version_conflict");
+  assert.deepEqual(control, { paused: true, version: 9 },
+    "stale Resume compensation must not overwrite the newer authoritative Pause");
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 9 },
+    "the delayed version-8 Draft Store sync must be rejected after version-9 Pause");
+});
+
 test("failed Draft Store sync after Resume conditionally compensates to a durable Pause", async () => {
   let control = { paused: true, version: 7 };
   const runtime = bridgeEnv({
@@ -789,7 +1262,7 @@ test("failed Draft Store sync after Resume conditionally compensates to a durabl
         control = { paused: false, version: control.version + 1 };
         return Response.json({ ok: true, changed: true, control });
       }
-      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+      if (url.pathname === "/control/compensate-resume" && internalRequest.method === "POST") {
         const body = await internalRequest.json();
         if (body.expectedVersion !== control.version) {
           return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
@@ -819,6 +1292,54 @@ test("failed Draft Store sync after Resume conditionally compensates to a durabl
   assert.equal(body.compensation.state_store_paused, true);
   assert.equal(body.compensation.draft_store_sync.ok, true);
   assert.deepEqual(runtime.draftControl, { paused: true, version: 9 });
+});
+
+test("Resume compensation preserves a newer Emergency Pause without stale retry", async () => {
+  let control = { paused: true, version: 7 };
+  const stateMutations = [];
+  const runtime = bridgeEnv({
+    initialDraftControl: { paused: true, version: 7 },
+    draftSyncFailures: 1,
+    response: async (internalRequest) => {
+      const url = new URL(internalRequest.url);
+      if (url.pathname === "/control" && internalRequest.method === "GET") {
+        return Response.json({ ok: true, control });
+      }
+      if (url.pathname === "/control/resume" && internalRequest.method === "POST") {
+        const body = await internalRequest.json();
+        assert.equal(body.expectedVersion, 7);
+        control = { paused: false, version: 8 };
+        // A newer Emergency Pause commits before the failed Resume sync is compensated.
+        control = { paused: true, version: 9 };
+        stateMutations.push("resume");
+        return Response.json({ ok: true, changed: true, control: { paused: false, version: 8 } });
+      }
+      if (url.pathname === "/control/compensate-resume" && internalRequest.method === "POST") {
+        stateMutations.push("stale-compensation-pause");
+        return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
+      }
+      throw new Error("unexpected State Store request: " + url.pathname);
+    },
+  });
+
+  const response = await worker.fetch(new Request("https://agent-runtime-preview.example.workers.dev/internal/control/resume", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + OPERATOR_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "preserve concurrent Emergency Pause" }),
+  }), runtime.env);
+  const body = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.equal(body.error, "resume_draft_store_sync_failed");
+  assert.deepEqual(body.resume_committed_control, { paused: false, version: 8 });
+  assert.deepEqual(control, { paused: true, version: 9 });
+  assert.deepEqual(body.control, { paused: true, version: 9 });
+  assert.equal(body.compensation.ok, false);
+  assert.equal(body.compensation.error, "runtime_control_version_conflict");
+  assert.deepEqual(stateMutations, ["resume"],
+    "stale compensation must not overwrite or retry over the newer Emergency Pause");
+  assert.deepEqual(runtime.draftControl, { paused: true, version: 7 },
+    "the existing Draft Store Pause fence remains closed");
 });
 
 test("operator resume bridge returns 409 without retrying after a newer Pause", async () => {
@@ -1140,6 +1661,10 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
 
   let control = { paused: true, version: 0, changedAt: 0 };
   let latestControlEvent = null;
+  let delayedFinishObserved = false;
+  let delayedDraftSyncObserved = false;
+  let draftStoreSyncPaused = false;
+  let loseFinishResponseAfterCommit = true;
   let startCommittedResolve;
   let reserveStartedResolve;
   const startCommitted = new Promise(resolve => { startCommittedResolve = resolve; });
@@ -1174,6 +1699,8 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
       }
       if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
         const body = await request.json();
+        await new Promise(resolve => setTimeout(resolve, 25));
+        delayedFinishObserved = true;
         if (control.paused) {
           return Response.json({ ok: true, changed: false, preservedPause: true, control });
         }
@@ -1185,6 +1712,10 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
         }
         control = { paused: true, version: control.version + 1, changedAt: Date.now() };
         latestControlEvent = { action: "pause", actor: body.actor, reason: body.reason, requestId: body.requestId };
+        if (loseFinishResponseAfterCommit) {
+          loseFinishResponseAfterCommit = false;
+          throw new Error("simulated_finish_response_lost_after_commit");
+        }
         return Response.json({ ok: true, changed: true, control });
       }
       throw new Error("unexpected_state_store_route:" + request.method + ":" + url.pathname);
@@ -1192,6 +1723,9 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
   };
   const draftStoreStub = {
     async setRuntimePaused(paused, version) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+      delayedDraftSyncObserved = true;
+      draftStoreSyncPaused = paused;
       return { updated: true, paused, version };
     },
   };
@@ -1295,6 +1829,12 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     assert.equal(control.version, 2);
     assert.equal(latestControlEvent?.action, "pause");
     assert.equal(latestControlEvent?.reason, "one-shot OIDC Preview E2E complete");
+    assert.equal(delayedFinishObserved, true, "waitUntil must retain the delayed durable Pause finish after disconnect");
+    assert.equal(delayedDraftSyncObserved, true, "waitUntil must retain the delayed Draft Store Pause fence after disconnect");
+    assert.equal(loseFinishResponseAfterCommit, false,
+      "the test must exercise a lost response after the durable Pause commit");
+    assert.equal(draftStoreSyncPaused, true,
+      "the State Store snapshot must be re-read and the Draft Store Pause fence restored after a lost response");
   } finally {
     globalThis.fetch = originalFetch;
   }

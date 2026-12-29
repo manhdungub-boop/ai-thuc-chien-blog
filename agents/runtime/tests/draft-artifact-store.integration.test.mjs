@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect } from "./test-compat.mjs";
 import { createLegacyStoresRuntime } from "./legacy-stores-test-harness.mjs";
 import { recordHumanClaimReview } from "../src/human-claim-review.mjs";
@@ -26,6 +29,9 @@ describe("AgentDraftStore Durable Object", () => {
     testIndex += 1;
     runtime = await createLegacyStoresRuntime();
     store = runtime.drafts.get(runtime.drafts.idFromName("agent-draft-store-test-" + testIndex));
+    expect(await store.setRuntimePaused(false, 1)).toMatchObject({
+      updated: true, paused: false, version: 1
+    });
   });
   afterEach(async () => {
     await runtime?.mf.dispose();
@@ -49,20 +55,90 @@ describe("AgentDraftStore Durable Object", () => {
     });
   });
 
-  it("fences agent draft commits in the same Durable Object transaction as Pause", async () => {
-    const draft = validDraft();
-    expect(await store.createDraftFromAgent("agent-paused-0001", draft, [], 0))
+  it("fences every public draft creation RPC with the durable Pause latch", async () => {
+    const initiallyPausedStore = runtime.drafts.get(
+      runtime.drafts.idFromName("agent-draft-store-default-paused-" + testIndex)
+    );
+    expect(await initiallyPausedStore.createDraft("draft-paused-direct-0001", validDraft()))
       .toEqual({ accepted: false, reason: "runtime_paused" });
-    expect(await store.setRuntimePaused(false, 1)).toMatchObject({ updated: true, paused: false, version: 1 });
-    expect((await store.createDraftFromAgent("agent-paused-0001", draft, [], 1)).accepted).toBe(true);
-    expect(await store.setRuntimePaused(true, 2)).toMatchObject({ updated: true, paused: true, version: 2 });
-    expect(await store.setRuntimePaused(true, 1)).toMatchObject({
-      updated: true, duplicate: true, stale_version: true, paused: true, version: 2
-    });
-    expect(await store.createDraftFromAgent("agent-late-0001", draft, [], 1))
+    expect(await initiallyPausedStore.createDraftFromAgent("agent-paused-0001", validDraft(), [], 0))
       .toEqual({ accepted: false, reason: "runtime_paused" });
-    expect(await store.setRuntimePaused(false, 1)).toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
-    expect(await store.getDraft("agent-late-0001")).toBeNull();
+
+    expect(await store.createDraftFromAgent("agent-paused-0002", validDraft(), [], 1))
+      .toMatchObject({ accepted: true });
+    expect(await store.setRuntimePaused(true, 2))
+      .toMatchObject({ updated: true, paused: true, version: 2 });
+    expect(await store.createDraft("draft-after-pause-0001", validDraft()))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.createDraftFromAgent("agent-after-pause-0001", validDraft(), [], 1))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.createDraftFromAgent("agent-after-pause-0002", validDraft(), [], 2))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
+    expect(await store.getDraft("draft-after-pause-0001")).toBeNull();
+    expect(await store.getDraft("agent-after-pause-0001")).toBeNull();
+  });
+
+  it("serializes concurrent draft admission and emergency Pause without a post-Pause commit", async () => {
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: true, paused: false, version: 1 });
+
+    const [created, paused] = await Promise.all([
+      store.createDraftFromAgent("agent-concurrent-pause-0001", validDraft(), [], 1),
+      store.setRuntimePaused(true, 2)
+    ]);
+
+    expect(paused).toMatchObject({ updated: true, paused: true, version: 2 });
+    if (created.accepted) {
+      // If the create transaction linearized first, that draft predates Pause.
+      expect(created.duplicate).toBe(false);
+      expect(Boolean(await store.getDraft("agent-concurrent-pause-0001"))).toBe(true);
+    } else {
+      expect(created).toEqual({ accepted: false, reason: "runtime_paused" });
+      expect(await store.getDraft("agent-concurrent-pause-0001")).toBeNull();
+    }
+
+    // Once Pause has committed, no later call with either the old or current
+    // version may create an agent draft until an explicit newer Resume.
+    expect(await store.createDraftFromAgent("agent-after-concurrent-pause-0002", validDraft(), [], 1))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.createDraftFromAgent("agent-after-concurrent-pause-0003", validDraft(), [], 2))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
+  });
+
+  it("keeps the durable Draft Store Pause fence across a runtime restart", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-draft-pause-restart-"));
+    let first;
+    let second;
+    try {
+      await runtime?.mf.dispose();
+      runtime = null;
+      first = await createLegacyStoresRuntime({ persistDir: directory });
+      const firstStore = first.drafts.get(first.drafts.idFromName("agent-draft-store-restart"));
+      expect(await firstStore.setRuntimePaused(false, 1))
+        .toMatchObject({ updated: true, paused: false, version: 1 });
+      expect(await firstStore.setRuntimePaused(true, 2))
+        .toMatchObject({ updated: true, paused: true, version: 2 });
+      await first.mf.dispose();
+      first = null;
+
+      second = await createLegacyStoresRuntime({ persistDir: directory });
+      const restoredStore = second.drafts.get(second.drafts.idFromName("agent-draft-store-restart"));
+      expect(await restoredStore.setRuntimePaused(false, 1))
+        .toMatchObject({ updated: false, reason: "runtime_control_version_stale", current_version: 2 });
+      expect(await restoredStore.setRuntimePaused(true, 2))
+        .toMatchObject({ updated: true, duplicate: true, paused: true, version: 2 });
+      expect(await restoredStore.createDraftFromAgent("agent-after-restart-0001", validDraft(), [], 1))
+        .toEqual({ accepted: false, reason: "runtime_paused" });
+      expect(await restoredStore.getDraft("agent-after-restart-0001")).toBeNull();
+    } finally {
+      if (first) await first.mf.dispose();
+      if (second) await second.mf.dispose();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("allows an emergency Pause to fence an unpaused Draft Store with a newer local version", async () => {
@@ -204,6 +280,82 @@ describe("AgentDraftStore Durable Object", () => {
       readiness: null
     });
     expect(result.publication_authorized).toBe(false);
+  });
+
+  it("rejects evidence-ledger persistence after Emergency Pause", async () => {
+    const draft = validDraft();
+    draft.claims = [{
+      claim_id: "claim-ledger-paused-01",
+      claim: "Evidence ledger writes must stop after Emergency Pause.",
+      evidence_urls: [sources[0].url, sources[1].url],
+      citation_indices: [1, 2]
+    }];
+    const created = await store.createDraft("draft-ledger-paused-01", draft);
+    expect(created.accepted).toBe(true);
+    expect(await store.setRuntimePaused(true, 2)).toMatchObject({
+      updated: true, paused: true, version: 2
+    });
+    const evidence = [
+      { source: "OpenAI News", title: "A", url: sources[0].url, status: "source_retrieved_not_fact_checked", excerpt: "A sufficiently long retrieved source excerpt describing the evidence process, its constraints, and the exact technical behavior for a reviewer." },
+      { source: "Google DeepMind", title: "B", url: sources[1].url, status: "source_retrieved_not_fact_checked", excerpt: "A second sufficiently long retrieved source excerpt describing the evidence process, its constraints, and the exact technical behavior for a reviewer." }
+    ];
+    expect(await store.storeEvidenceLedger("draft-ledger-paused-01", created.artifact.version, evidence))
+      .toEqual({ stored: false, reason: "runtime_paused" });
+    const unchanged = await store.getDraft("draft-ledger-paused-01");
+    expect(unchanged.version).toBe(created.artifact.version);
+    expect(unchanged.evidence_review).toBeNull();
+    expect(await store.setRuntimePaused(false, 1)).toMatchObject({
+      updated: false, reason: "runtime_control_version_stale"
+    });
+  });
+
+  it("rejects content revision and quality-review writes after Emergency Pause", async () => {
+    const draft = validDraft();
+    const created = await store.createDraft("draft-pause-revision-01", draft);
+    expect(created.accepted).toBe(true);
+    const revisedDraft = { ...draft, title: "Không được phép sửa sau Pause" };
+    expect(await store.setRuntimePaused(true, 2)).toMatchObject({
+      updated: true, paused: true, version: 2
+    });
+
+    expect(await store.reviseDraft("draft-pause-revision-01", created.artifact.version, revisedDraft))
+      .toEqual({ updated: false, reason: "runtime_paused" });
+    expect(await store.reviewDraft("draft-pause-revision-01", created.artifact.version))
+      .toEqual({ reviewed: false, reason: "runtime_paused" });
+
+    const unchanged = await store.getDraft("draft-pause-revision-01");
+    expect(unchanged.version).toBe(created.artifact.version);
+    expect(unchanged.draft.title).toBe(draft.title);
+    expect(unchanged.quality_review.ok).toBe(created.artifact.quality_review.ok);
+    expect(unchanged.quality_review.status).toBe(created.artifact.quality_review.status);
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
+  });
+
+  it("requires reviewer mutations to match the authoritative control version at the local commit boundary", async () => {
+    const draft = validDraft();
+    draft.claims = [{
+      claim_id: "claim-control-version-01",
+      claim: "Reviewer writes must be fenced by the authoritative runtime-control version.",
+      evidence_urls: [sources[0].url, sources[1].url],
+      citation_indices: [1, 2]
+    }];
+    const created = await store.createDraft("draft-control-version-01", draft);
+    expect(created.accepted).toBe(true);
+
+    expect(await store.reviseDraft(
+      "draft-control-version-01", created.artifact.version, { ...draft, title: "Stale control version" }, 2
+    )).toEqual({ updated: false, reason: "runtime_control_version_conflict" });
+    expect(await store.storeEvidenceLedger(
+      "draft-control-version-01", created.artifact.version, undefined, 2
+    )).toEqual({ stored: false, reason: "runtime_control_version_conflict" });
+
+    const unchanged = await store.getDraft("draft-control-version-01");
+    expect(unchanged.version).toBe(created.artifact.version);
+    expect(unchanged.draft.title).toBe(draft.title);
+    expect(await store.reviseDraft(
+      "draft-control-version-01", created.artifact.version, { ...draft, title: "Matching control version" }, 1
+    )).toMatchObject({ updated: true });
   });
 
   it("requires a verified Google reviewer session before authoring revisions or claim decisions", async () => {

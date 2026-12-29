@@ -2,8 +2,9 @@ import { callStateStore } from "./state-store-client.mjs";
 import { verifyGitHubActionsOidcTokenWithTrustedJwks } from "./github-oidc-trusted-verify.mjs";
 
 const MAX_REPLAY_RESPONSE_BYTES = 1024;
+const OIDC_REPLAY_STORE_TIMEOUT_MS = 5_000;
 
-async function readReplayResponse(response) {
+export async function readReplayResponse(response, deadlineAt) {
   if (!response || response.status !== 200 ||
       !response.headers?.get("content-type")?.match(/^application\/json(?:\s*;|\s*$)/i)) {
     return null;
@@ -16,19 +17,43 @@ async function readReplayResponse(response) {
   }
   if (!response.body || typeof response.body.getReader !== "function") return null;
 
+  if (!Number.isSafeInteger(deadlineAt) || deadlineAt <= Date.now()) return null;
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
+  const cancelReader = () => {
+    try { Promise.resolve(reader.cancel()).catch(() => {}); } catch {}
+  };
   try {
     while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_REPLAY_RESPONSE_BYTES) {
-        try { await reader.cancel(); } catch {}
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) {
+        cancelReader();
         return null;
       }
-      chunks.push(value);
+      let timeoutId;
+      let timedOut = false;
+      const timeoutPromise = new Promise((resolve) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          cancelReader();
+          resolve(null);
+        }, remainingMs);
+      });
+      let readResult;
+      try {
+        readResult = await Promise.race([reader.read(), timeoutPromise]);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+      if (timedOut || !readResult) return null;
+      if (readResult.done) break;
+      total += readResult.value.byteLength;
+      if (total > MAX_REPLAY_RESPONSE_BYTES) {
+        cancelReader();
+        return null;
+      }
+      chunks.push(readResult.value);
     }
   } catch {
     return null;
@@ -77,12 +102,13 @@ export async function authorizeGitHubActionsOperator(token, {
   });
   if (!verified.ok) return verified;
 
+  const replayDeadlineAt = Date.now() + OIDC_REPLAY_STORE_TIMEOUT_MS;
   let response;
   try {
     response = await callStateStoreImpl(env, "oidcReplayConsume", {
       jti: verified.identity.jti,
       expiresAt: String(verified.identity.expiresAt),
-    });
+    }, { timeoutMs: OIDC_REPLAY_STORE_TIMEOUT_MS });
   } catch {
     return { ok: false, error: "oidc_replay_store_unavailable" };
   }
@@ -90,7 +116,7 @@ export async function authorizeGitHubActionsOperator(token, {
   if (response?.status === 409) return { ok: false, error: "oidc_token_replayed" };
   if (response?.status !== 200) return { ok: false, error: "oidc_replay_store_unavailable" };
 
-  const replay = await readReplayResponse(response);
+  const replay = await readReplayResponse(response, replayDeadlineAt);
   if (!replay || replay.ok !== true || replay.consumed !== true ||
       Object.keys(replay).some((key) => !["ok", "consumed"].includes(key))) {
     return { ok: false, error: "oidc_replay_response_invalid" };
