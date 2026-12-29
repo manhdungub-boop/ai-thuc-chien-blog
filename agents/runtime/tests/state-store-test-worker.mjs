@@ -38,6 +38,17 @@ export class TestAgentStateStore extends AgentStateStore {
     super(ctx, testEnv);
     this.faultSuiteMode = faultSuiteMode;
     this.failNextAlarmSchedule = 0;
+    this.alarmDeleteGate = null;
+    const originalDeleteAlarm = this.ctx.storage.deleteAlarm.bind(this.ctx.storage);
+    this.ctx.storage.deleteAlarm = async (...args) => {
+      const gate = this.alarmDeleteGate;
+      if (gate) {
+        this.alarmDeleteGate = null;
+        gate.enteredResolve();
+        await gate.releasePromise;
+      }
+      return originalDeleteAlarm(...args);
+    };
     this.testClockReads = new WeakMap();
   }
 
@@ -65,7 +76,7 @@ export class TestAgentStateStore extends AgentStateStore {
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (!["/__test/rollback", "/__test/downgrade-v1", "/__test/prune", "/__test/seed-prune-fixture", "/__test/prune-counts", "/__test/downgrade-v6-budget-only", "/__test/downgrade-v6-result-only", "/__test/schema-state", "/__test/alarm-state", "/__test/delete-alarm", "/__test/expire-lease", "/__test/expire-and-fire", "/__test/fire-alarm", "/__test/fail-next-alarm-schedule", "/__test/arm-next-alarm-schedule-failure", "/__test/fault-suite"].includes(url.pathname)) {
+    if (!["/__test/rollback", "/__test/downgrade-v1", "/__test/prune", "/__test/seed-prune-fixture", "/__test/prune-counts", "/__test/downgrade-v6-budget-only", "/__test/downgrade-v6-result-only", "/__test/schema-state", "/__test/alarm-state", "/__test/delete-alarm", "/__test/expire-lease", "/__test/expire-and-fire", "/__test/fire-alarm", "/__test/fail-next-alarm-schedule", "/__test/arm-next-alarm-schedule-failure", "/__test/arm-alarm-delete-gate", "/__test/wait-alarm-delete-gate", "/__test/release-alarm-delete-gate", "/__test/fault-suite"].includes(url.pathname)) {
       return super.fetch(request);
     }
     if (url.pathname === "/__test/alarm-state" || url.pathname === "/__test/schema-state" || url.pathname === "/__test/prune-counts" ? request.method !== "GET" : request.method !== "POST") {
@@ -402,6 +413,27 @@ export class TestAgentStateStore extends AgentStateStore {
         return jsonResponse(report ?? { ok: false, error: "fault_suite_failed" }, report?.ok ? 200 : 500);
       }
 
+      if (url.pathname === "/__test/arm-alarm-delete-gate" && request.method === "POST") {
+        if (this.alarmDeleteGate) return jsonResponse({ ok: false, error: "alarm_delete_gate_already_armed" }, 409);
+        let enteredResolve;
+        let releaseResolve;
+        const enteredPromise = new Promise((resolve) => { enteredResolve = resolve; });
+        const releasePromise = new Promise((resolve) => { releaseResolve = resolve; });
+        this.alarmDeleteGate = { enteredPromise, enteredResolve, releasePromise, releaseResolve };
+        return jsonResponse({ ok: true });
+      }
+      if (url.pathname === "/__test/wait-alarm-delete-gate" && request.method === "POST") {
+        const gate = this.alarmDeleteGate;
+        if (!gate) return jsonResponse({ ok: false, error: "alarm_delete_gate_not_armed" }, 409);
+        await gate.enteredPromise;
+        return jsonResponse({ ok: true });
+      }
+      if (url.pathname === "/__test/release-alarm-delete-gate" && request.method === "POST") {
+        const gate = this.alarmDeleteGate;
+        if (!gate) return jsonResponse({ ok: false, error: "alarm_delete_gate_not_armed" }, 409);
+        gate.releaseResolve();
+        return jsonResponse({ ok: true });
+      }
       if (url.pathname === "/__test/alarm-state" && request.method === "GET") {
         return jsonResponse({ ok: true, alarmAt: await this.ctx.storage.getAlarm() });
       }
