@@ -361,6 +361,15 @@ export class AgentDraftStore extends DurableObject {
   }
 
   async reviseDraft(id, expectedVersion, draft) {
+    return this.ctx.storage.transactionSync(() => {
+      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      if (!control) return { updated: false, reason: "runtime_control_unavailable" };
+      if (control.paused === 1) return { updated: false, reason: "runtime_paused" };
+      return this.#reviseDraftInternal(id, expectedVersion, draft);
+    });
+  }
+
+  #reviseDraftInternal(id, expectedVersion, draft) {
     if (typeof id !== "string" || !ID_PATTERN.test(id) || !Number.isInteger(expectedVersion) || expectedVersion < 1) {
       return { updated: false, reason: "invalid_revision_request" };
     }
