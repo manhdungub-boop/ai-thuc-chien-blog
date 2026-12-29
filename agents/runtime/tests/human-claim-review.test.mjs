@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { expect } from "./test-compat.mjs";
-import { recordHumanClaimReview } from "../src/human-claim-review.mjs";
+import { recordHumanClaimReview, estimateMaxHumanClaimReviewRecordBytes } from "../src/human-claim-review.mjs";
 
 const sources = [
   { source: "OpenAI News", title: "A", url: "https://openai.com/index/a", host: "openai.com", excerpt: "A sufficiently long excerpt about the research topic, methods, limitations and reported observations. ".repeat(2).slice(0, 180) },
@@ -40,6 +40,46 @@ describe("human claim review record", () => {
     expect(result.claims[0].claim_fingerprint_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(result.claims[0].evidence_urls).toHaveLength(2);
     expect(result.limitations.join(" ")).toContain("does not establish truth");
+  });
+
+  it("bounds aggregate UTF-8 reviewer notes and estimates the largest valid record", async () => {
+    const singleLedger = { ...ledger, claims: [ledger.claims[0]] };
+    const maximumNote = "\\u0800".repeat(500);
+    const maximumDecision = {
+      claim_id: singleLedger.claims[0].claim_id,
+      decision: "supported",
+      reviewer_note: maximumNote,
+      evidence_reviews: sources.map(source => ({
+        source_url: source.url,
+        decision: "supports",
+        reviewer_note: maximumNote
+      }))
+    };
+    const result = await recordHumanClaimReview(
+      singleLedger, [maximumDecision], reviewer, { now: fixedNow }
+    );
+    expect(result.ok).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(result)).byteLength)
+      .toBeLessThanOrEqual(estimateMaxHumanClaimReviewRecordBytes(singleLedger));
+
+    const manyClaims = Array.from({ length: 40 }, (_, index) => ({
+      ...ledger.claims[0],
+      claim_id: "claim-budget-" + index
+    }));
+    const excessiveDecisions = manyClaims.map(claim => ({
+      claim_id: claim.claim_id,
+      decision: "supported",
+      reviewer_note: maximumNote,
+      evidence_reviews: sources.map(source => ({
+        source_url: source.url,
+        decision: "supports",
+        reviewer_note: maximumNote
+      }))
+    }));
+    const rejected = await recordHumanClaimReview(
+      { ...ledger, claims: manyClaims }, excessiveDecisions, reviewer, { now: fixedNow }
+    );
+    expect(rejected).toEqual({ ok: false, status: "review_note_budget_exceeded" });
   });
 
   it("rejects partial, duplicate, unknown, or unsupported decisions atomically", async () => {
