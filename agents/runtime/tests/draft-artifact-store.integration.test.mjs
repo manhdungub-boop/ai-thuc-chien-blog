@@ -309,6 +309,28 @@ describe("AgentDraftStore Durable Object", () => {
     });
   });
 
+  it("rejects content revision and quality-review writes after Emergency Pause", async () => {
+    const draft = validDraft();
+    const created = await store.createDraft("draft-pause-revision-01", draft);
+    expect(created.accepted).toBe(true);
+    const revisedDraft = { ...draft, title: "Không được phép sửa sau Pause" };
+    expect(await store.setRuntimePaused(true, 2)).toMatchObject({
+      updated: true, paused: true, version: 2
+    });
+
+    expect(await store.reviseDraft("draft-pause-revision-01", created.artifact.version, revisedDraft))
+      .toEqual({ updated: false, reason: "runtime_paused" });
+    expect(await store.reviewDraft("draft-pause-revision-01", created.artifact.version))
+      .toEqual({ reviewed: false, reason: "runtime_paused" });
+
+    const unchanged = await store.getDraft("draft-pause-revision-01");
+    expect(unchanged.version).toBe(created.artifact.version);
+    expect(unchanged.title).toBe(draft.title);
+    expect(unchanged.quality_review).toBe(created.artifact.quality_review);
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
+  });
+
   it("requires a verified Google reviewer session before authoring revisions or claim decisions", async () => {
     const created = await store.createDraft("draft-reviewer-auth-01", validDraft());
     const revised = await store.reviseDraftForReviewer(
