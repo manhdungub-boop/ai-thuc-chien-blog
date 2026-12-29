@@ -3,6 +3,7 @@ import { classifyResearchPublisher } from "./research-publisher-policy.mjs";
 const MAX_CLAIMS = 40;
 const MIN_NOTE_CHARS = 20;
 const MAX_NOTE_CHARS = 500;
+const MAX_TOTAL_REVIEW_NOTE_BYTES = 16 * 1024;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 const DECISIONS = new Set(["supported", "unsupported", "needs_revision"]);
 
@@ -97,6 +98,7 @@ export async function verifyHumanClaimReviewRecord(record, ledger, {
   }
 
   const recordById = new Map();
+  let totalReviewNoteBytes = 0;
   for (const reviewed of record.claims) {
     if (typeof reviewed?.claim_id !== "string" ||
         recordById.has(reviewed.claim_id) ||
@@ -109,6 +111,15 @@ export async function verifyHumanClaimReviewRecord(record, ledger, {
         !Array.isArray(reviewed.evidence_urls) ||
         !Array.isArray(reviewed.evidence_reviews)) {
       return { ok: false, status: "invalid_reviewed_claim" };
+    }
+    totalReviewNoteBytes += new TextEncoder().encode(reviewed.reviewer_note).byteLength;
+    for (const evidenceReview of reviewed.evidence_reviews) {
+      if (typeof evidenceReview?.reviewer_note === "string") {
+        totalReviewNoteBytes += new TextEncoder().encode(evidenceReview.reviewer_note).byteLength;
+      }
+    }
+    if (totalReviewNoteBytes > MAX_TOTAL_REVIEW_NOTE_BYTES) {
+      return { ok: false, status: "review_note_budget_exceeded" };
     }
     recordById.set(reviewed.claim_id, reviewed);
   }
