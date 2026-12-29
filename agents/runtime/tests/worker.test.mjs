@@ -1120,7 +1120,7 @@ test("failed Draft Store sync after Resume conditionally compensates to a durabl
         control = { paused: false, version: control.version + 1 };
         return Response.json({ ok: true, changed: true, control });
       }
-      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+      if (url.pathname === "/control/compensate-resume" && internalRequest.method === "POST") {
         const body = await internalRequest.json();
         if (body.expectedVersion !== control.version) {
           return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
@@ -1172,7 +1172,7 @@ test("Resume compensation preserves a newer Emergency Pause without stale retry"
         stateMutations.push("resume");
         return Response.json({ ok: true, changed: true, control: { paused: false, version: 8 } });
       }
-      if (url.pathname === "/control/pause" && internalRequest.method === "POST") {
+      if (url.pathname === "/control/compensate-resume" && internalRequest.method === "POST") {
         stateMutations.push("stale-compensation-pause");
         return Response.json({ ok: false, error: "runtime_control_version_conflict" }, { status: 409 });
       }
