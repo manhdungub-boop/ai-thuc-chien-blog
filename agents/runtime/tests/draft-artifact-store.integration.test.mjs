@@ -317,9 +317,6 @@ describe("AgentDraftStore Durable Object", () => {
     expect(compacted.status).toBe("article_claim_evidence_not_ready");
     expect(compacted.publication_authorized).toBe(false);
     expect(compacted.evidence_summary.evidence_decision_counts).toEqual({ supports: 2, contradicts: 1, insufficient: 1 });
-    expect(compacted.evidence_summary.contradicting_evidence).toEqual([
-      { claim_id: "claim-1", source_host: "openai.com" }
-    ]);
     expect(compacted.evidence_summary.insufficient_count).toBe(1);
     expect(compacted.evidence_summary).not.toHaveProperty("contradicting_evidence");
     expect(compacted.evidence_summary).not.toHaveProperty("insufficient_evidence");
