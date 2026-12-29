@@ -696,6 +696,9 @@ describe("AgentDraftStore Durable Object", () => {
     await runtime.mf.dispose();
     runtime = await createLegacyStoresRuntime({ bindings: REVIEWER_AUTH_BINDINGS });
     store = runtime.drafts.get(runtime.drafts.idFromName("agent-draft-store-authenticated-review"));
+    expect(await store.setRuntimePaused(false, 1)).toMatchObject({
+      updated: true, paused: false, version: 1
+    });
 
     const id = "draft-authenticated-review-01";
     const draft = validDraft();
