@@ -355,7 +355,7 @@ describe("AgentDraftStore Durable Object", () => {
     expect(compacted.publication_authorized).toBe(false);
     expect(compacted.content_published).toBe(false);
     expect(compacted.social_post_published).toBe(false);
-    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength).toBeLessThanOrEqual(8 * 1024);
+    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength <= 8 * 1024).toBe(true);
   });
 
   it("invalidates a persisted evidence ledger when the article draft is revised", async () => {
