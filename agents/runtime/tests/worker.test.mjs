@@ -1142,6 +1142,8 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
   let latestControlEvent = null;
   let delayedFinishObserved = false;
   let delayedDraftSyncObserved = false;
+  let draftStoreSyncPaused = false;
+  let loseFinishResponseAfterCommit = true;
   let startCommittedResolve;
   let reserveStartedResolve;
   const startCommitted = new Promise(resolve => { startCommittedResolve = resolve; });
@@ -1189,6 +1191,10 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
         }
         control = { paused: true, version: control.version + 1, changedAt: Date.now() };
         latestControlEvent = { action: "pause", actor: body.actor, reason: body.reason, requestId: body.requestId };
+        if (loseFinishResponseAfterCommit) {
+          loseFinishResponseAfterCommit = false;
+          throw new Error("simulated_finish_response_lost_after_commit");
+        }
         return Response.json({ ok: true, changed: true, control });
       }
       throw new Error("unexpected_state_store_route:" + request.method + ":" + url.pathname);
@@ -1198,6 +1204,7 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     async setRuntimePaused(paused, version) {
       await new Promise(resolve => setTimeout(resolve, 25));
       delayedDraftSyncObserved = true;
+      draftStoreSyncPaused = paused;
       return { updated: true, paused, version };
     },
   };
@@ -1303,6 +1310,10 @@ test("OIDC route preserves durable Pause after caller disconnects following one-
     assert.equal(latestControlEvent?.reason, "one-shot OIDC Preview E2E complete");
     assert.equal(delayedFinishObserved, true, "waitUntil must retain the delayed durable Pause finish after disconnect");
     assert.equal(delayedDraftSyncObserved, true, "waitUntil must retain the delayed Draft Store Pause fence after disconnect");
+    assert.equal(loseFinishResponseAfterCommit, false,
+      "the test must exercise a lost response after the durable Pause commit");
+    assert.equal(draftStoreSyncPaused, true,
+      "the State Store snapshot must be re-read and the Draft Store Pause fence restored after a lost response");
   } finally {
     globalThis.fetch = originalFetch;
   }
