@@ -324,7 +324,7 @@ describe("AgentDraftStore Durable Object", () => {
     expect(compacted).not.toHaveProperty("arbitrary_nested_payload");
     expect(JSON.stringify(compacted)).not.toContain(note);
     expect(compacted.issues[0].code).toBe("claim_not_supported");
-    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength).toBeLessThanOrEqual(8 * 1024);
+    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength <= 8 * 1024).toBe(true);
   });
 
   it("keeps readiness within its reserved byte budget while preserving the release status", async () => {
