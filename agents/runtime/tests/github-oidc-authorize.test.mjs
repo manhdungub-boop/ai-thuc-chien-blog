@@ -156,3 +156,24 @@ test("does not contact State Store when JWT verification fails", async () => {
   assert.equal(result.ok, false);
   assert.equal(called, false);
 });
+
+test("fails closed when bounded replay consumption times out and preserves the one-shot timeout contract", async () => {
+  const { token, fetchImpl } = await makeFixture();
+  let observedOptions = null;
+  const result = await authorizeGitHubActionsOperator(token, {
+    expected,
+    nowSeconds: now,
+    fetchImpl,
+    callStateStoreImpl: async (_env, operation, input, options) => {
+      assert.equal(operation, "oidcReplayConsume");
+      assert.equal(input.jti, "authorize-test-jti-0001");
+      observedOptions = options;
+      const error = new Error("state_store_request_timeout");
+      error.code = "state_store_request_timeout";
+      throw error;
+    },
+  });
+
+  assert.deepEqual(observedOptions, { timeoutMs: 5_000 });
+  assert.deepEqual(result, { ok: false, error: "oidc_replay_store_unavailable" });
+});
