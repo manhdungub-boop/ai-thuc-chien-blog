@@ -1312,6 +1312,53 @@ test("OIDC finish cancels only its request-owned running task and fences the lea
   });
 });
 
+test("OIDC finish cancels its own queued task before a later operator Resume can dispatch it", async () => {
+  await withRuntime({ resumeControl: false }, async ({ stub }) => {
+    const actor = "github-actions:12345";
+    const requestId = crypto.randomUUID();
+    const started = await call(stub, "/control/oidc-run/start", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E",
+      expectedVersion: 0, startDeadlineAt: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(started.status, 200);
+    const owned = await call(stub, "/reserve", { task: {
+      type: "content.review",
+      idempotencyKey: "oidc-preview-e2e:" + requestId,
+      payload: { articlePath: "articles/demo-article.html" },
+    } });
+    assert.equal(owned.status, 201);
+    const unrelated = await call(stub, "/reserve", task("unrelated-queued-after-oidc"));
+    assert.equal(unrelated.status, 201);
+
+    const finished = await call(stub, "/control/oidc-run/finish", {
+      actor, requestId, reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: started.body.control.version,
+    });
+    assert.equal(finished.status, 200);
+    assert.equal(finished.body.control.paused, true);
+
+    const ownedAfterFinish = await call(stub, "/task?id=" + encodeURIComponent(owned.body.task.taskId));
+    const unrelatedAfterFinish = await call(stub, "/task?id=" + encodeURIComponent(unrelated.body.task.taskId));
+    assert.equal(ownedAfterFinish.body.task.state, "cancelled",
+      "normal one-shot cleanup must atomically cancel its reserved-but-unclaimed task");
+    assert.equal(unrelatedAfterFinish.body.task.state, "queued",
+      "cleanup must not cancel an unrelated queued task");
+    assert.equal((await call(stub, "/claim", { taskId: owned.body.task.taskId })).status, 409,
+      "the interrupted one-shot task must remain unclaimable");
+
+    const resumed = await resumeWithCurrentVersion(stub, {
+      actor: "operator-after-oidc",
+      requestId: crypto.randomUUID(),
+      reason: "resume after interrupted one-shot",
+    });
+    assert.equal(resumed.status, 200);
+    assert.equal((await call(stub, "/claim", { taskId: owned.body.task.taskId })).status, 409,
+      "operator Resume must never dispatch the cancelled one-shot task");
+    assert.equal((await call(stub, "/claim", { taskId: unrelated.body.task.taskId })).status, 200,
+      "unrelated queued work remains available after operator Resume");
+  });
+});
+
 test("OIDC finish cancels its queued task when an operator Pause wins before claim", async () => {
   await withRuntime({ resumeControl: false }, async ({ stub }) => {
     const actor = "github-actions:12345";
