@@ -218,8 +218,9 @@ export async function recordHumanClaimReview(ledger, decisions, reviewer, {
 
 /**
  * Return a conservative byte bound for a valid review record for this ledger.
- * The estimate reserves the aggregate note budget using three-byte UTF-8
- * characters, the maximum reviewer reference, timestamp and SHA-256 fields.
+ * Reviewer notes are modeled as one-byte control characters because JSON
+ * escapes each as six ASCII bytes; this bounds serialization expansion under
+ * the aggregate UTF-8 note budget.
  */
 export function estimateMaxHumanClaimReviewRecordBytes(ledger) {
   if (!Array.isArray(ledger?.claims) || ledger.claims.length < 1 ||
@@ -229,15 +230,14 @@ export function estimateMaxHumanClaimReviewRecordBytes(ledger) {
 
   const slots = ledger.claims.flatMap(claim => [null, ...claim.sources]);
   const noteLengths = slots.map(() => 20);
-  let remainingBytes = MAX_TOTAL_REVIEW_NOTE_BYTES -
-    (noteLengths.length * 20 * 3);
+  let remainingBytes = MAX_TOTAL_REVIEW_NOTE_BYTES - noteLengths.length * 20;
   if (remainingBytes < 0) return Infinity;
-  for (let index = 0; index < noteLengths.length && remainingBytes >= 3; index += 1) {
-    const extra = Math.min(480, Math.floor(remainingBytes / 3));
+  for (let index = 0; index < noteLengths.length && remainingBytes > 0; index += 1) {
+    const extra = Math.min(480, remainingBytes);
     noteLengths[index] += extra;
-    remainingBytes -= extra * 3;
+    remainingBytes -= extra;
   }
-  const notes = noteLengths.map(length => "\u0800".repeat(length));
+  const notes = noteLengths.map(length => "\u0000".repeat(length));
   let noteIndex = 0;
   const reviewerRef = "a" + "x".repeat(63);
   const reviewedAt = "9999-12-31T23:59:59.999Z";
