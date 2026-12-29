@@ -214,3 +214,20 @@ The first implementation PR should contain only:
 - no lease proof signing, no reviewer-route integration, no Draft Store changes, no new secret, no alarm trigger enabling, and no deployment.
 
 A later PR may add dedicated proof signing/verification and Draft Store commit-boundary enforcement only after the State Store foundation is reviewed. Until then, reviewer authoring routes remain disabled/fail-closed and the new State Store lease API must not be treated as sufficient authorization by itself.
+
+
+#### Confirmed Cloudflare alarm constraint and selected design
+
+Cloudflare's current Durable Objects Alarms documentation (updated 2026-12-22) confirms that **each Durable Object can have only one scheduled alarm**; a later `setAlarm()` overrides the prior alarm. Multiple logical deadlines must be multiplexed through one durable schedule. Alarm handlers are at-least-once, but platform retries after uncaught errors are limited (up to six retries); a handler that needs longer recovery must persist its next retry and explicitly re-arm it before returning.
+
+For the first implementation, choose **one durable alarm multiplexer in AgentStateStore**, not a second Durable Object:
+- Persist each logical due time in SQLite (task recovery due time and authoring drain due time).
+- Derive the earliest outstanding due time from durable state and set the one platform alarm to that time.
+- A cleanup path may delete the platform alarm only after re-reading all logical obligations and proving there are none.
+- Every code path that currently calls `setAlarm()` or `deleteAlarm()` must route through the same multiplexer. The existing task recovery scheduler cannot independently delete or overwrite the authoring drain wake-up.
+- The multiplexer must schedule authoring drain even when `AGENT_RECOVERY_ALARM_ENABLED=false`; that flag controls task recovery only.
+- `alarm()` processes all due logical obligations idempotently, then derives and schedules the next due event. If processing fails, it must persist a bounded retry time and re-arm before returning; do not rely only on the platform's finite retry count.
+- The first implementation must include deterministic tests proving that task-recovery alarm rescheduling cannot erase an authoring-drain deadline and that deleting the last task lease alarm preserves a pending authoring drain.
+- This choice avoids a new Durable Object binding/migration and keeps the authoring gate and its leases in one transactional authority. Reconsider a separate DO only if later measured contention or ownership boundaries justify the added cross-DO protocol.
+
+Source: https://developers.cloudflare.com/durable-objects/api/alarms/ (Cloudflare Durable Objects Alarms documentation, updated 2026-12-22).
