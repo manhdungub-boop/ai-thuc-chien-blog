@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { canStartOidcOneShot, finishOidcRuntimeControl, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
+import worker, { canStartOidcOneShot, finishOidcRuntimeControl, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult, syncVerifiedPauseSnapshot } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
 import { verifyGitHubActionsOidcToken } from "../src/github-oidc-verify.mjs";
 
@@ -45,6 +45,45 @@ test("OIDC one-shot cannot override an existing durable emergency pause", () => 
   assert.equal(canStartOidcOneShot({ paused: false, version: -1 }), false);
   assert.equal(canStartOidcOneShot({ paused: false, version: 1.5 }), false);
   assert.equal(canStartOidcOneShot(null), false);
+});
+
+test("verified State Store Pause remains verified when emergency Draft Store sync fails", async () => {
+  const control = { paused: true, version: 19, changedAt: 123 };
+  const result = await syncVerifiedPauseSnapshot({
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused() {
+          throw new Error("simulated_draft_store_unavailable");
+        },
+      }),
+    },
+  }, control, { emergency_pause_preserved: true });
+
+  assert.equal(result.pauseVerified, true,
+    "authoritative State Store Pause must remain verified");
+  assert.equal(result.draftStoreSync.ok, false,
+    "secondary Draft Store failure must remain separately visible");
+  assert.equal(result.draftStoreSync.error, "draft_store_control_sync_failed");
+  assert.equal(result.draftStoreSync.emergency_pause_preserved, true);
+  assert.deepEqual(control, { paused: true, version: 19, changedAt: 123 });
+});
+
+test("verified State Store Pause reports a successful bounded Draft Store sync", async () => {
+  const result = await syncVerifiedPauseSnapshot({
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused(paused, version) {
+          return { updated: true, paused, version };
+        },
+      }),
+    },
+  }, { paused: true, version: 20, changedAt: 124 });
+
+  assert.equal(result.pauseVerified, true);
+  assert.equal(result.draftStoreSync.ok, true);
+  assert.equal(result.draftStoreSync.draft_store_version, 20);
 });
 
 test("OIDC finish failure applies a version-fenced fallback Pause and verifies both stores", async () => {
