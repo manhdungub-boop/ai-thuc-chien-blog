@@ -4,11 +4,13 @@ import { selectProvider } from "./provider-policy.mjs";
 import { assessArticleEvidenceReadiness } from "./article-evidence-readiness.mjs";
 import { verifyGoogleReviewerSessionToken } from "./google-reviewer-oauth.mjs";
 import { buildHumanClaimReviewLedger } from "./human-claim-ledger-builder.mjs";
-import { recordHumanClaimReview } from "./human-claim-review.mjs";
+import { recordHumanClaimReview, estimateMaxHumanClaimReviewRecordBytes } from "./human-claim-review.mjs";
 import { classifyResearchPublisher } from "./research-publisher-policy.mjs";
 
 const MAX_ARTIFACT_BYTES = 48 * 1024;
 const MAX_EVIDENCE_REVIEW_BYTES = 48 * 1024;
+const MAX_EVIDENCE_READINESS_BYTES = 8 * 1024;
+const MAX_EVIDENCE_LEDGER_BYTES = 24 * 1024;
 const MAX_RESEARCH_EVIDENCE_BYTES = 12 * 1024;
 const MAX_SOURCES = 20;
 const MAX_CLAIMS = 40;
@@ -157,50 +159,121 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function compactEvidenceReadinessDiagnostics(readiness) {
+export function compactEvidenceReadinessDiagnostics(readiness) {
   const issues = Array.isArray(readiness?.issues) ? readiness.issues : [];
   const candidates = Array.isArray(readiness?.unreviewed_quantitative_claim_candidates)
     ? readiness.unreviewed_quantitative_claim_candidates
     : [];
-  const limit = 20;
-  const compact = value => {
+  const evidenceSummary = readiness?.evidence_summary;
+  const boundedText = (value, max = 64) =>
+    typeof value === "string" ? value.slice(0, max) : undefined;
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const claimIds = values => Array.isArray(values)
+    ? values.filter(value => typeof value === "string").slice(0, MAX_CLAIMS).map(value => value.slice(0, 64))
+    : [];
+  const compactDiagnostic = value => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return {};
     const output = {};
-    for (const key of ["code", "claim_id", "citation_index", "paragraph_index", "detection"]) {
-      if (typeof value[key] === "string" || Number.isSafeInteger(value[key])) output[key] = value[key];
+    for (const key of ["code", "claim_id", "detection", "decision"]) {
+      const text = boundedText(value[key], key === "decision" ? 32 : 64);
+      if (text !== undefined) output[key] = text;
     }
-    if (typeof value.excerpt === "string") output.excerpt = value.excerpt.slice(0, 160);
-    if (typeof value.decision === "string") output.decision = value.decision.slice(0, 64);
-    if (Array.isArray(value.expected_citation_indices)) {
-      output.expected_citation_indices = value.expected_citation_indices
-        .filter(index => Number.isSafeInteger(index) && index >= 0 && index <= 10_000)
-        .slice(0, 20);
-    }
-    if (Array.isArray(value.evidence_urls)) {
-      output.evidence_urls = value.evidence_urls.slice(0, 10).flatMap(candidate => {
-        if (typeof candidate !== "string" || candidate.length > 2_048) return [];
-        try {
-          const parsed = new URL(candidate);
-          if (!["http:", "https:"].includes(parsed.protocol) ||
-              parsed.username || parsed.password) return [];
-          return [parsed.toString()];
-        } catch {
-          return [];
-        }
-      });
+    for (const key of ["citation_index", "paragraph_index"]) {
+      if (Number.isSafeInteger(value[key]) && value[key] >= 0) output[key] = value[key];
     }
     return output;
   };
-  return {
-    ...readiness,
-    issues: issues.slice(0, limit).map(compact),
-    unreviewed_quantitative_claim_candidates: candidates.slice(0, limit).map(compact),
+  const compactEvidenceSummary = evidenceSummary && typeof evidenceSummary === "object"
+    ? {
+        evidence_decision_counts: {
+          supports: count(evidenceSummary.evidence_decision_counts?.supports),
+          contradicts: count(evidenceSummary.evidence_decision_counts?.contradicts),
+          insufficient: count(evidenceSummary.evidence_decision_counts?.insufficient)
+        },
+        contradiction_count: count(evidenceSummary.contradiction_count),
+        insufficient_count: count(evidenceSummary.insufficient_count),
+        claims_with_contradicting_evidence: claimIds(evidenceSummary.claims_with_contradicting_evidence),
+        claims_with_insufficient_evidence: claimIds(evidenceSummary.claims_with_insufficient_evidence)
+      }
+    : undefined;
+  const articleQuality = readiness?.article_quality;
+  const compactArticleQuality = articleQuality && typeof articleQuality === "object"
+    ? {
+        ok: articleQuality.ok === true,
+        status: boundedText(articleQuality.status),
+        metrics: articleQuality.metrics && typeof articleQuality.metrics === "object"
+          ? Object.fromEntries(["word_count", "section_count", "source_count", "title_characters", "meta_description_characters"]
+              .filter(key => Number.isSafeInteger(articleQuality.metrics[key]) && articleQuality.metrics[key] >= 0)
+              .map(key => [key, articleQuality.metrics[key]]))
+          : {},
+        issue_codes: Array.isArray(articleQuality.issues)
+          ? articleQuality.issues.slice(0, 20).map(item => boundedText(item?.code)).filter(Boolean)
+          : []
+      }
+    : undefined;
+
+  const compacted = {
+    ok: readiness?.ok === true,
+    status: boundedText(readiness?.status) || "unknown",
+    ...(boundedText(readiness?.review_status) ? { review_status: boundedText(readiness.review_status) } : {}),
+    ...(Number.isSafeInteger(readiness?.claims_assessed) ? { claims_assessed: readiness.claims_assessed } : {}),
+    ...(compactArticleQuality ? { article_quality: compactArticleQuality } : {}),
+    ...(compactEvidenceSummary ? { evidence_summary: compactEvidenceSummary } : {}),
+    issues: issues.slice(0, 20).map(compactDiagnostic),
+    unreviewed_quantitative_claim_candidates: candidates.slice(0, 20).map(compactDiagnostic),
     diagnostics_summary: {
       issue_count: issues.length,
       candidate_count: candidates.length,
-      issues_truncated: issues.length > limit,
-      candidates_truncated: candidates.length > limit
-    }
+      issues_truncated: issues.length > 20,
+      candidates_truncated: candidates.length > 20
+    },
+    ...(readiness?.quantitative_claim_scan && typeof readiness.quantitative_claim_scan === "object"
+      ? { quantitative_claim_scan: {
+          status: boundedText(readiness.quantitative_claim_scan.status),
+          unreviewed_candidates: count(readiness.quantitative_claim_scan.unreviewed_candidates)
+        } }
+      : {}),
+    ...(Array.isArray(readiness?.limitations) ? { limitations_count: readiness.limitations.length } : {}),
+    ...(typeof readiness?.reviewer_identity_authenticated === "boolean"
+      ? { reviewer_identity_authenticated: readiness.reviewer_identity_authenticated }
+      : {}),
+    publication_authorized: false,
+    content_published: false,
+    social_post_published: false
+  };
+  if (new TextEncoder().encode(JSON.stringify(compacted)).byteLength <= MAX_EVIDENCE_READINESS_BYTES) {
+    return compacted;
+  }
+
+  // Preserve the release decision and aggregate evidence counts if diagnostics
+  // are unexpectedly large; never persist arbitrary nested readiness fields.
+  return {
+    ok: readiness?.ok === true,
+    status: boundedText(readiness?.status) || "unknown",
+    ...(boundedText(readiness?.review_status) ? { review_status: boundedText(readiness.review_status) } : {}),
+    ...(Number.isSafeInteger(readiness?.claims_assessed) ? { claims_assessed: readiness.claims_assessed } : {}),
+    ...(compactArticleQuality ? {
+      article_quality: {
+        ok: compactArticleQuality.ok,
+        status: compactArticleQuality.status,
+        metrics: compactArticleQuality.metrics
+      }
+    } : {}),
+    ...(compactEvidenceSummary ? {
+      evidence_summary: {
+        evidence_decision_counts: compactEvidenceSummary.evidence_decision_counts,
+        contradiction_count: compactEvidenceSummary.contradiction_count,
+        insufficient_count: compactEvidenceSummary.insufficient_count
+      }
+    } : {}),
+    diagnostics_summary: {
+      issue_count: issues.length,
+      candidate_count: candidates.length,
+      diagnostics_compacted: true
+    },
+    publication_authorized: false,
+    content_published: false,
+    social_post_published: false
   };
 }
 
@@ -504,7 +577,11 @@ export class AgentDraftStore extends DurableObject {
     if (!built.ok) return { stored: false, reason: built.reason, ledger_status: built.status };
     const ledger = { ...built, draft_version: current.content_version ?? 1 };
     const ledgerJson = JSON.stringify(ledger);
-    if (new TextEncoder().encode(ledgerJson).byteLength > MAX_EVIDENCE_REVIEW_BYTES) {
+    const ledgerBytes = new TextEncoder().encode(ledgerJson).byteLength;
+    const maximumReviewRecordBytes = estimateMaxHumanClaimReviewRecordBytes(ledger);
+    if (ledgerBytes > MAX_EVIDENCE_LEDGER_BYTES ||
+        !Number.isSafeInteger(maximumReviewRecordBytes) ||
+        ledgerBytes + maximumReviewRecordBytes + MAX_EVIDENCE_READINESS_BYTES > MAX_EVIDENCE_REVIEW_BYTES) {
       return { stored: false, reason: "evidence_review_too_large" };
     }
     const updated = this.ctx.storage.sql.exec(
@@ -555,6 +632,12 @@ export class AgentDraftStore extends DurableObject {
         canonicalJson(ledger) !== canonicalJson(storedLedger)) {
       return { recorded: false, reason: "evidence_ledger_version_or_snapshot_mismatch" };
     }
+    const maximumReviewRecordBytes = estimateMaxHumanClaimReviewRecordBytes(storedLedger);
+    const actualReviewRecordBytes = new TextEncoder().encode(reviewRecordJson).byteLength;
+    if (!Number.isSafeInteger(maximumReviewRecordBytes) ||
+        actualReviewRecordBytes > maximumReviewRecordBytes) {
+      return { recorded: false, reason: "evidence_review_too_large" };
+    }
 
     let readiness;
     try {
@@ -572,8 +655,12 @@ export class AgentDraftStore extends DurableObject {
 
     const persistedReadiness = compactEvidenceReadinessDiagnostics(readiness);
     const readinessJson = JSON.stringify(persistedReadiness);
+    const readinessBytes = new TextEncoder().encode(readinessJson).byteLength;
     const reviewBytes = new TextEncoder().encode(ledgerJson + reviewRecordJson + readinessJson).byteLength;
-    if (reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) return { recorded: false, reason: "evidence_review_too_large" };
+    if (readinessBytes > MAX_EVIDENCE_READINESS_BYTES ||
+        reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) {
+      return { recorded: false, reason: "evidence_review_too_large" };
+    }
 
     const commit = this.ctx.storage.transactionSync(() => {
       const control = this.ctx.storage.sql.exec("SELECT paused, version FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
@@ -642,15 +729,6 @@ export class AgentDraftStore extends DurableObject {
    * change article content, create a human decision, or authorize publication.
    */
   async reviewDraft(id, expectedVersion) {
-    return this.ctx.storage.transactionSync(() => {
-      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
-      if (!control) return { reviewed: false, reason: "runtime_control_unavailable" };
-      if (control.paused === 1) return { reviewed: false, reason: "runtime_paused" };
-      return this.#reviewDraftInternal(id, expectedVersion);
-    });
-  }
-
-  #reviewDraftInternal(id, expectedVersion) {
     if (typeof id !== "string" || !ID_PATTERN.test(id) ||
         !Number.isInteger(expectedVersion) || expectedVersion < 1) {
       return { reviewed: false, reason: "invalid_quality_review_request" };

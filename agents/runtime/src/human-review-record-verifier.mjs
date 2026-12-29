@@ -1,4 +1,5 @@
 import { classifyResearchPublisher } from "./research-publisher-policy.mjs";
+import { MAX_TOTAL_REVIEW_NOTE_BYTES } from "./human-claim-review.mjs";
 
 const MAX_CLAIMS = 40;
 const MIN_NOTE_CHARS = 20;
@@ -67,6 +68,35 @@ export async function verifyHumanClaimReviewRecord(record, ledger, {
   now = Date.now(),
   authenticatedReviewer = null
 } = {}) {
+  const exactKeys = (value, keys) =>
+    value && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  const recordKeys = [
+    "ok", "status", "reviewer_ref", "reviewed_at", "claims_received",
+    "claims_reviewed", "claims", "limitations", "safety"
+  ];
+  const safetyKeys = [
+    "human_review_recorded", "publication_authorized", "draft_created",
+    "catalog_modified", "content_published", "social_post_published"
+  ];
+  const recordLimitations = [
+    "The recorded decision is the named reviewer's judgment about the cited excerpts, not an automated fact-check.",
+    "A supported decision does not establish truth, source authority, originality, license compatibility, or copyright clearance.",
+    "This record does not authorize article drafting, catalog writes, public publication, or social posting."
+  ];
+  if (!exactKeys(record, recordKeys) ||
+      !Array.isArray(record.limitations) ||
+      JSON.stringify(record.limitations) !== JSON.stringify(recordLimitations) ||
+      !exactKeys(record.safety, safetyKeys) ||
+      record.safety.human_review_recorded !== true ||
+      record.safety.publication_authorized !== false ||
+      record.safety.draft_created !== false ||
+      record.safety.catalog_modified !== false ||
+      record.safety.content_published !== false ||
+      record.safety.social_post_published !== false) {
+    return { ok: false, status: "invalid_review_record" };
+  }
+
   if (record?.ok !== true ||
       record?.status !== "human_review_recorded_pending_release_gates" ||
       record?.safety?.human_review_recorded !== true ||
@@ -97,8 +127,14 @@ export async function verifyHumanClaimReviewRecord(record, ledger, {
   }
 
   const recordById = new Map();
+  let totalReviewNoteBytes = 0;
   for (const reviewed of record.claims) {
-    if (typeof reviewed?.claim_id !== "string" ||
+    if (!exactKeys(reviewed, [
+          "claim_id", "claim", "decision", "reviewer_note", "reviewer_ref",
+          "reviewed_at", "claim_fingerprint_sha256", "evidence_urls",
+          "evidence_reviews", "review_fingerprint_sha256"
+        ]) ||
+        typeof reviewed?.claim_id !== "string" ||
         recordById.has(reviewed.claim_id) ||
         reviewed.reviewer_ref !== record.reviewer_ref ||
         reviewed.reviewed_at !== record.reviewed_at ||
@@ -109,6 +145,15 @@ export async function verifyHumanClaimReviewRecord(record, ledger, {
         !Array.isArray(reviewed.evidence_urls) ||
         !Array.isArray(reviewed.evidence_reviews)) {
       return { ok: false, status: "invalid_reviewed_claim" };
+    }
+    totalReviewNoteBytes += new TextEncoder().encode(reviewed.reviewer_note).byteLength;
+    for (const evidenceReview of reviewed.evidence_reviews) {
+      if (typeof evidenceReview?.reviewer_note === "string") {
+        totalReviewNoteBytes += new TextEncoder().encode(evidenceReview.reviewer_note).byteLength;
+      }
+    }
+    if (totalReviewNoteBytes > MAX_TOTAL_REVIEW_NOTE_BYTES) {
+      return { ok: false, status: "review_note_budget_exceeded" };
     }
     recordById.set(reviewed.claim_id, reviewed);
   }
@@ -124,6 +169,7 @@ export async function verifyHumanClaimReviewRecord(record, ledger, {
         reviewed.evidence_urls.some((url, index) => url !== claim.sources[index]?.url) ||
         reviewed.evidence_reviews.length !== claim.sources.length ||
         reviewed.evidence_reviews.some((review, index) =>
+          !exactKeys(review, ["source_url", "decision", "reviewer_note"]) ||
           review?.source_url !== claim.sources[index]?.url ||
           !["supports", "contradicts", "insufficient"].includes(review?.decision) ||
           typeof review?.reviewer_note !== "string" ||

@@ -81,6 +81,48 @@ describe("human review record verifier", () => {
     expect(record.claims[0].decision).toBe("needs_revision");
   });
 
+  it("rejects unbudgeted extension fields and aggregate note overflow", async () => {
+    const record = await makeRecord();
+    const extended = await verifyHumanClaimReviewRecord({
+      ...record,
+      unbudgeted_payload: "x".repeat(1000)
+    }, ledger, { now });
+    expect(extended.status).toBe("invalid_review_record");
+
+    const fourClaims = Array.from({ length: 4 }, (_, index) => ({
+      ...ledger.claims[0],
+      claim_id: "claim-budget-" + index
+    }));
+    const fourClaimLedger = { ...ledger, claims: fourClaims };
+    const shortDecisions = fourClaims.map(claim => ({
+      claim_id: claim.claim_id,
+      decision: "supported",
+      reviewer_note: "Both source excerpts support the claim wording.",
+      evidence_reviews: sources.map(source => ({
+        source_url: source.url,
+        decision: "supports",
+        reviewer_note: "This source supports the exact claim wording."
+      }))
+    }));
+    const boundedRecord = await recordHumanClaimReview(
+      fourClaimLedger, shortDecisions, reviewer, { now }
+    );
+    const maximumNote = "\u0800".repeat(500);
+    const oversizedRecord = {
+      ...boundedRecord,
+      claims: boundedRecord.claims.map(claim => ({
+        ...claim,
+        reviewer_note: maximumNote,
+        evidence_reviews: claim.evidence_reviews.map(review => ({
+          ...review,
+          reviewer_note: maximumNote
+        }))
+      }))
+    };
+    const overflow = await verifyHumanClaimReviewRecord(oversizedRecord, fourClaimLedger, { now });
+    expect(overflow.status).toBe("review_note_budget_exceeded");
+  });
+
   it("detects a changed claim after review", async () => {
     const record = await makeRecord();
     const changed = { ...ledger, claims: ledger.claims.map((claim, i) => i ? claim : ({ ...claim, claim: claim.claim + " Changed." })) };
