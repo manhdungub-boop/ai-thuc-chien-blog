@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { canStartOidcOneShot, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
+import worker, { canStartOidcOneShot, finishOidcRuntimeControl, registerProtectedExecution, runWithLeaseHeartbeat, safeReviewResult } from "../src/worker.mjs";
 import { createPreviewReadOnlyReaders } from "../src/preview-read-only-sources.mjs";
 import { verifyGitHubActionsOidcToken } from "../src/github-oidc-verify.mjs";
 
@@ -10,6 +10,104 @@ test("OIDC one-shot cannot override an existing durable emergency pause", () => 
   assert.equal(canStartOidcOneShot({ paused: false, version: -1 }), false);
   assert.equal(canStartOidcOneShot({ paused: false, version: 1.5 }), false);
   assert.equal(canStartOidcOneShot(null), false);
+});
+
+test("OIDC finish failure applies a version-fenced fallback Pause and verifies both stores", async () => {
+  let control = { paused: false, version: 7, changedAt: 1 };
+  let draftControl = { paused: false, version: 7 };
+  const env = {
+    AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: {
+      idFromName: () => "agent-runtime-global",
+      get: () => ({
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname === "/control" && request.method === "GET") {
+            return Response.json({ ok: true, control });
+          }
+          if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+            return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+          }
+          if (url.pathname === "/control/pause" && request.method === "POST") {
+            const body = await request.json();
+            assert.equal(body.expectedVersion, 7);
+            assert.equal(body.reason, "one-shot OIDC Preview E2E cleanup fallback");
+            control = { paused: true, version: 8, changedAt: 2 };
+            return Response.json({ ok: true, changed: true, control });
+          }
+          throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+        },
+      }),
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused(paused, version) {
+          draftControl = { paused, version };
+          return { updated: true, paused, version };
+        },
+      }),
+    },
+  };
+
+  const result = await finishOidcRuntimeControl(env, {
+    actor: "github-actions:342528485",
+    requestId: "oidc-finish-fallback-0001",
+    reason: "one-shot OIDC Preview E2E complete",
+    expectedStartVersion: 7,
+  });
+  assert.equal(result.recoveredPause, true);
+  assert.equal(result.control.paused, true);
+  assert.equal(result.control.version, 8);
+  assert.deepEqual(draftControl, { paused: true, version: 8 });
+});
+
+test("OIDC finish failure never overwrites a newer Resume or unpauses Draft Store", async () => {
+  let pauseCalls = 0;
+  let draftSyncCalls = 0;
+  const control = { paused: false, version: 8, changedAt: 2 };
+  const env = {
+    AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+    AGENT_STATE_STORE: {
+      idFromName: () => "agent-runtime-global",
+      get: () => ({
+        async fetch(request) {
+          const url = new URL(request.url);
+          if (url.pathname === "/control" && request.method === "GET") {
+            return Response.json({ ok: true, control });
+          }
+          if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+            return Response.json({ ok: false, error: "simulated_finish_unavailable" }, { status: 503 });
+          }
+          if (url.pathname === "/control/pause" && request.method === "POST") {
+            pauseCalls++;
+            return Response.json({ ok: false, error: "unexpected_stale_pause" }, { status: 409 });
+          }
+          throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+        },
+      }),
+    },
+    AGENT_DRAFT_STORE: {
+      idFromName: () => "agent-authoring-global",
+      get: () => ({
+        async setRuntimePaused() {
+          draftSyncCalls++;
+          return { updated: true, paused: false, version: 8 };
+        },
+      }),
+    },
+  };
+
+  await assert.rejects(
+    finishOidcRuntimeControl(env, {
+      actor: "github-actions:342528485",
+      requestId: "oidc-finish-stale-0001",
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: 7,
+    }),
+  );
+  assert.equal(pauseCalls, 0, "cleanup must not overwrite a newer versioned Resume");
+  assert.equal(draftSyncCalls, 0, "stale cleanup must not copy an unpaused state into Draft Store");
 });
 
 test("protected execution registers waitUntil before starting and survives caller disconnect", async () => {
