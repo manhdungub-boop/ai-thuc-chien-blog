@@ -99,7 +99,7 @@ function parseControlJson(text) {
   skipWhitespace();
   if (text[index++] !== "{") throw new Error("control_json_invalid");
   const result = {};
-  const allowedKeys = new Set(["reason", "actor", "requestId", "jti", "expiresAt", "expectedVersion", "startDeadlineAt", "expectedStartVersion", "internalCleanup"]);
+  const allowedKeys = new Set(["reason", "actor", "requestId", "jti", "expiresAt", "expectedVersion", "startDeadlineAt", "expectedStartVersion", "internalCleanup", "internalCompensation"]);
   skipWhitespace();
   if (text[index] === "}") {
     index++;
