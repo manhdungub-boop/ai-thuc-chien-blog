@@ -631,14 +631,24 @@ export async function finishOidcRuntimeControl(env, body) {
           // its response may be lost after commit. Re-read before deciding.
           const raced = await readStateStore(env, "/control", { timeoutMs: 2_500 });
           if (raced?.control?.paused === true) {
-            const synced = await syncDraftStoreControl(env, raced.control);
-            return {
-              ok: true,
-              recoveredPause: true,
-              preservedConcurrentPause: true,
-              control: raced.control,
-              draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
-            };
+            try {
+              const synced = await syncDraftStoreControl(env, raced.control);
+              return {
+                ok: true,
+                recoveredPause: true,
+                preservedConcurrentPause: true,
+                control: raced.control,
+                draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+              };
+            } catch (syncError) {
+              return {
+                ok: true,
+                recoveredPause: true,
+                preservedConcurrentPause: true,
+                control: raced.control,
+                draftStoreSync: failedDraftStoreControlSync(syncError),
+              };
+            }
           }
           // A newer Resume remains authoritative; never copy it into Draft
           // Store from this stale cleanup path.
@@ -648,13 +658,22 @@ export async function finishOidcRuntimeControl(env, body) {
         if (verified?.control?.paused !== true) {
           throw Object.assign(new Error("runtime_control_pause_verification_failed"), { status: 503 });
         }
-        const synced = await syncDraftStoreControl(env, verified.control);
-        return {
-          ok: true,
-          recoveredPause: true,
-          control: verified.control,
-          draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
-        };
+        try {
+          const synced = await syncDraftStoreControl(env, verified.control);
+          return {
+            ok: true,
+            recoveredPause: true,
+            control: verified.control,
+            draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+          };
+        } catch (syncError) {
+          return {
+            ok: true,
+            recoveredPause: true,
+            control: verified.control,
+            draftStoreSync: failedDraftStoreControlSync(syncError),
+          };
+        }
       }
       // A newer Resume/transition is authoritative. Do not overwrite it and,
       // critically, do not copy its unpaused state into the Draft Store here.
