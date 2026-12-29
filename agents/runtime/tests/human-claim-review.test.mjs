@@ -62,6 +62,24 @@ describe("human claim review record", () => {
     expect(new TextEncoder().encode(JSON.stringify(result)).byteLength <=
       estimateMaxHumanClaimReviewRecordBytes(singleLedger)).toBe(true);
 
+    const controlNote = "\u0000".repeat(500);
+    const controlDecision = {
+      claim_id: singleLedger.claims[0].claim_id,
+      decision: "supported",
+      reviewer_note: controlNote,
+      evidence_reviews: sources.map(source => ({
+        source_url: source.url,
+        decision: "supports",
+        reviewer_note: controlNote
+      }))
+    };
+    const controlResult = await recordHumanClaimReview(
+      singleLedger, [controlDecision], reviewer, { now: fixedNow }
+    );
+    expect(controlResult.ok).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(controlResult)).byteLength <=
+      estimateMaxHumanClaimReviewRecordBytes(singleLedger)).toBe(true);
+
     const manyClaims = Array.from({ length: 40 }, (_, index) => ({
       ...ledger.claims[0],
       claim_id: "claim-budget-" + index
