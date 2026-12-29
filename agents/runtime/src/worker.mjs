@@ -612,15 +612,15 @@ async function pauseRuntimeControl(env, body) {
   }
   return { ...result, draftStoreSync };
 }
-async function finishOidcRuntimeControl(env, body) {
+export async function finishOidcRuntimeControl(env, body) {
   // Close admission in the authoritative State Store first. A Draft Store
   // pre-fence must never block this durable, ownership-checked transition.
   try {
     await writeStateStore(env, "/control/oidc-run/finish", body, { timeoutMs: 2_500 });
   } catch (error) {
-    // The finish may have committed before its response was lost, or a newer
-    // operator Pause may have won. A verified paused snapshot plus a successful
-    // Draft Store sync is sufficient proof that cleanup completed safely.
+    // The finish may have committed before its response was lost. Never sync an
+    // unpaused snapshot from a failed cleanup: it could reopen the authoring
+    // fence after the one-shot execution has ended.
     try {
       const latest = await readStateStore(env, "/control", { timeoutMs: 2_500 });
       if (latest?.control?.paused === true) {
@@ -632,8 +632,34 @@ async function finishOidcRuntimeControl(env, body) {
           draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
         };
       }
-      if (latest?.control) await syncDraftStoreControl(env, latest.control);
-    } catch {}
+      // If the exact one-shot version is still open, close it with a separate
+      // version-conditional Pause. A concurrent newer operator transition wins.
+      if (latest?.control?.paused === false &&
+          Number.isSafeInteger(latest.control.version) &&
+          latest.control.version === body.expectedStartVersion) {
+        await pauseRuntimeControl(env, {
+          actor: body.actor,
+          requestId: crypto.randomUUID(),
+          reason: "one-shot OIDC Preview E2E cleanup fallback",
+          expectedVersion: body.expectedStartVersion,
+        });
+        const verified = await readStateStore(env, "/control", { timeoutMs: 2_500 });
+        if (verified?.control?.paused !== true) {
+          throw Object.assign(new Error("runtime_control_pause_verification_failed"), { status: 503 });
+        }
+        const synced = await syncDraftStoreControl(env, verified.control);
+        return {
+          ok: true,
+          recoveredPause: true,
+          control: verified.control,
+          draftStoreSync: { ok: true, paused: synced.paused, version: synced.version },
+        };
+      }
+      // A newer Resume/transition is authoritative. Do not overwrite it and,
+      // critically, do not copy its unpaused state into the Draft Store here.
+    } catch (recoveryError) {
+      if (recoveryError?.message === "runtime_control_pause_verification_failed") throw recoveryError;
+    }
     throw error;
   }
 
