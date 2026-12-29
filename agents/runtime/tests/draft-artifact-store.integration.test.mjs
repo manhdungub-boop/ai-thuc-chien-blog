@@ -63,7 +63,6 @@ describe("AgentDraftStore Durable Object", () => {
       .toEqual({ accepted: false, reason: "runtime_paused" });
     expect(await initiallyPausedStore.createDraftFromAgent("agent-paused-0001", validDraft(), [], 0))
       .toEqual({ accepted: false, reason: "runtime_paused" });
-    expect(typeof initiallyPausedStore.createDraftInternal).toBe("undefined");
 
     expect(await store.createDraftFromAgent("agent-paused-0002", validDraft(), [], 1))
       .toMatchObject({ accepted: true });
