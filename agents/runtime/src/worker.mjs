@@ -582,6 +582,28 @@ function failedDraftStoreControlSync(error) {
     ...(error?.detail && typeof error.detail === "object" ? { detail: error.detail } : {}),
   };
 }
+export async function syncVerifiedPauseSnapshot(env, control, metadata = {}) {
+  try {
+    const synced = await syncDraftStoreControl(env, control);
+    return {
+      pauseVerified: true,
+      draftStoreSync: {
+        ok: true,
+        pre_fence_succeeded: true,
+        ...metadata,
+        draft_store_version: synced.version,
+      },
+    };
+  } catch (error) {
+    return {
+      pauseVerified: true,
+      draftStoreSync: {
+        ...failedDraftStoreControlSync(error),
+        ...metadata,
+      },
+    };
+  }
+}
 export async function finishOidcRuntimeControl(env, body) {
   // Close admission in the authoritative State Store first. A Draft Store
   // pre-fence must never block this durable, ownership-checked transition.
@@ -1030,15 +1052,13 @@ const worker = {
               // If a newer emergency Pause won, preserve it and verify its
               // matching Draft Store fence instead of overwriting its audit origin.
               try {
-                const control = await readStateStore(env, "/control");
+                const control = await readStateStore(env, "/control", { timeoutMs: 2_500 });
                 if (control?.control?.paused === true) {
-                  const synced = await syncDraftStoreControl(env, control.control);
-                  draftStoreSync = {
-                    ok: true, pre_fence_succeeded: true,
+                  const verified = await syncVerifiedPauseSnapshot(env, control.control, {
                     emergency_pause_preserved: error?.status === 409,
-                    draft_store_version: synced.version,
-                  };
-                  pauseVerified = true;
+                  });
+                  draftStoreSync = verified.draftStoreSync;
+                  pauseVerified = verified.pauseVerified;
                 } else if (control?.control?.paused === false &&
                     Number.isSafeInteger(control.control.version) &&
                     control.control.version === expectedStartVersion) {
