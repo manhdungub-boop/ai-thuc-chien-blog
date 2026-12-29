@@ -161,7 +161,7 @@ test("OIDC cleanup reconciles an Emergency Pause that wins the fallback CAS race
   assert.equal(result.control.paused, true);
   assert.equal(result.control.version, 8);
   assert.deepEqual(draftControl, { paused: true, version: 8 });
-  assert.equal(draftSyncCalls, 2, "the pre-fence and post-race reconciliation must both preserve Pause");
+  assert.equal(draftSyncCalls, 3, "the pre-fence, State Store conflict recovery, and post-race reconciliation must all preserve Pause");
 });
 
 test("protected execution registers waitUntil before starting and survives caller disconnect", async () => {
