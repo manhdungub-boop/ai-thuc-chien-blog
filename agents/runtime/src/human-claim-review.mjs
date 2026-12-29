@@ -3,6 +3,7 @@ import { classifyResearchPublisher } from "./research-publisher-policy.mjs";
 const MAX_CLAIMS = 40;
 const MIN_NOTE_CHARS = 20;
 const MAX_NOTE_CHARS = 500;
+const MAX_TOTAL_REVIEW_NOTE_BYTES = 16 * 1024;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 const DECISIONS = new Set(["supported", "unsupported", "needs_revision"]);
 const EVIDENCE_DECISIONS = new Set(["supports", "contradicts", "insufficient"]);
@@ -124,6 +125,17 @@ export async function recordHumanClaimReview(ledger, decisions, reviewer, {
     claimById.set(claim.claim_id, claim);
   }
 
+  const totalNoteBytes = decisions.reduce((total, item) => {
+    const claimNote = cleanString(item?.reviewer_note);
+    const evidenceNotes = Array.isArray(item?.evidence_reviews)
+      ? item.evidence_reviews.map(review => cleanString(review?.reviewer_note))
+      : [];
+    return total + new TextEncoder().encode([claimNote, ...evidenceNotes].join("")).byteLength;
+  }, 0);
+  if (totalNoteBytes > MAX_TOTAL_REVIEW_NOTE_BYTES) {
+    return { ok: false, status: "review_note_budget_exceeded" };
+  }
+
   const decisionById = new Map();
   for (const item of decisions) {
     const claimId = item?.claim_id;
@@ -201,4 +213,74 @@ export async function recordHumanClaimReview(ledger, decisions, reviewer, {
       social_post_published: false
     }
   };
+}
+
+
+/**
+ * Return a conservative byte bound for a valid review record for this ledger.
+ * The estimate reserves the aggregate note budget using three-byte UTF-8
+ * characters, the maximum reviewer reference, timestamp and SHA-256 fields.
+ */
+export function estimateMaxHumanClaimReviewRecordBytes(ledger) {
+  if (!Array.isArray(ledger?.claims) || ledger.claims.length < 1 ||
+      ledger.claims.length > MAX_CLAIMS ||
+      ledger.claims.some(claim => !Array.isArray(claim?.sources) ||
+        claim.sources.length < 2 || claim.sources.length > 4)) return Infinity;
+
+  const slots = ledger.claims.flatMap(claim => [null, ...claim.sources]);
+  const noteLengths = slots.map(() => 20);
+  let remainingBytes = MAX_TOTAL_REVIEW_NOTE_BYTES -
+    (noteLengths.length * 20 * 3);
+  if (remainingBytes < 0) return Infinity;
+  for (let index = 0; index < noteLengths.length && remainingBytes >= 3; index += 1) {
+    const extra = Math.min(480, Math.floor(remainingBytes / 3));
+    noteLengths[index] += extra;
+    remainingBytes -= extra * 3;
+  }
+  const notes = noteLengths.map(length => "\\u0800".repeat(length));
+  let noteIndex = 0;
+  const reviewerRef = "a" + "x".repeat(63);
+  const reviewedAt = "9999-12-31T23:59:59.999Z";
+  const claims = ledger.claims.map(claim => {
+    const reviewedClaim = {
+      claim_id: claim.claim_id,
+      claim: claim.claim,
+      decision: "needs_revision",
+      reviewer_note: notes[noteIndex++],
+      reviewer_ref: reviewerRef,
+      reviewed_at: reviewedAt,
+      claim_fingerprint_sha256: "f".repeat(64),
+      evidence_urls: claim.sources.map(source => source.url),
+      evidence_reviews: claim.sources.map(source => ({
+        source_url: source.url,
+        decision: "insufficient",
+        reviewer_note: notes[noteIndex++]
+      }))
+    };
+    reviewedClaim.review_fingerprint_sha256 = "f".repeat(64);
+    return reviewedClaim;
+  });
+  const skeleton = {
+    ok: true,
+    status: "human_review_recorded_pending_release_gates",
+    reviewer_ref: reviewerRef,
+    reviewed_at: reviewedAt,
+    claims_received: claims.length,
+    claims_reviewed: claims.length,
+    claims,
+    limitations: [
+      "The recorded decision is the named reviewer's judgment about the cited excerpts, not an automated fact-check.",
+      "A supported decision does not establish truth, source authority, originality, license compatibility, or copyright clearance.",
+      "This record does not authorize article drafting, catalog writes, public publication, or social posting."
+    ],
+    safety: {
+      human_review_recorded: true,
+      publication_authorized: false,
+      draft_created: false,
+      catalog_modified: false,
+      content_published: false,
+      social_post_published: false
+    }
+  };
+  return new TextEncoder().encode(JSON.stringify(skeleton)).byteLength;
 }
