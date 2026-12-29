@@ -282,6 +282,33 @@ describe("AgentDraftStore Durable Object", () => {
     expect(result.publication_authorized).toBe(false);
   });
 
+  it("rejects evidence-ledger persistence after Emergency Pause", async () => {
+    const draft = validDraft();
+    draft.claims = [{
+      claim_id: "claim-ledger-paused-01",
+      claim: "Evidence ledger writes must stop after Emergency Pause.",
+      evidence_urls: [sources[0].url, sources[1].url],
+      citation_indices: [1, 2]
+    }];
+    const created = await store.createDraft("draft-ledger-paused-01", draft);
+    expect(created.accepted).toBe(true);
+    expect(await store.setRuntimePaused(true, 2)).toMatchObject({
+      updated: true, paused: true, version: 2
+    });
+    const evidence = [
+      { source: "OpenAI News", title: "A", url: sources[0].url, status: "source_retrieved_not_fact_checked", excerpt: "A sufficiently long retrieved source excerpt describing the evidence process, its constraints, and the exact technical behavior for a reviewer." },
+      { source: "Google DeepMind", title: "B", url: sources[1].url, status: "source_retrieved_not_fact_checked", excerpt: "A second sufficiently long retrieved source excerpt describing the evidence process, its constraints, and the exact technical behavior for a reviewer." }
+    ];
+    expect(await store.storeEvidenceLedger("draft-ledger-paused-01", created.artifact.version, evidence))
+      .toEqual({ stored: false, reason: "runtime_paused" });
+    const unchanged = await store.getDraft("draft-ledger-paused-01");
+    expect(unchanged.version).toBe(created.artifact.version);
+    expect(unchanged.evidence_review).toBeNull();
+    expect(await store.setRuntimePaused(false, 1)).toMatchObject({
+      updated: false, reason: "runtime_control_version_stale"
+    });
+  });
+
   it("requires a verified Google reviewer session before authoring revisions or claim decisions", async () => {
     const created = await store.createDraft("draft-reviewer-auth-01", validDraft());
     const revised = await store.reviseDraftForReviewer(
