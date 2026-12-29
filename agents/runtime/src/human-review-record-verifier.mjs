@@ -1,9 +1,9 @@
 import { classifyResearchPublisher } from "./research-publisher-policy.mjs";
+import { MAX_TOTAL_REVIEW_NOTE_BYTES } from "./human-claim-review.mjs";
 
 const MAX_CLAIMS = 40;
 const MIN_NOTE_CHARS = 20;
 const MAX_NOTE_CHARS = 500;
-const MAX_TOTAL_REVIEW_NOTE_BYTES = 16 * 1024;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 const DECISIONS = new Set(["supported", "unsupported", "needs_revision"]);
 
