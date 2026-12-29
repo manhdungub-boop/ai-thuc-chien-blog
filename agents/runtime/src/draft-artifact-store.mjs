@@ -624,6 +624,12 @@ export class AgentDraftStore extends DurableObject {
         canonicalJson(ledger) !== canonicalJson(storedLedger)) {
       return { recorded: false, reason: "evidence_ledger_version_or_snapshot_mismatch" };
     }
+    const maximumReviewRecordBytes = estimateMaxHumanClaimReviewRecordBytes(storedLedger);
+    const actualReviewRecordBytes = new TextEncoder().encode(reviewRecordJson).byteLength;
+    if (!Number.isSafeInteger(maximumReviewRecordBytes) ||
+        actualReviewRecordBytes > maximumReviewRecordBytes) {
+      return { recorded: false, reason: "evidence_review_too_large" };
+    }
 
     let readiness;
     try {
