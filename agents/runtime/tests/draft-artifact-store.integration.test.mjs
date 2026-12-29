@@ -81,7 +81,7 @@ describe("AgentDraftStore Durable Object", () => {
     if (created.accepted) {
       // If the create transaction linearized first, that draft predates Pause.
       expect(created.duplicate).toBe(false);
-      expect(await store.getDraft("agent-concurrent-pause-0001")).not.toBeNull();
+      expect(Boolean(await store.getDraft("agent-concurrent-pause-0001"))).toBe(true);
     } else {
       expect(created).toEqual({ accepted: false, reason: "runtime_paused" });
       expect(await store.getDraft("agent-concurrent-pause-0001")).toBeNull();
