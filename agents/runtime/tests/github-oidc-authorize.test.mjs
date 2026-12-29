@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authorizeGitHubActionsOperator } from "../src/github-oidc-authorize.mjs";
+import { authorizeGitHubActionsOperator, readReplayResponse } from "../src/github-oidc-authorize.mjs";
 
 const now = 1_800_000_000;
 const expected = Object.freeze({
@@ -176,4 +176,22 @@ test("fails closed when bounded replay consumption times out and preserves the o
 
   assert.deepEqual(observedOptions, { timeoutMs: 5_000 });
   assert.deepEqual(result, { ok: false, error: "oidc_replay_store_unavailable" });
+});
+
+
+test("bounds a stalled OIDC replay response body read and cancels its reader", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull() {},
+    cancel() { cancelled = true; },
+  });
+  const response = new Response(body, {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+  const replay = await readReplayResponse(response, Date.now() + 25);
+
+  assert.equal(replay, null);
+  assert.equal(cancelled, true);
 });
