@@ -44,7 +44,7 @@ describe("human claim review record", () => {
 
   it("bounds aggregate UTF-8 reviewer notes and estimates the largest valid record", async () => {
     const singleLedger = { ...ledger, claims: [ledger.claims[0]] };
-    const maximumNote = "\\u0800".repeat(500);
+    const maximumNote = "\u0800".repeat(500);
     const maximumDecision = {
       claim_id: singleLedger.claims[0].claim_id,
       decision: "supported",
