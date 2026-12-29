@@ -157,6 +157,81 @@ describe("reviewer and operator HTTP routes", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: "review_queue_offset_invalid" });
   });
+  it("fails closed when authoritative State Store is paused before reviewer authoring", async () => {
+    const token = await createReviewerSessionToken();
+    let called = false;
+    const env = {
+      ...reviewerAuthEnv,
+      AGENT_STATE_STORE_TOKEN: "operator-usage-test-token-abcdefghijklmnopqrstuvwxyz",
+      AGENT_STATE_STORE: stateStoreNamespace({ paused: true, version: 12 }),
+      AGENT_DRAFT_STORE: draftStoreNamespace({
+        async reviseDraftForReviewer() { called = true; return { authorized: true, updated: true }; }
+      })
+    };
+    const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts/draft-review-12345678/authoring", {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json", cookie: "__Host-ai_reviewer_session=" + token },
+      body: JSON.stringify({ expected_version: 1, draft: { title: "Valid request shape" } })
+    }), env);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "runtime_paused", publication_authorized: false });
+    expect(called).toBe(false);
+  });
+
+  it("fails closed when authoritative State Store is unavailable before evidence review", async () => {
+    const token = await createReviewerSessionToken();
+    let called = false;
+    const env = {
+      ...reviewerAuthEnv,
+      AGENT_STATE_STORE_TOKEN: "operator-usage-test-token-abcdefghijklmnopqrstuvwxyz",
+      AGENT_STATE_STORE: stateStoreNamespace(null, { status: 503 }),
+      AGENT_DRAFT_STORE: draftStoreNamespace({
+        async recordReviewerClaimDecisions() { called = true; return { authorized: true, recorded: true }; }
+      })
+    };
+    const response = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts/draft-review-12345678/evidence-review", {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json", cookie: "__Host-ai_reviewer_session=" + token },
+      body: JSON.stringify({ expected_version: 1, decisions: [] })
+    }), env);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: "state_store_unavailable", publication_authorized: false });
+    expect(called).toBe(false);
+  });
+
+  it("passes the authoritative unpaused control version into both reviewer mutation RPCs", async () => {
+    const token = await createReviewerSessionToken();
+    const received = [];
+    const env = {
+      ...reviewerAuthEnv,
+      AGENT_STATE_STORE_TOKEN: "operator-usage-test-token-abcdefghijklmnopqrstuvwxyz",
+      AGENT_STATE_STORE: stateStoreNamespace({ paused: false, version: 27 }),
+      AGENT_DRAFT_STORE: draftStoreNamespace({
+        async reviseDraftForReviewer(...args) {
+          received.push(["authoring", args[4]]);
+          return { authorized: true, updated: true, artifact: { id: args[0], version: 2 } };
+        },
+        async recordReviewerClaimDecisions(...args) {
+          received.push(["evidence", args[4]]);
+          return { authorized: true, recorded: true, artifact: { id: args[0], version: 2 } };
+        }
+      })
+    };
+    const authoring = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts/draft-review-12345678/authoring", {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json", cookie: "__Host-ai_reviewer_session=" + token },
+      body: JSON.stringify({ expected_version: 1, draft: { title: "Valid request shape" } })
+    }), env);
+    const evidence = await handleReviewerHttpRequest(new Request(base + "/api/reviewer/drafts/draft-review-12345678/evidence-review", {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json", cookie: "__Host-ai_reviewer_session=" + token },
+      body: JSON.stringify({ expected_version: 1, decisions: [] })
+    }), env);
+    expect(authoring.status).toBe(200);
+    expect(evidence.status).toBe(200);
+    expect(received).toEqual([["authoring", 27], ["evidence", 27]]);
+  });
+
   it("rejects cross-origin reviewer authoring mutations", async () => {
     const response = await handleReviewerHttpRequest(new Request(`${base}/api/reviewer/drafts/12345678/authoring`, {
       method: "POST",
@@ -216,6 +291,27 @@ async function createReviewerSessionToken() {
   );
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(encoded));
   return encoded + "." + base64Url(new Uint8Array(signature));
+}
+
+function stateStoreNamespace(control, { status = 200 } = {}) {
+  return {
+    idFromName(name) {
+      expect(name).toBe("agent-runtime-global");
+      return "agent-runtime-global-id";
+    },
+    get(id) {
+      expect(id).toBe("agent-runtime-global-id");
+      return {
+        async fetch(request) {
+          expect(new URL(request.url).pathname).toBe("/control");
+          expect(request.method).toBe("GET");
+          return new Response(JSON.stringify({ ok: status === 200, control }), {
+            status, headers: { "content-type": "application/json; charset=utf-8" }
+          });
+        }
+      };
+    }
+  };
 }
 
 function draftStoreNamespace(stub) {
