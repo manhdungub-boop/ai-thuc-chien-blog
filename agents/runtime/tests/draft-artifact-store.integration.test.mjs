@@ -740,6 +740,7 @@ describe("AgentDraftStore Durable Object", () => {
       { reviewer_ref: reviewerRef, reviewed_at: new Date(now - 1000).toISOString() },
       { now }
     );
+    if (!reviewRecord.ok) throw new Error(`review record rejected: ${reviewRecord.status}`);
     expect(reviewRecord.ok).toBe(true);
 
     const nowSeconds = Math.floor(Date.now() / 1000);
