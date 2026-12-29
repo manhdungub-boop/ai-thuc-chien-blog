@@ -88,8 +88,8 @@ test("authorizes only after the State Store atomically consumes the verified jti
     nowSeconds: now,
     fetchImpl,
     env: { marker: "preview" },
-    callStateStoreImpl: async (env, operation, input) => {
-      calls.push({ env, operation, input, options: arguments[3] });
+    callStateStoreImpl: async (env, operation, input, options) => {
+      calls.push({ env, operation, input, options });
       return jsonResponse({ ok: true, consumed: true });
     },
   });
