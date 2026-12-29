@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect } from "./test-compat.mjs";
 import { createLegacyStoresRuntime } from "./legacy-stores-test-harness.mjs";
 import { recordHumanClaimReview } from "../src/human-claim-review.mjs";
@@ -63,6 +66,38 @@ describe("AgentDraftStore Durable Object", () => {
       .toEqual({ accepted: false, reason: "runtime_paused" });
     expect(await store.setRuntimePaused(false, 1)).toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
     expect(await store.getDraft("agent-late-0001")).toBeNull();
+  });
+
+  it("keeps the durable Draft Store Pause fence across a runtime restart", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "ai-thuc-chien-draft-pause-restart-"));
+    let first;
+    let second;
+    try {
+      await runtime?.mf.dispose();
+      runtime = null;
+      first = await createLegacyStoresRuntime({ persistDir: directory });
+      const firstStore = first.drafts.get(first.drafts.idFromName("agent-draft-store-restart"));
+      expect(await firstStore.setRuntimePaused(false, 1))
+        .toMatchObject({ updated: true, paused: false, version: 1 });
+      expect(await firstStore.setRuntimePaused(true, 2))
+        .toMatchObject({ updated: true, paused: true, version: 2 });
+      await first.mf.dispose();
+      first = null;
+
+      second = await createLegacyStoresRuntime({ persistDir: directory });
+      const restoredStore = second.drafts.get(second.drafts.idFromName("agent-draft-store-restart"));
+      expect(await restoredStore.setRuntimePaused(false, 1))
+        .toMatchObject({ updated: false, reason: "runtime_control_version_stale", current_version: 2 });
+      expect(await restoredStore.setRuntimePaused(true, 2))
+        .toMatchObject({ updated: true, duplicate: true, paused: true, version: 2 });
+      expect(await restoredStore.createDraftFromAgent("agent-after-restart-0001", validDraft(), [], 1))
+        .toEqual({ accepted: false, reason: "runtime_paused" });
+      expect(await restoredStore.getDraft("agent-after-restart-0001")).toBeNull();
+    } finally {
+      if (first) await first.mf.dispose();
+      if (second) await second.mf.dispose();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("allows an emergency Pause to fence an unpaused Draft Store with a newer local version", async () => {
