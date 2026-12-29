@@ -360,11 +360,14 @@ export class AgentDraftStore extends DurableObject {
     return { accepted: true, duplicate: false, artifact: safeArtifact(inserted[0]) };
   }
 
-  async reviseDraft(id, expectedVersion, draft) {
+  async reviseDraft(id, expectedVersion, draft, expectedControlVersion = undefined) {
     return this.ctx.storage.transactionSync(() => {
-      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      const control = this.ctx.storage.sql.exec("SELECT paused, version FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
       if (!control) return { updated: false, reason: "runtime_control_unavailable" };
       if (control.paused === 1) return { updated: false, reason: "runtime_paused" };
+      if (expectedControlVersion !== undefined && control.version !== expectedControlVersion) {
+        return { updated: false, reason: "runtime_control_version_conflict" };
+      }
       return this.#reviseDraftInternal(id, expectedVersion, draft);
     });
   }
@@ -390,12 +393,12 @@ export class AgentDraftStore extends DurableObject {
     return { updated: true, artifact: safeArtifact(updated[0]) };
   }
 
-  async reviseDraftForReviewer(id, expectedVersion, draft, reviewerSessionToken) {
+  async reviseDraftForReviewer(id, expectedVersion, draft, reviewerSessionToken, expectedControlVersion = undefined) {
     const session = await verifyGoogleReviewerSessionToken(reviewerSessionToken, this.env, Date.now());
     if (!session.authenticated) {
       return { authorized: false, updated: false, reason: session.status || "reviewer_session_invalid" };
     }
-    const result = await this.reviseDraft(id, expectedVersion, draft);
+    const result = await this.reviseDraft(id, expectedVersion, draft, expectedControlVersion);
     if (result.updated !== true || !result.artifact) {
       return { authorized: true, reviewer_ref: session.reviewer.reviewer_ref, ...result };
     }
@@ -405,7 +408,7 @@ export class AgentDraftStore extends DurableObject {
     // trusted research snapshot; never trust evidence supplied by the browser.
     let ledger;
     try {
-      ledger = await this.storeEvidenceLedger(id, result.artifact.version);
+      ledger = await this.storeEvidenceLedger(id, result.artifact.version, undefined, expectedControlVersion);
     } catch {
       ledger = { stored: false, reason: "evidence_ledger_unavailable" };
     }
@@ -436,7 +439,7 @@ export class AgentDraftStore extends DurableObject {
     };
   }
 
-  async recordReviewerClaimDecisions(id, expectedVersion, decisions, reviewerSessionToken) {
+  async recordReviewerClaimDecisions(id, expectedVersion, decisions, reviewerSessionToken, expectedControlVersion = undefined) {
     const session = await verifyGoogleReviewerSessionToken(reviewerSessionToken, this.env, Date.now());
     if (!session.authenticated) {
       return { authorized: false, recorded: false, reason: session.status || "reviewer_session_invalid" };
@@ -456,7 +459,7 @@ export class AgentDraftStore extends DurableObject {
     if (!reviewRecord.ok) {
       return { authorized: true, recorded: false, reason: reviewRecord.status || "review_decisions_invalid" };
     }
-    const result = await this.recordEvidenceReview(id, expectedVersion, ledger, reviewRecord, reviewerSessionToken);
+    const result = await this.recordEvidenceReview(id, expectedVersion, ledger, reviewRecord, reviewerSessionToken, expectedControlVersion);
     return { authorized: true, ...result };
   }
 
@@ -464,11 +467,14 @@ export class AgentDraftStore extends DurableObject {
    * Persist source excerpts retrieved by the trusted Worker research path.
    * This Durable Object method is intentionally not exposed as a public HTTP route.
    */
-  async storeEvidenceLedger(id, expectedVersion, retrievedEvidence = undefined) {
+  async storeEvidenceLedger(id, expectedVersion, retrievedEvidence = undefined, expectedControlVersion = undefined) {
     return this.ctx.storage.transactionSync(() => {
-      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      const control = this.ctx.storage.sql.exec("SELECT paused, version FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
       if (!control) return { stored: false, reason: "runtime_control_unavailable" };
       if (control.paused === 1) return { stored: false, reason: "runtime_paused" };
+      if (expectedControlVersion !== undefined && control.version !== expectedControlVersion) {
+        return { stored: false, reason: "runtime_control_version_conflict" };
+      }
       return this.#storeEvidenceLedgerInternal(id, expectedVersion, retrievedEvidence);
     });
   }
@@ -510,7 +516,7 @@ export class AgentDraftStore extends DurableObject {
     return { stored: true, artifact: safeArtifact(updated[0]), publication_authorized: false };
   }
 
-  async recordEvidenceReview(id, expectedVersion, ledger, reviewRecord, reviewerSessionToken) {
+  async recordEvidenceReview(id, expectedVersion, ledger, reviewRecord, reviewerSessionToken, expectedControlVersion = undefined) {
     if (typeof id !== "string" || !ID_PATTERN.test(id) || !Number.isInteger(expectedVersion) || expectedVersion < 1) {
       return { recorded: false, reason: "invalid_review_request" };
     }
@@ -570,9 +576,12 @@ export class AgentDraftStore extends DurableObject {
     if (reviewBytes > MAX_EVIDENCE_REVIEW_BYTES) return { recorded: false, reason: "evidence_review_too_large" };
 
     const commit = this.ctx.storage.transactionSync(() => {
-      const control = this.ctx.storage.sql.exec("SELECT paused FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
+      const control = this.ctx.storage.sql.exec("SELECT paused, version FROM runtime_authoring_control WHERE singleton_id = 1").toArray()[0];
       if (!control) return { recorded: false, reason: "runtime_control_unavailable" };
       if (control.paused === 1) return { recorded: false, reason: "runtime_paused" };
+      if (expectedControlVersion !== undefined && control.version !== expectedControlVersion) {
+        return { recorded: false, reason: "runtime_control_version_conflict" };
+      }
       const updated = this.ctx.storage.sql.exec(
         "UPDATE draft_artifacts SET ledger_json = ?, review_record_json = ?, evidence_readiness_json = ?, version = version + 1, updated_at = ? " +
         "WHERE id = ? AND version = ? AND status = 'pending_human_review' RETURNING *",
