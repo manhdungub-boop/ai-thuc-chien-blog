@@ -29,6 +29,9 @@ describe("AgentDraftStore Durable Object", () => {
     testIndex += 1;
     runtime = await createLegacyStoresRuntime();
     store = runtime.drafts.get(runtime.drafts.idFromName("agent-draft-store-test-" + testIndex));
+    expect(await store.setRuntimePaused(false, 1)).toMatchObject({
+      updated: true, paused: false, version: 1
+    });
   });
   afterEach(async () => {
     await runtime?.mf.dispose();
@@ -52,20 +55,30 @@ describe("AgentDraftStore Durable Object", () => {
     });
   });
 
-  it("fences agent draft commits in the same Durable Object transaction as Pause", async () => {
-    const draft = validDraft();
-    expect(await store.createDraftFromAgent("agent-paused-0001", draft, [], 0))
+  it("fences every public draft creation RPC with the durable Pause latch", async () => {
+    const initiallyPausedStore = runtime.drafts.get(
+      runtime.drafts.idFromName("agent-draft-store-default-paused-" + testIndex)
+    );
+    expect(await initiallyPausedStore.createDraft("draft-paused-direct-0001", validDraft()))
       .toEqual({ accepted: false, reason: "runtime_paused" });
-    expect(await store.setRuntimePaused(false, 1)).toMatchObject({ updated: true, paused: false, version: 1 });
-    expect((await store.createDraftFromAgent("agent-paused-0001", draft, [], 1)).accepted).toBe(true);
-    expect(await store.setRuntimePaused(true, 2)).toMatchObject({ updated: true, paused: true, version: 2 });
-    expect(await store.setRuntimePaused(true, 1)).toMatchObject({
-      updated: true, duplicate: true, stale_version: true, paused: true, version: 2
-    });
-    expect(await store.createDraftFromAgent("agent-late-0001", draft, [], 1))
+    expect(await initiallyPausedStore.createDraftFromAgent("agent-paused-0001", validDraft(), [], 0))
       .toEqual({ accepted: false, reason: "runtime_paused" });
-    expect(await store.setRuntimePaused(false, 1)).toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
-    expect(await store.getDraft("agent-late-0001")).toBeNull();
+    expect(typeof initiallyPausedStore.createDraftInternal).toBe("undefined");
+
+    expect(await store.createDraftFromAgent("agent-paused-0002", validDraft(), [], 1))
+      .toMatchObject({ accepted: true });
+    expect(await store.setRuntimePaused(true, 2))
+      .toMatchObject({ updated: true, paused: true, version: 2 });
+    expect(await store.createDraft("draft-after-pause-0001", validDraft()))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.createDraftFromAgent("agent-after-pause-0001", validDraft(), [], 1))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.createDraftFromAgent("agent-after-pause-0002", validDraft(), [], 2))
+      .toEqual({ accepted: false, reason: "runtime_paused" });
+    expect(await store.setRuntimePaused(false, 1))
+      .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
+    expect(await store.getDraft("draft-after-pause-0001")).toBeNull();
+    expect(await store.getDraft("agent-after-pause-0001")).toBeNull();
   });
 
   it("serializes concurrent draft admission and emergency Pause without a post-Pause commit", async () => {
