@@ -97,6 +97,55 @@ test("OIDC finish failure applies a version-fenced fallback Pause and verifies b
   assert.deepEqual(draftControl, { paused: true, version: 8 });
 });
 
+test("OIDC finish reports Draft Store sync failure separately after a verified Pause", async () => {
+  for (const loseFinishResponse of [false, true]) {
+    const control = { paused: true, version: 8, changedAt: 2 };
+    const env = {
+      AGENT_STATE_STORE_TOKEN: "test-state-store-token-0123456789abcdef",
+      AGENT_STATE_STORE: {
+        idFromName: () => "agent-runtime-global",
+        get: () => ({
+          async fetch(request) {
+            const url = new URL(request.url);
+            if (url.pathname === "/control/oidc-run/finish" && request.method === "POST") {
+              if (loseFinishResponse) {
+                return Response.json({ ok: false, error: "simulated_lost_finish_response" }, { status: 503 });
+              }
+              return Response.json({ ok: true, changed: true, control });
+            }
+            if (url.pathname === "/control" && request.method === "GET") {
+              return Response.json({ ok: true, control });
+            }
+            throw new Error("unexpected_state_store_request:" + request.method + ":" + url.pathname);
+          },
+        }),
+      },
+      AGENT_DRAFT_STORE: {
+        idFromName: () => "agent-authoring-global",
+        get: () => ({
+          async setRuntimePaused() {
+            throw new Error("simulated_draft_store_unavailable");
+          },
+        }),
+      },
+    };
+
+    const result = await finishOidcRuntimeControl(env, {
+      actor: "github-actions:342528485",
+      requestId: "oidc-finish-sync-failure-" + (loseFinishResponse ? "lost" : "normal"),
+      reason: "one-shot OIDC Preview E2E complete",
+      expectedStartVersion: 7,
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.control.paused, true,
+      "the authoritative State Store Pause remains verified");
+    assert.equal(result.control.version, 8);
+    assert.equal(result.draftStoreSync.ok, false,
+      "secondary Draft Store failure must be reported independently");
+    assert.equal(result.draftStoreSync.error, "draft_store_control_sync_failed");
+  }
+});
+
 test("OIDC finish failure never overwrites a newer Resume or unpauses Draft Store", async () => {
   let pauseCalls = 0;
   let draftSyncCalls = 0;
