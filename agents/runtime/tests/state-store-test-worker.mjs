@@ -37,13 +37,13 @@ export class TestAgentStateStore extends AgentStateStore {
     });
     super(ctx, testEnv);
     this.faultSuiteMode = faultSuiteMode;
-    this.failNextAlarmSchedule = false;
+    this.failNextAlarmSchedule = 0;
     this.testClockReads = new WeakMap();
   }
 
   async scheduleRecoveryAlarm(now, options) {
-    if (this.failNextAlarmSchedule && options?.throwOnError === true) {
-      this.failNextAlarmSchedule = false;
+    if (this.failNextAlarmSchedule > 0 && options?.throwOnError === true) {
+      this.failNextAlarmSchedule -= 1;
       throw new Error("test_alarm_schedule_storage_failure");
     }
     return super.scheduleRecoveryAlarm(now, options);
@@ -436,15 +436,16 @@ export class TestAgentStateStore extends AgentStateStore {
         }
       }
       if (url.pathname === "/__test/arm-next-alarm-schedule-failure" && request.method === "POST") {
-        this.failNextAlarmSchedule = true;
+        this.failNextAlarmSchedule = 1;
         return jsonResponse({ ok: true });
       }
       if (url.pathname === "/__test/fail-next-alarm-schedule" && request.method === "POST") {
         const body = await request.json();
-        if (!body || !["arm", "fire"].includes(body.mode)) {
+        if (!body || !["arm", "fire"].includes(body.mode) ||
+            (body.count !== undefined && (!Number.isSafeInteger(body.count) || body.count < 1 || body.count > 3))) {
           return jsonResponse({ ok: false, error: "test_alarm_fault_mode_invalid" }, 400);
         }
-        this.failNextAlarmSchedule = true;
+        this.failNextAlarmSchedule = body.count ?? 1;
         if (body.mode === "arm") return jsonResponse({ ok: true, armed: true });
         try {
           await this.alarm();
