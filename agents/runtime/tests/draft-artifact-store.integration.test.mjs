@@ -332,6 +332,32 @@ describe("AgentDraftStore Durable Object", () => {
       .toMatchObject({ updated: false, reason: "runtime_control_version_stale" });
   });
 
+  it("requires reviewer mutations to match the authoritative control version at the local commit boundary", async () => {
+    const draft = validDraft();
+    draft.claims = [{
+      claim_id: "claim-control-version-01",
+      claim: "Reviewer writes must be fenced by the authoritative runtime-control version.",
+      evidence_urls: [sources[0].url, sources[1].url],
+      citation_indices: [1, 2]
+    }];
+    const created = await store.createDraft("draft-control-version-01", draft);
+    expect(created.accepted).toBe(true);
+
+    expect(await store.reviseDraft(
+      "draft-control-version-01", created.artifact.version, { ...draft, title: "Stale control version" }, 2
+    )).toEqual({ updated: false, reason: "runtime_control_version_conflict" });
+    expect(await store.storeEvidenceLedger(
+      "draft-control-version-01", created.artifact.version, undefined, 2
+    )).toEqual({ stored: false, reason: "runtime_control_version_conflict" });
+
+    const unchanged = await store.getDraft("draft-control-version-01");
+    expect(unchanged.version).toBe(created.artifact.version);
+    expect(unchanged.draft.title).toBe(draft.title);
+    expect(await store.reviseDraft(
+      "draft-control-version-01", created.artifact.version, { ...draft, title: "Matching control version" }, 1
+    )).toMatchObject({ updated: true });
+  });
+
   it("requires a verified Google reviewer session before authoring revisions or claim decisions", async () => {
     const created = await store.createDraft("draft-reviewer-auth-01", validDraft());
     const revised = await store.reviseDraftForReviewer(
