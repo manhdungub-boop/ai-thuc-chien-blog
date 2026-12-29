@@ -59,8 +59,8 @@ describe("human claim review record", () => {
       singleLedger, [maximumDecision], reviewer, { now: fixedNow }
     );
     expect(result.ok).toBe(true);
-    expect(new TextEncoder().encode(JSON.stringify(result)).byteLength)
-      .toBeLessThanOrEqual(estimateMaxHumanClaimReviewRecordBytes(singleLedger));
+    expect(new TextEncoder().encode(JSON.stringify(result)).byteLength <=
+      estimateMaxHumanClaimReviewRecordBytes(singleLedger)).toBe(true);
 
     const manyClaims = Array.from({ length: 40 }, (_, index) => ({
       ...ledger.claims[0],
