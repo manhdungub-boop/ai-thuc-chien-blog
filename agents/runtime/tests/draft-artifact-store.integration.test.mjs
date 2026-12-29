@@ -305,7 +305,14 @@ describe("AgentDraftStore Durable Object", () => {
         insufficient_evidence: [{ claim_id: "claim-2", source_url: sources[1].url, reviewer_note: note }]
       },
       issues: [{ code: "claim_not_supported", detail: note }],
-      unreviewed_quantitative_claim_candidates: []
+      unreviewed_quantitative_claim_candidates: [],
+      article_quality: {
+        ok: false, status: "needs_revision",
+        metrics: { word_count: 700, section_count: 4, source_count: 3 },
+        issues: [{ code: "unsafe_markup", detail: "x".repeat(100_000) }],
+        arbitrary_nested_payload: "x".repeat(100_000)
+      },
+      arbitrary_nested_payload: { padding: "x".repeat(100_000) }
     });
     expect(compacted.status).toBe("article_claim_evidence_not_ready");
     expect(compacted.publication_authorized).toBe(false);
@@ -313,11 +320,45 @@ describe("AgentDraftStore Durable Object", () => {
     expect(compacted.evidence_summary.contradicting_evidence).toEqual([
       { claim_id: "claim-1", source_host: "openai.com" }
     ]);
-    expect(compacted.evidence_summary.insufficient_evidence).toEqual([
-      { claim_id: "claim-2", source_host: "deepmind.google" }
-    ]);
+    expect(compacted.evidence_summary.insufficient_count).toBe(1);
+    expect(compacted.evidence_summary).not.toHaveProperty("contradicting_evidence");
+    expect(compacted.evidence_summary).not.toHaveProperty("insufficient_evidence");
+    expect(compacted.article_quality.issues).toEqual([{ code: "unsafe_markup" }]);
+    expect(compacted).not.toHaveProperty("arbitrary_nested_payload");
     expect(JSON.stringify(compacted)).not.toContain(note);
     expect(compacted.issues[0].code).toBe("claim_not_supported");
+    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength).toBeLessThanOrEqual(8 * 1024);
+  });
+
+  it("keeps readiness within its reserved byte budget while preserving the release status", async () => {
+    const longId = "c".repeat(64);
+    const compacted = compactEvidenceReadinessDiagnostics({
+      ok: false,
+      status: "article_claim_evidence_not_ready",
+      review_status: "human_review_record_verified",
+      claims_assessed: 40,
+      evidence_summary: {
+        evidence_decision_counts: { supports: 0, contradicts: 80, insufficient: 80 },
+        contradiction_count: 80,
+        insufficient_count: 80,
+        claims_with_contradicting_evidence: Array.from({ length: 40 }, () => longId),
+        claims_with_insufficient_evidence: Array.from({ length: 40 }, () => longId)
+      },
+      issues: Array.from({ length: 20 }, () => ({
+        code: "x".repeat(64), claim_id: longId, detection: "y".repeat(64), decision: "z".repeat(32)
+      })),
+      unreviewed_quantitative_claim_candidates: Array.from({ length: 20 }, () => ({
+        code: "x".repeat(64), claim_id: longId, detection: "y".repeat(64), decision: "z".repeat(32)
+      })),
+      publication_authorized: true,
+      content_published: true,
+      social_post_published: true
+    });
+    expect(compacted.status).toBe("article_claim_evidence_not_ready");
+    expect(compacted.publication_authorized).toBe(false);
+    expect(compacted.content_published).toBe(false);
+    expect(compacted.social_post_published).toBe(false);
+    expect(new TextEncoder().encode(JSON.stringify(compacted)).byteLength).toBeLessThanOrEqual(8 * 1024);
   });
 
   it("invalidates a persisted evidence ledger when the article draft is revised", async () => {
