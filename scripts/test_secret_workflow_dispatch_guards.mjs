@@ -98,6 +98,11 @@ assert.ok(pages.includes("github.ref == 'refs/heads/main'"));
 assert.ok(pages.includes("confirm_production_pages_deploy == true"));
 assert.ok(workers.includes("github.ref == 'refs/heads/main'"));
 assert.ok(workers.includes("confirm_production_worker_and_d1_changes == true"));
+assert.ok(workers.includes("confirm_production_worker_content_only:"));
+assert.ok(workers.includes("CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN"));
+assert.ok(workers.includes("deploy_token_kind == 'full'"));
+assert.ok(workers.includes("apiToken:"));
+assert.ok(workers.includes("Prepare Worker deploy config without touching Production D1"));
 assert.ok(workers.includes("github.event_name == 'workflow_dispatch'"),
   "Production Worker deployment must never run from a push event.");
 assert.ok(workerOnly.includes("if: ${{ false }}"),
