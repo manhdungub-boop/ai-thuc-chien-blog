@@ -33,8 +33,8 @@ assert.match(productionDeployWorkflow, /CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN/
 assert.match(productionDeployWorkflow, /deploy_token_kind == 'full' && inputs\.confirm_production_worker_and_d1_changes == true/, 'Production D1 migrations must remain behind the separate full approval path');
 assert.match(productionDeployWorkflow, /Prepare Worker deploy config without touching Production D1/, 'Content-only deployment must prepare the Worker config without D1 API calls');
 assert.match(productionDeployWorkflow, /baseline="120ab73d2e25cb3d939046eaac55fc0ebb7b3e62"/, 'Content-only deployment must pin the currently deployed Worker runtime baseline');
-assert.match(productionDeployWorkflow, /git diff --quiet "\\$baseline" HEAD -- worker\\.mjs wrangler\\.jsonc migrations\\//, 'Content-only deployment must refuse Worker runtime, config, or migration drift');
-assert.match(productionDeployWorkflow, /CONTENT_ONLY" == "true" && "\\$WITH_D1_MIGRATIONS" == "true"/, 'Conflicting Production deployment approvals must be rejected');
+assert.ok(productionDeployWorkflow.includes('git diff --quiet "$baseline" HEAD -- worker.mjs wrangler.jsonc migrations/'), 'Content-only deployment must refuse Worker runtime, config, or migration drift');
+assert.ok(productionDeployWorkflow.includes('if [[ "$CONTENT_ONLY" == "true" && "$WITH_D1_MIGRATIONS" == "true" ]]'), 'Conflicting Production deployment approvals must be rejected');
 assert.doesNotMatch(productionDeployWorkflow, /--request POST/, 'Production deployment must never create a D1 database automatically');
 assert.match(productionDeployWorkflow, /fc2517cb-9543-4d7b-98f4-bcd5f3c013e7/, 'Production deploy must verify the exact reviewed D1 ID');
 assert.match(productionDeployWorkflow, /d1 migrations apply/, 'D1 migrations remain available only behind the manual deploy job gate');
