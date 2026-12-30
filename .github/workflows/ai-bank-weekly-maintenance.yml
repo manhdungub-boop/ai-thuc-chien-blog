@@ -56,7 +56,7 @@ jobs:
           {
             echo "## AI Bank maintenance"
             echo
-            echo "- Revision: `${GITHUB_SHA}`"
+            echo "- Revision: ${GITHUB_SHA}"
             echo "- Date: $(date -u +%F)"
             echo "- This workflow is read-only: it does not edit catalog records, publish listings, deploy Workers, or access D1."
             echo
