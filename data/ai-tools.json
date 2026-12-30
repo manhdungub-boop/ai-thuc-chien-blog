@@ -1962,48 +1962,6 @@
         "retrieval-metrics",
         "apache-2.0"
       ]
-    },
-    {
-      "id": "haystack",
-      "name": "Haystack",
-      "vendor": "deepset",
-      "website": "https://haystack.deepset.ai/",
-      "categories": [
-        "rag",
-        "agents",
-        "developer",
-        "search",
-        "evaluation"
-      ],
-      "pricing_model": "free",
-      "pricing_status": "verified_free",
-      "license": "Apache-2.0 cho Haystack core mã nguồn mở. Haystack Enterprise Platform/hosted services, model providers, document stores và hạ tầng có điều khoản hoặc chi phí riêng.",
-      "platforms": [
-        "python",
-        "self_hosted",
-        "docker",
-        "api"
-      ],
-      "description": "Framework Python mã nguồn mở để xây pipeline RAG và AI Agent theo component, retriever, ranker, document store, metadata filter và evaluator.",
-      "free_tier_summary": "Haystack core cài qua pip và tự vận hành không mất phí license; có thể kết nối model và document store tự chọn. Dịch vụ Enterprise/hosted, API model bên ngoài, vector database managed và hạ tầng có thể tính phí. Muốn giữ 0 đồng, dùng core self-hosted, document store phù hợp và model local; tự chịu trách nhiệm cập nhật, bảo mật, backup và vận hành.",
-      "official_sources": [
-        "https://haystack.deepset.ai/overview/intro",
-        "https://docs.haystack.deepset.ai/docs/retrievers",
-        "https://docs.haystack.deepset.ai/docs/rankers",
-        "https://docs.haystack.deepset.ai/docs/evaluation",
-        "https://github.com/deepset-ai/haystack",
-        "https://github.com/deepset-ai/haystack/blob/main/LICENSE"
-      ],
-      "last_verified": "2026-12-30",
-      "verification_status": "verified",
-      "status": "active",
-      "tags": [
-        "rag-pipeline",
-        "retrieval",
-        "reranking",
-        "evaluation",
-        "apache-2.0"
-      ]
     }
   ]
 }
