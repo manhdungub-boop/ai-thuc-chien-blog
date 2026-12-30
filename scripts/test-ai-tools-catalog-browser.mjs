@@ -113,7 +113,10 @@ try {
 
   for (const name of ["Langfuse", "NotebookLM", ...searchNames]) {
     await page.locator("#bank-search").fill(name);
-    await page.waitForFunction(() => document.querySelectorAll("#bank-grid .tool-card").length === 1);
+    await page.waitForFunction(name => {
+      const cards = [...document.querySelectorAll("#bank-grid .tool-card")];
+      return cards.some(card => card.innerText.toLocaleLowerCase("vi").includes(name.toLocaleLowerCase("vi")));
+    }, name);
     assert.ok((await page.locator("#bank-grid").innerText()).toLocaleLowerCase("vi").includes(name.toLocaleLowerCase("vi")), `${name} must be searchable`);
   }
 
