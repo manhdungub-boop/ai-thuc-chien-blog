@@ -117,6 +117,10 @@ jobs:
           WITH_D1_MIGRATIONS: ${{ inputs.confirm_production_worker_and_d1_changes }}
         run: |
           set -euo pipefail
+          if [[ "$CONTENT_ONLY" == "true" && "$WITH_D1_MIGRATIONS" == "true" ]]; then
+            echo "::error::Choose exactly one Production deployment mode; content-only and D1 migration approvals cannot both be true."
+            exit 1
+          fi
           if [[ "$CONTENT_ONLY" == "true" ]]; then
             if [[ -z "$CONTENT_DEPLOY_TOKEN" ]]; then
               echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
@@ -140,10 +144,10 @@ jobs:
 
 
       - name: Preflight Production email relay bindings before any D1 migration
-        if: steps.token.outputs.deploy_ready == 'true' && steps.token.outputs.deploy_token_kind == 'full'
+        if: steps.token.outputs.deploy_ready == 'true'
         shell: bash
         env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CF_API_TOKEN: ${{ inputs.confirm_production_worker_content_only && secrets.CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN || secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
         run: |
           set -euo pipefail
           account_id="92cf091bbac8b4879ec65feb30b4715b"
@@ -175,6 +179,19 @@ jobs:
           fi
 
           echo "PASS: Production email relay URL and secret binding names/types are present. Secret values were not requested or printed; no settings were changed."
+
+      - name: Verify content-only Worker runtime matches the known Production baseline
+        if: steps.token.outputs.deploy_ready == 'true' && inputs.confirm_production_worker_content_only == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="120ab73d2e25cb3d939046eaac55fc0ebb7b3e62"
+          git fetch --no-tags origin "$baseline"
+          if ! git diff --quiet "$baseline" HEAD -- worker.mjs wrangler.jsonc migrations/; then
+            echo "::error::Content-only deployment refused: Worker runtime, configuration, or D1 migrations changed since the known Production baseline. Use the separately approved Worker + D1 migration path."
+            exit 1
+          fi
+          echo "PASS: content-only release changes static content only; Worker runtime, configuration, and D1 migrations match the known Production baseline."
 
       - name: Prepare Worker deploy config without touching Production D1
         if: steps.token.outputs.deploy_ready == 'true'
