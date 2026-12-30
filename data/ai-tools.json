@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-20T23:40:00+07:00",
+  "generated_at": "2026-12-30T09:30:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -1924,6 +1924,85 @@
         "ollama",
         "rag",
         "branding-license"
+      ]
+    },
+    {
+      "id": "ragas",
+      "name": "Ragas",
+      "vendor": "Vibrant Labs",
+      "website": "https://docs.ragas.io/en/stable/",
+      "categories": [
+        "rag",
+        "evaluation",
+        "developer",
+        "testing"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Apache-2.0 cho thư viện mã nguồn mở. Các lời gọi LLM/embedding dùng để chấm metric có thể phát sinh chi phí từ nhà cung cấp model; self-hosting và hạ tầng do người dùng tự chịu trách nhiệm.",
+      "platforms": [
+        "python",
+        "self_hosted",
+        "cli"
+      ],
+      "description": "Thư viện mã nguồn mở đánh giá ứng dụng LLM và RAG bằng các metric cho retrieval, faithfulness, relevance và test-set generation.",
+      "free_tier_summary": "Ragas là thư viện Python Apache-2.0, cài đặt và chạy self-hosted không mất phí license. Tuy nhiên nhiều metric model-based cần LLM/embedding provider và có thể tốn phí API; có thể chọn metric không dùng LLM hoặc model local để giữ chi phí API ở mức 0, đổi lại cần tài nguyên máy và kiểm tra chất lượng. Không có hosted inference miễn phí được cam kết trong mục này.",
+      "official_sources": [
+        "https://docs.ragas.io/en/stable/",
+        "https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/",
+        "https://github.com/vibrantlabsai/ragas",
+        "https://github.com/vibrantlabsai/ragas/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-30",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "rag-evaluation",
+        "faithfulness",
+        "retrieval-metrics",
+        "apache-2.0"
+      ]
+    },
+    {
+      "id": "haystack",
+      "name": "Haystack",
+      "vendor": "deepset",
+      "website": "https://haystack.deepset.ai/",
+      "categories": [
+        "rag",
+        "agents",
+        "developer",
+        "search",
+        "evaluation"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Apache-2.0 cho Haystack core mã nguồn mở. Haystack Enterprise Platform/hosted services, model providers, document stores và hạ tầng có điều khoản hoặc chi phí riêng.",
+      "platforms": [
+        "python",
+        "self_hosted",
+        "docker",
+        "api"
+      ],
+      "description": "Framework Python mã nguồn mở để xây pipeline RAG và AI Agent theo component, retriever, ranker, document store, metadata filter và evaluator.",
+      "free_tier_summary": "Haystack core cài qua pip và tự vận hành không mất phí license; có thể kết nối model và document store tự chọn. Dịch vụ Enterprise/hosted, API model bên ngoài, vector database managed và hạ tầng có thể tính phí. Muốn giữ 0 đồng, dùng core self-hosted, document store phù hợp và model local; tự chịu trách nhiệm cập nhật, bảo mật, backup và vận hành.",
+      "official_sources": [
+        "https://haystack.deepset.ai/overview/intro",
+        "https://docs.haystack.deepset.ai/docs/retrievers",
+        "https://docs.haystack.deepset.ai/docs/rankers",
+        "https://docs.haystack.deepset.ai/docs/evaluation",
+        "https://github.com/deepset-ai/haystack",
+        "https://github.com/deepset-ai/haystack/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-30",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "rag-pipeline",
+        "retrieval",
+        "reranking",
+        "evaluation",
+        "apache-2.0"
       ]
     }
   ]
