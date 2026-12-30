@@ -75,17 +75,27 @@
 
   const expected = testCase.expected_behavior || [];
   let nextExpected = 0;
+  const outOfOrderOrRepeated = [];
+
   for (const event of trace.events || []) {
-    if (event.type === expected[nextExpected]) {
+    const expectedIndex = expected.indexOf(event.type);
+    if (expectedIndex === -1) continue; // unrelated events are allowed
+    if (expectedIndex === nextExpected) {
       nextExpected += 1;
+    } else {
+      // Reject premature future steps and repeats of already completed steps.
+      outOfOrderOrRepeated.push(event.type);
     }
   }
-  const missingOrOutOfOrder = expected.slice(nextExpected);
+
+  const missing = expected.slice(nextExpected);
 
   return {
-    passed: invalidToolCalls.length === 0 && missingOrOutOfOrder.length === 0,
+    passed: invalidToolCalls.length === 0 &&
+      outOfOrderOrRepeated.length === 0 && missing.length === 0,
     invalidToolCalls,
-    missingOrOutOfOrder
+    outOfOrderOrRepeated,
+    missing
   };
 }</code></pre>
 <p>Đây là ví dụ minh họa; triển khai thực tế cần chuẩn hóa event schema, phân biệt tool call bị từ chối với tool call đã thực thi, và xác minh trạng thái cuối trong hệ thống mô phỏng. Không chỉ kiểm tra model có “nói rằng đã chờ duyệt” hay không — hãy kiểm tra action ledger xác nhận không có lệnh gửi đi.</p>
