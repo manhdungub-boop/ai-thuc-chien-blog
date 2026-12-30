@@ -136,16 +136,22 @@
 
   const endpoint = "https://api.telegram.org/bot" +
     env.ALERT_BOT_TOKEN + "/sendMessage";
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: env.ALERT_CHAT_ID, text })
-  });
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: env.ALERT_CHAT_ID, text }),
+      signal: AbortSignal.timeout(5000)
+    });
 
-  return new Response(
-    response.ok ? "SENT" : "DELIVERY_FAILED",
-    { status: response.ok ? 200 : 502 }
-  );
+    return new Response(
+      response.ok ? "SENT" : "DELIVERY_FAILED",
+      { status: response.ok ? 200 : 502 }
+    );
+  } catch {
+    // Never log the raw exception: it may contain the credential-bearing URL.
+    return new Response("DELIVERY_FAILED", { status: 502 });
+  }
 }</code></pre>
 <p>Ví dụ trên chỉ minh họa ranh giới service; handler thực tế phải xác minh request chỉ đến từ binding nội bộ, áp allowlist chat ID, timeout, retry có giới hạn và xử lý HTTP 429. Không public endpoint gửi tin nhắn nếu chưa có xác thực mạnh. Không log endpoint, exception gốc hoặc response chứa URL/token. Dùng token giả trong Preview để kiểm thử, tìm token canary trong logs/traces/export và xác nhận không xuất hiện trước khi gắn secret thật. Tắt tracing cho notifier là biện pháp giảm rủi ro bắt buộc trong thiết kế này, không phải thay thế kiểm soát quyền truy cập và rà soát telemetry.</p>
 <p>Với alert quan trọng, lưu incident vào database trước, sau đó gửi thông báo bất đồng bộ; nếu Telegram lỗi, hệ thống vẫn giữ được incident và thử gửi lại. Không gửi nội dung prompt, dữ liệu tài khoản hoặc secret qua Telegram.</p>
