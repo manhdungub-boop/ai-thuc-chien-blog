@@ -1499,13 +1499,13 @@
         "cloud"
       ],
       "description": "Nền tảng tạo video bằng AI và biên tập timeline thủ công, hỗ trợ tạo, chỉnh sửa và xuất video cho mạng xã hội.",
-      "free_tier_summary": "Gói Free $0 không yêu cầu thẻ thanh toán, cấp hạn mức AI giới hạn và làm mới hàng tuần vào thứ Hai lúc 00:00 UTC. Tín dụng AI được dùng cho các tính năng tạo sinh; số tín dụng tiêu hao phụ thuộc model và thiết lập. Biên tập timeline thủ công (cắt, tách, sắp xếp clip) và xuất/tải video không tiêu tốn credits. Không giả định AI generation luôn khả dụng khi số dư bằng 0; kiểm tra số dư trước mỗi lần tạo.",
+      "free_tier_summary": "InVideo Editor timeline edits và exports hiện miễn phí, không tiêu credits; AI generation, transcripts và paid stock tiêu credits theo model/tác vụ. Trang giá hiện hành chỉ hiển thị Starter/Plus/Max trả phí, không xác nhận quota AI Free định kỳ; vì vậy không ghi 1–3 free videos hoặc free credits hàng tuần. Chỉ dùng editor để cắt/ghép/xuất video không AI; không gọi generate, transcript hoặc stock có phí, không mua credits/subscribe. Giá và plan hiển thị theo vùng.",
       "official_sources": [
-        "https://help.invideo.io/en/articles/9380226-can-i-use-invideo-ai-for-free",
-        "https://help.invideo.io/en/articles/11528140-invideo-plans-and-credits-everything-you-need-to-know",
-        "https://invideo.io/pricing/"
+        "https://invideo.io/pricing/",
+        "https://help.invideo.io/account/plans",
+        "https://help.invideo.io/credits-and-plans/invideo-plans-and-credits-everything-you-need-to-know"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1747,14 +1747,14 @@
         "cli"
       ],
       "description": "AI coding agent hoạt động trong IDE, terminal và desktop; có thể đọc dự án, lập kế hoạch, sửa mã, chạy lệnh, kết nối MCP và hỗ trợ quy trình headless/CI.",
-      "free_tier_summary": "Có thể cài phần mềm miễn phí. Cline cung cấp một số model FREE theo chương trình giới hạn và thay đổi theo thời gian; sau hạn mức có thể cần credits hoặc nhà cung cấp trả phí. Có thể kết nối model cục bộ qua Ollama/LM Studio để tránh phí inference theo request, nhưng vẫn cần phần cứng phù hợp.",
+      "free_tier_summary": "Cline là phần mềm Apache-2.0 và vẫn có thể chạy local với Ollama/LM Studio (không mất phí inference theo request, nhưng cần phần cứng). Có thay đổi quan trọng: Cline thông báo gia nhập Replit; đăng ký tài khoản Cline mới đóng từ 16/12/2026, Cline credits/ClinePass dừng 15/01/2027 và Cloud tasks đã bị deprecated. Không dựa vào Cline Provider/Cline Cloud cho agent mới; người dùng mới cần dùng model local hoặc provider riêng. OpenRouter free models là tùy chọn có quota và thay đổi; tránh chọn model mặc định trả phí.",
       "official_sources": [
-        "https://cline.bot/",
+        "https://docs.cline.bot/joining-replit",
+        "https://docs.cline.bot/core-workflows/task-management",
         "https://github.com/cline/cline",
-        "https://docs.cline.bot/getting-started/free-models",
-        "https://docs.cline.bot/getting-started/authorizing-with-cline"
+        "https://github.com/cline/cline/blob/main/LICENSE"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
