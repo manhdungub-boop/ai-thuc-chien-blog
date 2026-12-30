@@ -539,15 +539,13 @@
         "api"
       ],
       "description": "Nền tảng low-code mã nguồn mở để xây dựng LLM chain, RAG pipeline và AI agent bằng giao diện kéo-thả. Dự án đã chính thức wind-down; repository ở trạng thái Public Archive và không còn được đội ngũ cốt lõi duy trì.",
-      "free_tier_summary": "Flowise công bố code freeze ngày 29/07/2026 và lịch chuyển repository sang Public Archive ngày 10/08/2026; GitHub xác nhận repository thực tế được archive ngày 13/08/2026. EOL của đội ngũ cốt lõi là 31/08/2026. npm packages và Docker images được đánh dấu deprecated theo thông báo. Mã nguồn Apache-2.0 vẫn có thể fork và tự vận hành, nhưng không khuyến nghị triển khai mới nếu không có đội ngũ tự bảo trì. Giá và khả năng cung cấp Flowise Cloud không được thông báo rõ trong sunset notice; không suy diễn có gói hosted miễn phí.",
+      "free_tier_summary": "Flowise repository đã được archive ngày 13/08/2026 sau thông báo sunset; code freeze từ 29/07/2026 và EOL của đội ngũ cốt lõi là 31/08/2026. Mã nguồn Apache-2.0 vẫn có thể fork và tự bảo trì, nhưng dự án gốc không còn được duy trì tích cực, npm packages/Docker images bị đánh dấu deprecated và kênh hỗ trợ bảo mật đã kết thúc. Không khuyến nghị triển khai mới cho hệ thống cần cập nhật bảo mật; ưu tiên nền tảng đang được bảo trì.",
       "official_sources": [
-        "https://flowiseai.com/sunset",
         "https://github.com/FlowiseAI/Flowise/discussions/6727",
         "https://github.com/FlowiseAI/Flowise",
-        "https://github.com/FlowiseAI/Flowise/security",
-        "https://github.com/FlowiseAI/Flowise/blob/main/LICENSE.md"
+        "https://github.com/FlowiseAI/Flowise/security"
       ],
-      "last_verified": "2026-11-11",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "deprecated",
       "tags": [
@@ -583,15 +581,14 @@
         "cloud"
       ],
       "description": "Runtime tải và chạy LLM local trên máy cá nhân hoặc server, cung cấp CLI và API tương thích để tích hợp ứng dụng, agent và workflow.",
-      "free_tier_summary": "Ollama software cho phép tải và chạy model local trên máy tính/server của người dùng; chạy local không tính phí theo lượt và không giới hạn bởi quota cloud. Tài khoản Free có starter usage cho một số cloud models; sử dụng cloud theo token/credits và có thể phải mua thêm để mở model khác. Ollama công bố prompt/response không được log hoặc dùng huấn luyện; cloud compute chủ yếu tại Hoa Kỳ và có thể định tuyến sang châu Âu hoặc Singapore. MIT chỉ áp dụng phần mềm Ollama, không áp dụng trọng số model; phải kiểm tra license từng model riêng.",
+      "free_tier_summary": "Ollama chạy model trên máy của người dùng: không subscription và không service fee cho inference local; giới hạn thực tế phụ thuộc phần cứng. Cloud models là pay-as-you-go theo token, vì vậy không dùng cloud model trong quy trình 0 đồng nếu chưa xác minh giá $0. Pro/Max là gói trả phí. Kiểm tra model weights có license riêng; chỉ tải model có điều khoản phù hợp và không bật tính năng cloud trả phí.",
       "official_sources": [
-        "https://ollama.com/",
         "https://ollama.com/pricing",
-        "https://github.com/ollama/ollama",
+        "https://ollama.com/",
         "https://github.com/ollama/ollama/blob/main/LICENSE",
         "https://docs.ollama.com/"
       ],
-      "last_verified": "2026-11-15",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -621,15 +618,13 @@
         "cloud"
       ],
       "description": "Dịch vụ API gateway tổng hợp nhiều nhà cung cấp LLM, chuẩn hóa API, hỗ trợ routing/fallback và lựa chọn mô hình miễn phí hoặc trả phí.",
-      "free_tier_summary": "Gói Free công bố hơn 25 model miễn phí và 4 nhà cung cấp miễn phí. Các model có biến thể :free được giới hạn 20 requests/phút và 50 requests/ngày; model $0 khác có thể chịu giới hạn riêng của model/nhà cung cấp. Mua từ $10 credits có thể nâng giới hạn ngày lên 1.000 requests nhưng sẽ phát sinh khoản nạp tiền, vì vậy không thực hiện trong quy trình 0 đồng. Chỉ chọn đúng model có giá $0 và nhãn/ID :free; không bật paid fallback, không nạp credits, không thêm phương thức thanh toán. Model miễn phí có thể thay đổi và một số endpoint có context window thấp hơn bản trả phí. Lỗi request vẫn có thể tính vào quota ngày. Kiểm tra giá và giới hạn ngay trước khi sử dụng.",
+      "free_tier_summary": "OpenRouter có model miễn phí với model ID kết thúc bằng :free. Tài liệu hiện hành nêu mức mặc định dưới 10 USD credits đã mua: 20 requests/phút và 50 requests/ngày; mua credits có thể nâng quota nhưng sẽ phát sinh chi phí. Để giữ 0 đồng, không nạp credits, chỉ gọi model :free, tắt paid fallback và dừng khi hết quota. Không nhầm các model free với API provider trả phí; giá và availability thay đổi theo model.",
       "official_sources": [
-        "https://openrouter.ai/",
         "https://openrouter.ai/pricing",
         "https://openrouter.ai/collections/free-models",
-        "https://openrouter.ai/docs",
-        "https://openrouter.ai/docs/limits"
+        "https://openrouter.ai/docs/api_reference/limits"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -662,14 +657,14 @@
         "self_hosted"
       ],
       "description": "OCR engine mã nguồn mở nhận dạng văn bản in từ ảnh, hỗ trợ nhiều ngôn ngữ, chạy qua command line hoặc API và thường được tích hợp vào pipeline xử lý tài liệu.",
-      "free_tier_summary": "Tesseract source Apache-2.0, tự cài và chạy không mất phí license. Repository ghi rõ Leptonica dùng BSD-2-Clause và dependencies khác có thể có license riêng; traineddata phải rà soát theo gói ngôn ngữ phân phối.",
+      "free_tier_summary": "Tesseract OCR engine mã nguồn mở Apache-2.0, có thể cài và chạy local không mất phí license phần mềm. Dự án phụ thuộc Leptonica (BSD-2-Clause) và các thư viện khác có license riêng; traineddata/ngôn ngữ phân phối cũng cần rà soát theo gói cụ thể. Không có nghĩa hạ tầng hoặc máy chủ chạy OCR miễn phí.",
       "official_sources": [
         "https://github.com/tesseract-ocr/tesseract",
         "https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE",
         "https://tesseract-ocr.github.io/tessdoc/",
         "https://github.com/tesseract-ocr/tessdata"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -702,15 +697,13 @@
         "api"
       ],
       "description": "Thư viện Python OCR đa ngôn ngữ, hỗ trợ hơn 80 ngôn ngữ và có thể chạy local trên CPU/GPU; mã nguồn chính thức hiện công bố phiên bản 1.7.2 (24/09/2024).",
-      "free_tier_summary": "EasyOCR là mã nguồn mở, có thể cài đặt và chạy local miễn phí. Repository LICENSE chính thức là Apache-2.0. Model Hub chính thức liên kết các pretrained checkpoints tới release assets của repository JaidedAI/EasyOCR; repository có LICENSE Apache-2.0. Giấy phép repository không tự động cấp quyền đối với dataset bên thứ ba hoặc các dependency bên ngoài; cần rà soát riêng các thành phần đó trước khi phân phối một gói tích hợp. Không có dịch vụ hosted hay mức phí cloud nào được khẳng định ở đây.",
+      "free_tier_summary": "EasyOCR là thư viện OCR mã nguồn mở Apache-2.0, hỗ trợ hơn 80 ngôn ngữ và có thể chạy local miễn phí license. Mô hình pretrained, dataset và dependency bên ngoài có điều khoản riêng; kiểm tra đúng checkpoint và phiên bản được sử dụng. Không xác nhận dịch vụ hosted/cloud miễn phí; inference local vẫn cần phần cứng phù hợp.",
       "official_sources": [
         "https://github.com/JaidedAI/EasyOCR",
         "https://github.com/JaidedAI/EasyOCR/blob/master/LICENSE",
-        "https://github.com/JaidedAI/EasyOCR/blob/master/README.md",
-        "https://www.jaided.ai/easyocr",
         "https://www.jaided.ai/easyocr/modelhub/"
       ],
-      "last_verified": "2026-11-11",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -742,15 +735,14 @@
         "api"
       ],
       "description": "Bộ công cụ OCR tài liệu, layout analysis, reading order và table recognition đa ngôn ngữ; hỗ trợ inference local qua vLLM hoặc llama.cpp và dịch vụ Datalab managed.",
-      "free_tier_summary": "The source code is Apache-2.0 and can be self-hosted without a software license fee, but model weights carry separate modified Open Rail-M restrictions: the >US$5M revenue/funding restrictions (with personal/research exceptions) and a restriction on providers competing with Datalab or affiliates. Datalab hosted API is separate; current pricing lists a monthly allowance of US$20 for work email or US$10 for personal email, then pay-as-you-go; Team is US$400/month. Do not treat free code as unrestricted model weights.",
+      "free_tier_summary": "Surya OCR: mã nguồn Apache-2.0 có thể tự host, nhưng model weights theo modified OpenRAIL-M riêng. Theo trang dự án, weights miễn phí cho nghiên cứu, cá nhân và startup dưới 5 triệu USD funding/revenue, đồng thời hạn chế sử dụng cạnh tranh với Datalab API. Phải rà soát MODEL_LICENSE trước khi dùng thương mại hoặc triển khai dịch vụ; không suy ra license code áp dụng cho weights.",
       "official_sources": [
         "https://github.com/datalab-to/surya",
-        "https://github.com/datalab-to/surya/blob/master/README.md",
+        "https://github.com/datalab-to/surya/blob/master/MODEL_LICENSE",
         "https://github.com/datalab-to/surya/blob/master/pyproject.toml",
-        "https://www.datalab.to/pricing",
-        "https://github.com/datalab-to/surya/blob/master/MODEL_LICENSE"
+        "https://www.datalab.to/pricing"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -823,15 +815,14 @@
         "api"
       ],
       "description": "Công cụ Python chuyển PDF và tài liệu thành Markdown/JSON/HTML, giữ cấu trúc, bảng, công thức và layout để phục vụ RAG, indexing và xử lý tri thức.",
-      "free_tier_summary": "The source code is Apache-2.0 and can be self-hosted without a software license fee, but model weights carry separate modified Open Rail-M restrictions: the >US$5M revenue/funding restrictions (with personal/research exceptions) and a restriction on providers competing with Datalab or affiliates. Datalab hosted API is separate; current pricing lists a monthly allowance of US$20 for work email or US$10 for personal email, then pay-as-you-go; Team is US$400/month. Do not treat free code as unrestricted model weights.",
+      "free_tier_summary": "Marker source code Apache-2.0 có thể tự host mà không mất phí license phần mềm. Model weights được điều chỉnh bởi MODEL_LICENSE riêng (modified OpenRAIL-M) và không đồng nhất với license code; phải rà soát các hạn chế về commercial use và cạnh tranh với Datalab API trước khi triển khai. Datalab hosted API/pricing là dịch vụ riêng, không mặc định miễn phí.",
       "official_sources": [
         "https://github.com/datalab-to/marker",
-        "https://github.com/datalab-to/marker/blob/master/README.md",
-        "https://www.datalab.to/pricing",
         "https://github.com/datalab-to/marker/blob/master/LICENSE",
-        "https://github.com/datalab-to/marker/blob/master/MODEL_LICENSE"
+        "https://github.com/datalab-to/marker/blob/master/MODEL_LICENSE",
+        "https://www.datalab.to/pricing"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
