@@ -38,7 +38,15 @@ for (const id of newIds) {
     assert.equal(tool.verification_status, "verified", `${id} must pass editorial/source review`);
   }
 }
-if (catalog.tools.length === 52) {\n  for (const id of ["ragas", "haystack"]) {\n    const tool = catalog.tools.find(t => t.id === id);\n    assert.ok(tool, `${id} must exist in the verified 52-record catalog`);\n    assert.equal(tool.status, "active", `${id} must be active`);\n    assert.equal(tool.verification_status, "verified", `${id} must be source-verified`);\n  }\n}\nif (catalog.tools.length === 51) {
+if (catalog.tools.length === 52) {
+  for (const id of ["ragas", "haystack"]) {
+    const tool = catalog.tools.find(t => t.id === id);
+    assert.ok(tool, `${id} must exist in the verified 52-record catalog`);
+    assert.equal(tool.status, "active", `${id} must be active`);
+    assert.equal(tool.verification_status, "verified", `${id} must be source-verified`);
+  }
+}
+if (catalog.tools.length === 51) {
   for (const id of ["browser-use", "open-webui", "ragas"]) {
     const tool = catalog.tools.find(t => t.id === id);
     assert.ok(tool, `${id} must exist in the verified 51-record catalog`);
