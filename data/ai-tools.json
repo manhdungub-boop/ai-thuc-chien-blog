@@ -254,16 +254,15 @@
         "desktop"
       ],
       "description": "Công cụ biên tập video với mẫu và các tính năng AI.",
-      "free_tier_summary": "Có gói Free $0 với công cụ biên tập cơ bản. CapCut Pro là thuê bao trả phí; quyền lợi có thể khác theo khu vực và nền tảng, gồm mẫu/tính năng cao cấp và dung lượng đám mây. Trang giá chính thức hiển thị giá theo khu vực; không coi Pro là miễn phí. Một số tính năng AI dùng tín dụng riêng; tín dụng không thay thế phí thuê bao Pro. Pro có thể dùng trên web, desktop và mobile khi đăng nhập cùng tài khoản. Trước khi dùng tài nguyên/mẫu cho nội dung thương mại, kiểm tra quyền sử dụng cụ thể của từng tài nguyên. Tính năng Text-to-Speech tích hợp có thể tạo voiceover dùng cho mục đích thương mại theo hướng dẫn CapCut cập nhật tháng 11/2026, với điều kiện tuân thủ Điều khoản CapCut và quy định nền tảng; quyền này không mặc nhiên áp dụng cho nhạc, hiệu ứng âm thanh, mẫu hoặc mọi tài nguyên khác. Cần nghe thử giọng tiếng Việt và kiểm tra từng tài nguyên trước khi xuất bản.",
+      "free_tier_summary": "Gói Free $0 tại trang giá Việt Nam gồm mẫu miễn phí và công cụ chỉnh sửa cơ bản. Các tính năng Pro, mẫu cao cấp và tính năng AI nâng cao thuộc gói trả phí hoặc có thể cần tín dụng AI; không coi bản dùng thử Pro là gói miễn phí lâu dài. Giá và quyền lợi Pro thay đổi theo khu vực, nền tảng và ưu đãi, vì vậy cần kiểm tra ngay trong tài khoản trước khi đăng ký. Với quy trình 0 đồng, chỉ dùng tài nguyên được đánh dấu miễn phí và kiểm tra riêng quyền sử dụng thương mại của từng mẫu, nhạc, hiệu ứng và giọng đọc.",
       "official_sources": [
-        "https://www.capcut.com/pricing",
-        "https://www.capcut.com/help/capcut-pro",
-        "https://www.capcut.com/help/capcut-subscription-multi-platform",
+        "https://www.capcut.com/vi-vn/pricing",
+        "https://www.capcut.com/help/capcut-standard-vs-pro",
         "https://www.capcut.com/help/how-much-does-capcut-pro-cost",
-        "https://www.capcut.com/resource/how-to-add-or-replace-voiceovers-music-and-sound-effects-in-capcut",
-        "https://www.capcut.com/vi-vn/help/text-to-speech-feature"
+        "https://www.capcut.com/vi-vn/help/text-to-speech-feature",
+        "https://www.capcut.com/resource/how-to-add-or-replace-voiceovers-music-and-sound-effects-in-capcut"
       ],
-      "last_verified": "2026-11-16",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -350,13 +349,13 @@
         "self_hosted"
       ],
       "description": "Nền tảng workflow automation kết nối ứng dụng, trigger/action và AI agent.",
-      "free_tier_summary": "Cloud Free có giá $0, không cần thẻ và không giới hạn số flow; gói Free gồm 1.000 credits/tháng, reset hằng tháng và lượt chạy vượt quota chờ đến tháng tiếp theo. Một lượt chạy Flow là 1 credit; AI step được tính theo chi phí thực tế của model quy đổi thành credits; mỗi agent tool call tính 1 credit. Kiểm tra quota thực tế trong workspace; không bật pay-as-you-go hoặc nâng cấp nếu ngân sách bằng 0.",
+      "free_tier_summary": "Gói Cloud Free có giá $0, được công bố là miễn phí lâu dài và không cần thẻ; gồm 1.000 credits mỗi tháng, không giới hạn số flow, tối đa 5 người dùng, cùng Flows, Agents, Tables, MCP và API access. Đây là quota có giới hạn: không bật pay-as-you-go, không nâng cấp và không cấu hình tự động thanh toán khi hết credits. Activepieces Community Edition tự host có giấy phép MIT cho phần lõi; cần kiểm tra giấy phép và điều kiện riêng của từng thành phần/edition trước khi triển khai.",
       "official_sources": [
         "https://www.activepieces.com/pricing",
         "https://www.activepieces.com/docs/about/license",
         "https://www.activepieces.com/docs/install/overview"
       ],
-      "last_verified": "2026-11-27",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
