@@ -27,7 +27,11 @@ assert.equal(migrationDb.database_name, preview.database_name, 'preview migratio
 assert.equal(migrationDb.migrations_dir, 'migrations', 'preview migration directory must be explicit');
 assert.notEqual(migrationDb.database_id, prod.database_id, 'preview migration must never target production D1');
 const productionDeployWorkflow = fs.readFileSync('.github/workflows/deploy-cloudflare-workers.yml', 'utf8');
-assert.match(productionDeployWorkflow, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.confirm_production_worker_and_d1_changes == true/, 'Production deployment must require explicit manual confirmation from main');
+assert.match(productionDeployWorkflow, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && \(inputs\.confirm_production_worker_content_only == true \|\| inputs\.confirm_production_worker_and_d1_changes == true\)/, 'Production deployment must require explicit manual confirmation from main for either content-only or separately approved D1 migration path');
+assert.match(productionDeployWorkflow, /confirm_production_worker_content_only:/, 'A separate content-only Production Worker approval input is required');
+assert.match(productionDeployWorkflow, /CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN/, 'Content-only Worker deploy must use the dedicated least-privilege token');
+assert.match(productionDeployWorkflow, /deploy_token_kind == 'full' && inputs\.confirm_production_worker_and_d1_changes == true/, 'Production D1 migrations must remain behind the separate full approval path');
+assert.match(productionDeployWorkflow, /Prepare Worker deploy config without touching Production D1/, 'Content-only deployment must prepare the Worker config without D1 API calls');
 assert.doesNotMatch(productionDeployWorkflow, /--request POST/, 'Production deployment must never create a D1 database automatically');
 assert.match(productionDeployWorkflow, /fc2517cb-9543-4d7b-98f4-bcd5f3c013e7/, 'Production deploy must verify the exact reviewed D1 ID');
 assert.match(productionDeployWorkflow, /d1 migrations apply/, 'D1 migrations remain available only behind the manual deploy job gate');
