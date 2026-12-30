@@ -775,15 +775,14 @@
         "cloud"
       ],
       "description": "Thư viện và nền tảng document ETL để partition, clean, chunk và chuyển đổi PDF, HTML, Word, email cùng nhiều định dạng thành dữ liệu phục vụ RAG/LLM.",
-      "free_tier_summary": "Core open-source library Apache-2.0 và được công bố miễn phí. Hosted API có 10.000 free pages ban đầu, sau đó pay-as-you-go $0.015/page; Business deployment có custom pricing.",
+      "free_tier_summary": "Unstructured Python library tự host theo Apache-2.0, không mất phí license; cần tự chịu CPU/RAM/storage và cài dependencies. Hosted API Personal hiện công bố $150 free credit một lần, không yêu cầu thẻ; credit dùng theo trang/loại xử lý, sau khi hết sẽ tính phí theo đơn giá và nạp balance. Không mô tả là 10.000 trang miễn phí hoặc free quota định kỳ. Library gửi telemetry mặc định tới packages.unstructured.io; có thể opt out bằng DO_NOT_TRACK hoặc SCARF_NO_ANALYTICS trước khi import/partition. Tắt telemetry nếu ưu tiên riêng tư.",
       "official_sources": [
-        "https://unstructured.io/",
         "https://github.com/Unstructured-IO/unstructured",
-        "https://github.com/Unstructured-IO/unstructured/blob/main/pyproject.toml",
+        "https://github.com/Unstructured-IO/unstructured/blob/main/LICENSE.md",
         "https://unstructured.io/pricing",
-        "https://github.com/Unstructured-IO/unstructured/blob/main/LICENSE.md"
+        "https://github.com/Unstructured-IO/unstructured#telemetry"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -855,20 +854,14 @@
         "gpu"
       ],
       "description": "Pipeline speech-to-text dựa trên Whisper với word-level timestamps, forced alignment và speaker diarization; phù hợp xử lý audio/video local theo batch.",
-      "free_tier_summary": "WhisperX source can be self-hosted without a mandatory API fee. Diarization with pyannote community-1 requires accepting the Hugging Face model conditions and an HF token; that model is CC-BY-4.0. OpenAI Whisper weights are MIT, the cited facebook/wav2vec2-large-960h model is Apache-2.0, and Silero VAD is MIT. Other aligners/model variants and dependency versions can differ; verify the exact components selected for deployment.",
+      "free_tier_summary": "WhisperX package hiện khai báo BSD-2-Clause, không phải Apache/MIT; có thể chạy local không bắt buộc trả API fee nhưng cần phần cứng phù hợp, PyTorch/CUDA và tải model. Diarization tùy chọn dùng pyannote/speaker-diarization-community-1 yêu cầu Hugging Face token và chấp nhận điều kiện model; model được ghi nhận CC-BY-4.0. WhisperX README cũng cảnh báo bản development có thể lỗi, nên dùng bản stable khi triển khai. Kiểm tra license riêng của từng aligner, VAD, checkpoint và dependency trước khi dùng thương mại.",
       "official_sources": [
         "https://github.com/m-bain/whisperX",
-        "https://github.com/m-bain/whisperX/blob/main/LICENSE",
+        "https://github.com/m-bain/whisperX/blob/main/pyproject.toml",
         "https://github.com/m-bain/whisperX/blob/main/README.md",
-        "https://github.com/openai/whisper",
-        "https://github.com/openai/whisper/blob/main/LICENSE",
-        "https://huggingface.co/pyannote/speaker-diarization-community-1",
-        "https://huggingface.co/facebook/wav2vec2-large-960h",
-        "https://github.com/snakers4/silero-vad",
-        "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
-        "https://pypi.org/project/whisperx/"
+        "https://huggingface.co/pyannote/speaker-diarization-community-1"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -902,18 +895,14 @@
         "web"
       ],
       "description": "Nền tảng AI coding agent có thể làm việc với repository, terminal, issue tracker và công cụ phát triển; hỗ trợ chạy local, cloud hoặc self-hosted.",
-      "free_tier_summary": "Local OpenHands Open Source is free for one user and includes Agent Canvas, CLI and Software Agent SDK; bring your own LLM key or run a local model (provider/model costs are separate). OpenHands Cloud Individual is free for one user with up to 10 conversations/day and BYOK or provider usage at cost. Enterprise backend is source-available under PolyForm Free Trial, limited to 30 days/calendar year without a commercial license.",
+      "free_tier_summary": "OpenHands Open Source hiện được công bố miễn phí, MIT, có thể tự host trên máy cá nhân hoặc VM; dùng LLM key riêng hoặc model local. Cloud có bản free cho một người dùng nhưng số hội thoại bị giới hạn; không giả định quota cố định nếu trang chính thức không nêu. Teams là $500/tháng cho 10 users, Enterprise báo giá riêng. Chi phí inference của LLM provider và máy chủ vẫn tách biệt; không kích hoạt Teams/trial trả phí.",
       "official_sources": [
-        "https://www.openhands.dev/",
         "https://www.openhands.dev/pricing",
+        "https://docs.openhands.dev/overview/introduction",
         "https://github.com/OpenHands/OpenHands",
-        "https://github.com/OpenHands/OpenHands/blob/main/LICENSE",
-        "https://github.com/OpenHands/software-agent-sdk",
-        "https://github.com/OpenHands/software-agent-sdk/blob/main/LICENSE",
-        "https://github.com/OpenHands/enterprise",
-        "https://github.com/OpenHands/enterprise/blob/main/LICENSE"
+        "https://github.com/OpenHands/OpenHands/blob/main/LICENSE"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -947,14 +936,14 @@
         "api"
       ],
       "description": "AI pair-programming tool chạy trong terminal, hiểu codebase, sửa file trong Git repository, tạo commit và hỗ trợ nhiều model/provider.",
-      "free_tier_summary": "Aider là phần mềm Apache-2.0, cài và sử dụng miễn phí. Để sinh code cần model local hoặc API key; API inference có thể phát sinh chi phí theo nhà cung cấp. Không có gói cloud bắt buộc cho CLI.",
+      "free_tier_summary": "Aider CLI là phần mềm Apache-2.0, cài và dùng không mất phí license. Để sinh code cần model local hoặc API key; API inference có thể phát sinh chi phí theo nhà cung cấp. Không có cloud quota miễn phí mặc định gắn với CLI. Với ngân sách 0 đồng, chỉ dùng model local hoặc provider có mức Free được xác nhận và tắt các lựa chọn trả phí.",
       "official_sources": [
         "https://aider.chat/",
         "https://github.com/Aider-AI/aider",
         "https://github.com/Aider-AI/aider/blob/main/LICENSE.txt",
         "https://aider.chat/docs/"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -988,15 +977,14 @@
         "cli"
       ],
       "description": "Nền tảng lưu trữ và khám phá model, dataset, demo Space và ứng dụng ML; cung cấp Hub API, Git-based model repositories và thư viện Python để tải/đẩy artifacts.",
-      "free_tier_summary": "Có gói tài khoản Free; quota của Hub APIs, Resolvers và Pages được tách riêng theo cửa sổ 5 phút. Tài liệu chính thức ghi rõ giới hạn của tài khoản Free có thể thay đổi theo tình trạng nền tảng; cần kiểm tra Billing dashboard và headers RateLimit/RateLimit-Policy để biết quota thực tế. Một số tính năng compute, inference, storage và nâng cấp phần cứng có thể phát sinh phí; không đồng nhất gói Hub Free với mọi dịch vụ đều miễn phí. License của từng model/dataset/Space do chủ sở hữu repository quy định.",
+      "free_tier_summary": "Hugging Face Hub có tài khoản Free; tài liệu rate limits hiện công bố mức Free theo cửa sổ 5 phút: Hub API 1.000, Resolvers 5.000, Pages 200 requests (có thể thay đổi theo sức khỏe nền tảng). Các con số này không phải quota inference. Compute, Inference Providers, storage và nâng cấp phần cứng có thể tính phí riêng. Kiểm tra Billing và RateLimit headers; không bật Inference Providers trả phí. License model/dataset/Space do từng repository quy định.",
       "official_sources": [
-        "https://huggingface.co/",
         "https://huggingface.co/pricing",
-        "https://huggingface.co/docs/hub/rate-limits",
+        "https://huggingface.co/docs/hub/en/rate-limits",
         "https://huggingface.co/docs/hub/security",
-        "https://huggingface.co/docs/hub/repositories"
+        "https://huggingface.co/"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1029,14 +1017,14 @@
         "cloud"
       ],
       "description": "Ứng dụng AI local-first để trò chuyện với tài liệu, xây RAG và AI Agent; có bản desktop chạy trên máy cá nhân và bản Docker tự triển khai.",
-      "free_tier_summary": "Bản desktop và self-hosted Docker có thể dùng miễn phí theo MIT. Dịch vụ Cloud riêng có Basic 50 USD/tháng và Pro 99 USD/tháng tại ngày rà soát; bản Cloud cần khóa API mô hình. Tự host vẫn phải tự bảo vệ mạng, TLS và quyền truy cập; giấy phép model và chi phí inference được tính riêng.",
+      "free_tier_summary": "AnythingLLM Desktop và self-hosted Docker có thể dùng miễn phí theo license của dự án; người dùng tự chịu máy chủ, lưu trữ, backup và model inference. AnythingLLM Cloud không miễn phí: Basic $50/tháng, Pro $99/tháng theo trang chính thức; hosted cloud không kèm LLM tích hợp, cần kết nối model/provider riêng. Không đăng ký cloud/trial trả phí hoặc bật API provider có phí trong quy trình 0 đồng.",
       "official_sources": [
-        "https://anythingllm.com/",
-        "https://docs.anythingllm.com/installation-desktop/overview",
         "https://github.com/Mintplex-Labs/anything-llm",
-        "https://anythingllm.com/cloud"
+        "https://github.com/Mintplex-Labs/anything-llm/blob/master/LICENSE",
+        "https://anythingllm.com/cloud",
+        "https://docs.anythingllm.com/cloud/limitations"
       ],
-      "last_verified": "2026-11-10",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1068,14 +1056,14 @@
         "self_hosted"
       ],
       "description": "AI coding agent mã nguồn mở hoạt động trong terminal, hỗ trợ nhiều nhà cung cấp mô hình và quy trình làm việc của lập trình viên.",
-      "free_tier_summary": "Phần mềm OpenCode được phát hành theo MIT và không thu phí license. Điều này không làm cho việc gọi model miễn phí: chi phí token/API phụ thuộc provider, model và cấu hình người dùng. Kiểm tra điều khoản của provider trước khi kết nối.",
+      "free_tier_summary": "OpenCode là coding agent mã nguồn mở MIT, có thể chạy local; không thu phí license phần mềm. Model access phụ thuộc provider: kết nối API key có thể tính phí, OpenCode Console dùng prepaid credits/pay-as-you-go và OpenCode Go là subscription. Có thể dùng provider/model khác hoặc đăng nhập ChatGPT theo điều kiện gói đủ điều kiện; không nạp Console credits, không bật Go hoặc provider tính phí nếu ngân sách 0 đồng.",
       "official_sources": [
-        "https://opencode.ai/",
-        "https://opencode.ai/docs",
-        "https://github.com/anomalyco/opencode",
+        "https://opencode.ai/press",
+        "https://opencode.ai/docs/providers/",
+        "https://opencode.ai/docs/console/models/",
         "https://github.com/anomalyco/opencode/blob/dev/LICENSE"
       ],
-      "last_verified": "2026-11-10",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1109,15 +1097,14 @@
         "api"
       ],
       "description": "Engine workflow AI dạng node graph để xây dựng quy trình tạo và xử lý ảnh, video, âm thanh và nội dung 3D bằng các model có thể thay thế.",
-      "free_tier_summary": "ComfyUI core có thể tải và chạy local miễn phí. Comfy Cloud và Partner Nodes là dịch vụ tùy chọn dùng credits/chi phí riêng; giấy phép thương mại của từng model, custom node và output phải được kiểm tra độc lập.",
+      "free_tier_summary": "ComfyUI core là mã nguồn mở, miễn phí và chạy local trên phần cứng của người dùng. Comfy Cloud là dịch vụ riêng: Free hiện là trial cho người mới đăng ký, gồm 5 lượt chạy; sau đó cần gói trả phí để tiếp tục. Partner Nodes và cloud GPU có thể dùng credits/thu phí. Không coi 5 lượt dùng thử là quota hàng tháng; không thêm credits, đăng ký gói hoặc dùng node tính phí trong quy trình 0 đồng. Kiểm tra license riêng của từng custom node và model.",
       "official_sources": [
-        "https://www.comfy.org/download/",
         "https://support.comfy.org/articles/9806306061-about-comfy",
+        "https://comfy.org/pricing/",
         "https://github.com/Comfy-Org/ComfyUI",
-        "https://github.com/Comfy-Org/ComfyUI/blob/master/LICENSE",
-        "https://www.comfy.org/cloud"
+        "https://github.com/Comfy-Org/ComfyUI/blob/master/LICENSE"
       ],
-      "last_verified": "2026-11-10",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
