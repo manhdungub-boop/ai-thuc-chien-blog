@@ -44,7 +44,7 @@ test("repository readers inspect actual checked-out article and AI Bank sources 
   assert.equal(bank.snapshot.name, "ChatGPT");
   assert.equal(bank.snapshot.vendor, "OpenAI");
   assert.ok(bank.snapshot.officialSources.length > 0);
-  assert.equal(bank.snapshot.lastVerified, "2026-11-15");
+  assert.equal(bank.snapshot.lastVerified, "2026-12-30");
 
   assert.equal(article.execution, "not_started");
   assert.deepEqual(article.sideEffects, []);
