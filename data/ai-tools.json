@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-30T10:30:00+07:00",
+  "generated_at": "2026-12-30T19:00:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -2050,6 +2050,82 @@
         "metrics",
         "logs",
         "apache-2.0"
+      ]
+    },
+    {
+      "id": "amazon-bedrock",
+      "name": "Amazon Bedrock",
+      "vendor": "Amazon Web Services (AWS)",
+      "website": "https://aws.amazon.com/bedrock/",
+      "categories": [
+        "foundation-models",
+        "api",
+        "agents",
+        "enterprise-ai",
+        "developer"
+      ],
+      "pricing_model": "unknown",
+      "pricing_status": "unknown",
+      "license": "Proprietary cloud service; model and provider licenses vary",
+      "platforms": [
+        "web",
+        "api",
+        "cloud"
+      ],
+      "description": "Dịch vụ AWS managed cung cấp API truy cập và tích hợp nhiều foundation models để xây dựng ứng dụng AI tạo sinh.",
+      "free_tier_summary": "Không mặc định là miễn phí. Chi phí phụ thuộc model, nhà cung cấp, modality, region, tier suy luận và dịch vụ bổ sung. Một số tài khoản có thể có credits hoặc ưu đãi đủ điều kiện; phải kiểm tra AWS Pricing và Billing của chính tài khoản trước khi chạy. Không dùng làm lựa chọn 0 đồng nếu chưa xác minh được hạn mức miễn phí cụ thể.",
+      "official_sources": [
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
+        "https://aws.amazon.com/bedrock/pricing/"
+      ],
+      "last_verified": "2026-12-30",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "aws",
+        "foundation-models",
+        "managed-inference",
+        "api",
+        "usage-based"
+      ]
+    },
+    {
+      "id": "amazon-bedrock-agentcore",
+      "name": "Amazon Bedrock AgentCore",
+      "vendor": "Amazon Web Services (AWS)",
+      "website": "https://aws.amazon.com/bedrock/agentcore/",
+      "categories": [
+        "agents",
+        "agent-runtime",
+        "mcp",
+        "memory",
+        "observability",
+        "developer"
+      ],
+      "pricing_model": "unknown",
+      "pricing_status": "unknown",
+      "license": "Proprietary cloud service",
+      "platforms": [
+        "web",
+        "api",
+        "cloud"
+      ],
+      "description": "Nền tảng AWS để xây dựng, triển khai và vận hành AI Agent; gồm các năng lực Runtime, Gateway, Memory, Identity, Browser, Code Interpreter và Observability.",
+      "free_tier_summary": "Không mặc định là miễn phí. Tài liệu AWS mô tả giá theo mức sử dụng, không có cam kết trả trước hoặc phí tối thiểu; chi phí inference của model và dịch vụ tích hợp có thể tính riêng. Cần kiểm tra bảng giá theo từng thành phần và region trước khi triển khai.",
+      "official_sources": [
+        "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html",
+        "https://aws.amazon.com/bedrock/agentcore/pricing/"
+      ],
+      "last_verified": "2026-12-30",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "aws",
+        "agent-platform",
+        "runtime",
+        "mcp",
+        "observability",
+        "usage-based"
       ]
     }
   ]
