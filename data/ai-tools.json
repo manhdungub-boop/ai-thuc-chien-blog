@@ -2102,8 +2102,8 @@
         "observability",
         "developer"
       ],
-      "pricing_model": "unknown",
-      "pricing_status": "unknown",
+      "pricing_model": "trial_or_credits",
+      "pricing_status": "limited_credits",
       "license": "Proprietary cloud service",
       "platforms": [
         "web",
@@ -2111,10 +2111,11 @@
         "cloud"
       ],
       "description": "Nền tảng AWS để xây dựng, triển khai và vận hành AI Agent; gồm các năng lực Runtime, Gateway, Memory, Identity, Browser, Code Interpreter và Observability.",
-      "free_tier_summary": "Không mặc định là miễn phí. Tài liệu AWS mô tả giá theo mức sử dụng, không có cam kết trả trước hoặc phí tối thiểu; chi phí inference của model và dịch vụ tích hợp có thể tính riêng. Cần kiểm tra bảng giá theo từng thành phần và region trước khi triển khai.",
+      "free_tier_summary": "AgentCore có giá theo mức sử dụng, không có cam kết trả trước hoặc phí tối thiểu. AWS nêu AgentCore Harness không thu phí bổ sung riêng; các tài nguyên nền bên dưới (ví dụ compute/runtime, model inference, database, logging và các dịch vụ tích hợp) vẫn có thể phát sinh chi phí. Khách hàng AWS mới đủ điều kiện có thể nhận tối đa 200 USD Free Tier credits; đây là tín dụng có điều kiện, không phải gói miễn phí thường trực. Kiểm tra region, điều kiện tài khoản và bảng giá từng tính năng trước khi triển khai.",
       "official_sources": [
-        "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html",
-        "https://aws.amazon.com/bedrock/agentcore/pricing/"
+        "https://aws.amazon.com/bedrock/agentcore/",
+        "https://aws.amazon.com/bedrock/agentcore/pricing/",
+        "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html"
       ],
       "last_verified": "2026-12-30",
       "verification_status": "verified",
