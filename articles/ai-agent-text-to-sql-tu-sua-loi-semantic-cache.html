@@ -17,6 +17,32 @@
 <main class="section" style="max-width:900px;margin:auto" id="main-content">
 <div class="section-kicker">AI AGENT · TEXT-TO-SQL · DATA ENGINEERING</div>
 <h1 style="font-size:clamp(38px,6vw,64px);letter-spacing:-2px">AI Agent Text-to-SQL: tự sửa lỗi, semantic cache và bảo vệ dữ liệu</h1>
+<figure class="article-diagram" data-article-diagram="ai-agent-text-to-sql-tu-sua-loi-semantic-cache" role="group" aria-labelledby="article-diagram-title-ai-agent-text-to-sql-tu-sua-loi-semantic-cache" style="max-width:620px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 600 500" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-ai-agent-text-to-sql-tu-sua-loi-semantic-cache article-diagram-desc-ai-agent-text-to-sql-tu-sua-loi-semantic-cache" style="display:block;max-width:100%;height:auto">
+<title id="article-diagram-title-ai-agent-text-to-sql-tu-sua-loi-semantic-cache">Lộ trình Text-to-SQL an toàn với AI Agent</title>
+<desc id="article-diagram-desc-ai-agent-text-to-sql-tu-sua-loi-semantic-cache">Ba bước: phân tích câu hỏi và tạo SQL có giới hạn; kiểm tra chính sách và quyền truy cập; thực thi chỉ đọc, đánh giá kết quả và cache có phân quyền.</desc>
+<defs><linearGradient id="diagram-accent-ai-agent-text-to-sql-tu-sua-loi-semantic-cache" x1="0" x2="1"><stop offset="0" stop-color="#55d6b5"/><stop offset="1" stop-color="#8ab4ff"/></linearGradient></defs>
+<text x="300" y="38" text-anchor="middle" fill="#73dfc2" font-size="16" font-weight="700" letter-spacing="2">LUỒNG TEXT-TO-SQL AN TOÀN</text>
+<rect x="58" y="76" width="484" height="94" rx="18" fill="#14243b" stroke="#36506f" stroke-width="2"/>
+<circle cx="105" cy="123" r="22" fill="url(#diagram-accent-ai-agent-text-to-sql-tu-sua-loi-semantic-cache)"/>
+<text x="105" y="130" text-anchor="middle" fill="#081421" font-size="19" font-weight="800">1</text>
+<text x="148" y="115" fill="#eef4ff" font-size="19" font-weight="600"><tspan x="148" dy="0">Hiểu câu hỏi và tạo SQL</tspan><tspan x="148" dy="24">chỉ đọc, có giới hạn</tspan></text>
+<path d="M300 172 V214" fill="none" stroke="#68d8bd" stroke-width="3" stroke-linecap="round"/>
+<path d="M291 204 L300 215 L309 204" fill="none" stroke="#68d8bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="58" y="222" width="484" height="94" rx="18" fill="#14243b" stroke="#36506f" stroke-width="2"/>
+<circle cx="105" cy="269" r="22" fill="url(#diagram-accent-ai-agent-text-to-sql-tu-sua-loi-semantic-cache)"/>
+<text x="105" y="276" text-anchor="middle" fill="#081421" font-size="19" font-weight="800">2</text>
+<text x="148" y="261" fill="#eef4ff" font-size="19" font-weight="600"><tspan x="148" dy="0">Kiểm tra quyền, chính sách</tspan><tspan x="148" dy="24">và rủi ro truy vấn</tspan></text>
+<path d="M300 318 V360" fill="none" stroke="#68d8bd" stroke-width="3" stroke-linecap="round"/>
+<path d="M291 350 L300 361 L309 350" fill="none" stroke="#68d8bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="58" y="368" width="484" height="94" rx="18" fill="#14243b" stroke="#36506f" stroke-width="2"/>
+<circle cx="105" cy="415" r="22" fill="url(#diagram-accent-ai-agent-text-to-sql-tu-sua-loi-semantic-cache)"/>
+<text x="105" y="422" text-anchor="middle" fill="#081421" font-size="19" font-weight="800">3</text>
+<text x="148" y="407" fill="#eef4ff" font-size="19" font-weight="600"><tspan x="148" dy="0">Thực thi, đánh giá và cache</tspan><tspan x="148" dy="24">theo quyền người dùng</tspan></text>
+</svg>
+<figcaption style="margin-top:10px;color:var(--muted);font-size:13px;line-height:1.6">Sơ đồ ba lớp kiểm soát: tạo truy vấn, kiểm tra chính sách và thực thi có giám sát. Cache không được vượt qua ranh giới phân quyền.</figcaption>
+</figure>
+
 <p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
 <section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Khi trích dẫn hoặc sử dụng lại bài viết, vui lòng ghi rõ tác giả <strong>DUNG - AI</strong>, nguồn <strong>AI Thực Chiến Blog</strong> và liên kết về bài viết gốc.</p><p>Bài viết được biên soạn dựa trên tài liệu kỹ thuật chính thức của AWS. Ví dụ kiến trúc là hướng dẫn tham khảo, không phải cam kết chi phí hay kết quả hiệu năng cho mọi hệ thống.</p></section>
 <p>Text-to-SQL cho phép người dùng hỏi dữ liệu bằng ngôn ngữ tự nhiên, sau đó AI chuyển câu hỏi thành SQL để truy vấn cơ sở dữ liệu. Bản demo thường chỉ cần một prompt và một kết nối database. Nhưng khi đưa vào vận hành, hệ thống phải xử lý schema thay đổi, tên cột không chính xác, câu SQL tốn tài nguyên, câu hỏi lặp lại, quyền truy cập và dữ liệu nhạy cảm.</p>
