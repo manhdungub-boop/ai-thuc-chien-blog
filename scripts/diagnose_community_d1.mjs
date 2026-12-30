@@ -7,7 +7,7 @@ const EXPECTED_ACCOUNT_ID = '92cf091bbac8b4879ec65feb30b4715b';
 const EXPECTED_PRODUCTION_D1_ID = 'fc2517cb-9543-4d7b-98f4-bcd5f3c013e7';
 const EXPECTED_PREVIEW_D1_ID = '51d814c8-a3fc-4481-a5f1-60bc67617f3c';
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-const token = process.env.CLOUDFLARE_WORKERS_API_TOKEN;
+const token = process.env.CLOUDFLARE_D1_READ_TOKEN;
 if (!accountId || !token) {
   console.error('Missing Cloudflare account/token environment; live community schema check cannot run.');
   process.exit(2);
