@@ -1962,6 +1962,48 @@
         "retrieval-metrics",
         "apache-2.0"
       ]
+    },
+    {
+      "id": "promptfoo",
+      "name": "Promptfoo",
+      "vendor": "OpenAI / Promptfoo",
+      "website": "https://www.promptfoo.dev/",
+      "categories": [
+        "llm-evaluation",
+        "prompt-testing",
+        "red-teaming",
+        "ai-security"
+      ],
+      "pricing_model": "self_hosted_free_and_cloud_paid",
+      "pricing_status": "self_hosted_free",
+      "license": "MIT",
+      "platforms": [
+        "nodejs",
+        "python",
+        "cli",
+        "self_hosted",
+        "ci_cd"
+      ],
+      "description": "CLI và thư viện mã nguồn mở để đánh giá prompt/model/ứng dụng LLM, so sánh đầu ra và kiểm thử red-team cho ứng dụng AI.",
+      "free_tier_summary": "Promptfoo mã nguồn mở MIT có thể chạy local/self-hosted và không thu phí license. Các lần gọi model/provider có thể phát sinh chi phí API; red-team quickstart có thể dùng model tạo tấn công riêng. Có thể dùng model local hoặc nhà cung cấp đã được duyệt, giới hạn quota và kiểm tra data handling trước khi chạy. Không coi tính năng chạy local là cam kết mọi luồng red-team đều miễn phí hoặc offline.",
+      "official_sources": [
+        "https://www.promptfoo.dev/docs/",
+        "https://www.promptfoo.dev/docs/red-team/quickstart/",
+        "https://www.promptfoo.dev/docs/faq/",
+        "https://github.com/promptfoo/promptfoo",
+        "https://github.com/promptfoo/promptfoo/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-30",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "prompt-evaluation",
+        "llm-evals",
+        "red-teaming",
+        "prompt-injection",
+        "mit-license",
+        "ci-cd"
+      ]
     }
   ]
 }
