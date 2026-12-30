@@ -36,8 +36,13 @@ on:
       - ".github/workflows/deploy-cloudflare-workers.yml"
   workflow_dispatch:
     inputs:
+      confirm_production_worker_content_only:
+        description: "Approve a content-only Production Worker deployment. This path does not query or apply D1 migrations."
+        required: true
+        type: boolean
+        default: false
       confirm_production_worker_and_d1_changes:
-        description: "Required: explicitly approve deploying the Production Worker and applying pending Production D1 migrations."
+        description: "Separately approve deploying the Production Worker and applying pending Production D1 migrations."
         required: true
         type: boolean
         default: false
@@ -51,7 +56,7 @@ concurrency:
 jobs:
   deploy:
     # Pushes validate the merge but cannot deploy. Only an explicit manual dispatch may deploy production.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_worker_and_d1_changes == true
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.confirm_production_worker_content_only == true || inputs.confirm_production_worker_and_d1_changes == true)
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -102,30 +107,47 @@ jobs:
           python3 scripts/test_community_schema.py
           python3 scripts/test_analytics_schema.py
 
-      - name: Check for dedicated Worker deployment token
+      - name: Select least-privilege Worker deployment token
         id: token
         shell: bash
         env:
-          CF_WORKERS_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CONTENT_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN }}
+          FULL_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CONTENT_ONLY: ${{ inputs.confirm_production_worker_content_only }}
+          WITH_D1_MIGRATIONS: ${{ inputs.confirm_production_worker_and_d1_changes }}
         run: |
-          if [[ -z "$CF_WORKERS_TOKEN" ]]; then
-            echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Worker deploy skipped: add CLOUDFLARE_WORKERS_API_TOKEN with Workers Scripts: Edit and D1: Edit permissions, then run this workflow again. The existing live Worker is not changed by this run."
-            {
-              echo "## Cloudflare Worker deployment skipped"
-              echo "The package was validated, but the production Worker was not changed because the repository secret CLOUDFLARE_WORKERS_API_TOKEN is not configured. The token needs Workers Scripts: Edit and D1: Edit permissions. Add it under [GitHub Actions secrets](https://github.com/manhdungub-boop/ai-thuc-chien-blog/settings/secrets/actions), then run [Deploy Cloudflare Workers](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/workflows/deploy-cloudflare-workers.yml). Do not paste the token into source code or chat."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          set -euo pipefail
+          if [[ "$CONTENT_ONLY" == "true" && "$WITH_D1_MIGRATIONS" == "true" ]]; then
+            echo "::error::Choose exactly one Production deployment mode; content-only and D1 migration approvals cannot both be true."
+            exit 1
+          fi
+          if [[ "$CONTENT_ONLY" == "true" ]]; then
+            if [[ -z "$CONTENT_DEPLOY_TOKEN" ]]; then
+              echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::Content-only Worker deploy skipped: the dedicated CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN secret is missing. The live Worker is unchanged."
+              exit 0
+            fi
+            echo "deploy_token_kind=content" >> "$GITHUB_OUTPUT"
+          elif [[ "$WITH_D1_MIGRATIONS" == "true" ]]; then
+            if [[ -z "$FULL_DEPLOY_TOKEN" ]]; then
+              echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::Worker + D1 deployment skipped: CLOUDFLARE_WORKERS_API_TOKEN is missing. The live Worker and D1 are unchanged."
+              exit 0
+            fi
+            echo "deploy_token_kind=full" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Select exactly one explicit Production deployment approval input."
+            exit 1
           fi
           echo "deploy_ready=true" >> "$GITHUB_OUTPUT"
-          echo "A Worker deployment token is configured; proceeding with deployment."
+          echo "Selected the dedicated deployment token for the approved path; token value is not logged."
 
 
       - name: Preflight Production email relay bindings before any D1 migration
         if: steps.token.outputs.deploy_ready == 'true'
         shell: bash
         env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CF_API_TOKEN: ${{ inputs.confirm_production_worker_content_only && secrets.CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN || secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
         run: |
           set -euo pipefail
           account_id="92cf091bbac8b4879ec65feb30b4715b"
@@ -158,8 +180,46 @@ jobs:
 
           echo "PASS: Production email relay URL and secret binding names/types are present. Secret values were not requested or printed; no settings were changed."
 
-      - name: Verify existing Production D1 and apply pending migrations (explicit approval)
+      - name: Verify content-only Worker runtime matches the known Production baseline
+        if: steps.token.outputs.deploy_ready == 'true' && inputs.confirm_production_worker_content_only == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="120ab73d2e25cb3d939046eaac55fc0ebb7b3e62"
+          git fetch --no-tags origin "$baseline"
+          if ! git diff --quiet "$baseline" HEAD -- worker.mjs wrangler.jsonc migrations/; then
+            echo "::error::Content-only deployment refused: Worker runtime, configuration, or D1 migrations changed since the known Production baseline. Use the separately approved Worker + D1 migration path."
+            exit 1
+          fi
+          echo "PASS: content-only release changes static content only; Worker runtime, configuration, and D1 migrations match the known Production baseline."
+
+      - name: Prepare Worker deploy config without touching Production D1
         if: steps.token.outputs.deploy_ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("wrangler.jsonc").read_text(encoding="utf-8"))
+          expected_account = "92cf091bbac8b4879ec65feb30b4715b"
+          expected_id = "fc2517cb-9543-4d7b-98f4-bcd5f3c013e7"
+          expected_name = "ai-thuc-chien-community"
+          databases = [item for item in config.get("d1_databases", []) if item.get("binding") == "DB"]
+          if config.get("account_id") != expected_account or len(databases) != 1:
+              raise SystemExit("Expected exactly one configured Production D1 binding in the reviewed Cloudflare account.")
+          database = databases[0]
+          if database.get("database_id") != expected_id or database.get("database_name") != expected_name:
+              raise SystemExit("Production D1 identity differs from the reviewed target; refusing to create or migrate any database.")
+          database["migrations_dir"] = "migrations"
+          config["d1_databases"] = [database]
+          config.pop("previews", None)
+          Path("wrangler.deploy.jsonc").write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print("PASS: deployment config targets the existing Worker and retains the existing D1 binding. No D1 API was called.")
+          PY
+
+      - name: Verify existing Production D1 and apply pending migrations (explicit approval)
+        if: steps.token.outputs.deploy_ready == 'true' && steps.token.outputs.deploy_token_kind == 'full' && inputs.confirm_production_worker_and_d1_changes == true
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
@@ -204,16 +264,16 @@ jobs:
           npx --yes wrangler@4.166.0 d1 migrations apply "$database_name" --remote --config wrangler.deploy.jsonc
 
       - name: Deploy to the existing production Worker
-        if: steps.token.outputs.deploy_ready == 'true'
+        if: steps.token.outputs.deploy_ready == 'true' && (inputs.confirm_production_worker_content_only == true || inputs.confirm_production_worker_and_d1_changes == true)
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           wranglerVersion: "4.166.0"
-          apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          apiToken: ${{ inputs.confirm_production_worker_content_only && secrets.CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN || secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
           accountId: 92cf091bbac8b4879ec65feb30b4715b
           command: deploy --config wrangler.deploy.jsonc
 
       - name: Verify live security headers and key routes
-        if: steps.token.outputs.deploy_ready == 'true'
+        if: steps.token.outputs.deploy_ready == 'true' && (inputs.confirm_production_worker_content_only == true || inputs.confirm_production_worker_and_d1_changes == true)
         shell: bash
         run: |
           set -euo pipefail
