@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-30T09:30:00+07:00",
+  "generated_at": "2026-12-30T10:30:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -421,12 +421,14 @@
         "cloud",
         "api"
       ],
-      "description": "Nền tảng quan sát và đánh giá ứng dụng LLM/AI agent: tracing, token/cost tracking, prompt management, datasets và evaluation.",
-      "free_tier_summary": "Langfuse Cloud Hobby miễn phí, không cần thẻ, gồm 50.000 units/tháng, 30 ngày data access và tối đa 2 users. Self-hosted Langfuse OSS có license MIT và toàn bộ tính năng core miễn phí, không giới hạn units theo trang self-hosted pricing; chi phí máy chủ, database và hạ tầng do người vận hành tự chịu. Gói Cloud Core/Pro và Enterprise trả phí.",
+      "description": "Nền tảng observability và evaluation cho ứng dụng LLM/AI agent: tracing workflow và tool calls, session, token/cost tracking, prompt management, datasets, experiments, dashboards và alerts. Không phải runtime để chạy agent.",
+      "free_tier_summary": "Langfuse OSS self-host có license MIT cho các tính năng core (tracing, evaluation, prompt management, datasets, experiments, dashboards và alerts v4+), không giới hạn usage theo trang self-hosted pricing. Hạ tầng tự vận hành vẫn cần Web + Worker, PostgreSQL, Redis/Valkey, ClickHouse và object/blob storage; máy chủ, backup, lưu trữ và vận hành có thể phát sinh chi phí. Docker Compose phù hợp local/VM đơn để thử nghiệm, không có HA/scaling/backup như production. Langfuse Cloud Hobby được tài liệu chính thức mô tả gồm 50.000 units/tháng, 30 ngày data access và 2 users; mỗi trace, observation, score và facet result có thể tính unit. Không coi free plan là SLA hoặc cam kết phù hợp mọi tải 24/7. Enterprise add-ons như audit logs, data retention policies, project-level RBAC/SCIM cần license thương mại. Langfuse quan sát/evaluate agent nhưng không host hoặc chạy agent.",
       "official_sources": [
+        "https://langfuse.com/handbook/chapters/open-source",
         "https://langfuse.com/pricing-self-host",
-        "https://langfuse.com/pricing",
-        "https://langfuse.com/self-hosting"
+        "https://langfuse.com/self-hosting",
+        "https://langfuse.com/resources/engineering/clarifications",
+        "https://github.com/langfuse/langfuse"
       ],
       "last_verified": "2026-12-30",
       "verification_status": "verified",
@@ -2003,6 +2005,51 @@
         "prompt-injection",
         "mit-license",
         "ci-cd"
+      ]
+    },
+    {
+      "id": "opentelemetry",
+      "name": "OpenTelemetry",
+      "vendor": "Cloud Native Computing Foundation (CNCF)",
+      "website": "https://opentelemetry.io/",
+      "categories": [
+        "observability",
+        "monitoring",
+        "tracing",
+        "metrics",
+        "developer"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Apache-2.0",
+      "platforms": [
+        "web",
+        "nodejs",
+        "python",
+        "java",
+        "go",
+        "dotnet",
+        "self_hosted",
+        "api",
+        "ci_cd"
+      ],
+      "description": "Bộ chuẩn và công cụ mã nguồn mở, trung lập nhà cung cấp để instrument, thu thập, xử lý và xuất traces, metrics và logs; GenAI Semantic Conventions mở rộng quy ước cho LLM, agent và MCP.",
+      "free_tier_summary": "OpenTelemetry specification, APIs, SDKs và Collector là dự án mã nguồn mở Apache-2.0, không thu phí license. Chi phí có thể phát sinh từ backend nhận telemetry, lưu trữ, mạng, compute và dịch vụ hosted bên thứ ba. GenAI Semantic Conventions hỗ trợ định nghĩa spans, metrics và events cho ứng dụng GenAI/MCP; một số quy ước còn phát triển nên cần pin schema/version và kiểm tra mức hỗ trợ của SDK/exporter. OpenTelemetry không phải dashboard hoặc agent runtime; cần backend như Langfuse, Prometheus, Jaeger hoặc nhà cung cấp khác để lưu và phân tích dữ liệu.",
+      "official_sources": [
+        "https://opentelemetry.io/docs/",
+        "https://github.com/open-telemetry/opentelemetry-specification/blob/main/LICENSE",
+        "https://github.com/open-telemetry/semantic-conventions-genai"
+      ],
+      "last_verified": "2026-12-30",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "opentelemetry",
+        "genai-semconv",
+        "distributed-tracing",
+        "metrics",
+        "logs",
+        "apache-2.0"
       ]
     }
   ]
