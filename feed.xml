@@ -480,5 +480,12 @@
     <description>Hướng dẫn chọn Browser Use hay Playwright, thiết kế quyền tối thiểu, chặn prompt injection, kiểm soát thao tác có tác động và triển khai browser agent không phát sinh chi phí ngoài dự kiến.</description>
   </item>
 
+<item>
+    <title>Vận hành Ngân hàng AI tự cập nhật: kiểm chứng nguồn, giám sát và phê duyệt thay đổi</title>
+    <link>https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/van-hanh-ngan-hang-ai-tu-cap-nhat-kiem-chung-nguon</link>
+    <guid isPermaLink="true">https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/van-hanh-ngan-hang-ai-tu-cap-nhat-kiem-chung-nguon</guid>
+    <author>DUNG - AI</author>
+    <description>Thiết kế AI Bank có nguồn chính thức, theo dõi giá và giấy phép, phát hiện công cụ lỗi thời, đánh giá rủi ro, chống trùng và chỉ xuất bản sau phê duyệt.</description>
+  </item>
   </channel>
 </rss>
