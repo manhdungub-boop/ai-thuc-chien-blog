@@ -120,7 +120,7 @@ card.append(el('p','',(t.verification_status==='verified'?(priceNames[t.pricing_
 if(t.free_tier_summary)card.append(el('p','',t.verification_status==='verified'?t.free_tier_summary:'Thông tin gói miễn phí chưa xác minh: '+t.free_tier_summary));
 const meta=el('div','tool-meta','Giấy phép: '+licenseName(t.license)+' · Nền tảng: '+(t.platforms||[]).join(', ')+' · Kiểm tra: '+(t.last_verified||'chưa có ngày'));card.append(meta);
 const links=el('div','tool-links');const website=safeUrl(t.website);if(website){const a=el('a','','Website chính thức ↗');a.href=website;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
-(t.official_sources||[]).slice(1,4).forEach((u,i)=>{const href=safeUrl(u);if(href){const a=el('a','',i===0?'Giá / tài liệu ↗':'Nguồn chính thức ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}});
+(t.official_sources||[]).map(safeUrl).filter((href,i,all)=>href&&href!==website&&all.indexOf(href)===i).slice(0,3).forEach((href,i)=>{const a=el('a','',i===0?'Giá / tài liệu ↗':'Nguồn chính thức ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';links.append(a);});
 card.append(links);return card;
 }
 function filtered(){
