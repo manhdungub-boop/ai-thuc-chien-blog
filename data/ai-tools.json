@@ -1672,14 +1672,13 @@
         "android"
       ],
       "description": "Trợ lý AI di động chạy mô hình GGUF trực tiếp trên iPhone, iPad và Android; hỗ trợ trò chuyện offline, giọng nói và công cụ tùy model/thiết bị.",
-      "free_tier_summary": "Chat và suy luận local cơ bản miễn phí, không cần tài khoản; tải model GGUF rồi chạy trên thiết bị. App Store Việt Nam có In-App Purchases, nhưng không suy đoán chu kỳ thanh toán hoặc tính năng tương ứng từng mức. Web search, page reading hoặc remote server là tính năng online có thể gửi dữ liệu ra ngoài. Model weights có giấy phép riêng; hiệu năng phụ thuộc RAM và phần cứng.",
+      "free_tier_summary": "PocketPal AI là ứng dụng mã nguồn mở MIT, chạy GGUF model trực tiếp trên iPhone/Android, có thể chat, voice input và text-to-speech trên thiết bị mà không cần tài khoản, cloud hoặc internet cho inference local. Model downloads và một số tính năng mạng (PalsHub, benchmark opt-in, feedback) có kết nối internet; model weights có license riêng. PocketPal Plus là mua hàng tùy chọn, bổ sung hands-free voice và local API server; không mua Plus trong quy trình 0 đồng.",
       "official_sources": [
-        "https://pocketpal.dev/",
         "https://github.com/a-ghorbani/pocketpal-ai",
         "https://github.com/a-ghorbani/pocketpal-ai/blob/main/LICENSE",
         "https://apps.apple.com/vn/app/pocketpal-ai/id6502579498"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1828,14 +1827,13 @@
         "api"
       ],
       "description": "Giao diện trò chuyện AI tự lưu trữ, hợp nhất nhiều nhà cung cấp model và hỗ trợ Agents, MCP, Skills, Artifacts, Code Interpreter cùng xác thực nhiều người dùng.",
-      "free_tier_summary": "Phần mềm tự lưu trữ có giấy phép MIT và không thu phí bản quyền phần mềm. Demo công khai chỉ dành cho đánh giá, không dùng cho dữ liệu riêng tư hoặc sản xuất. Máy chủ, lưu trữ và API model cloud có thể phát sinh chi phí; model local giúp tránh phí inference cloud nhưng vẫn cần phần cứng.",
+      "free_tier_summary": "LibreChat self-hosted là phần mềm MIT, không mất phí license; cần tự vận hành máy chủ, database, bảo mật, backup và cập nhật. Model inference phụ thuộc provider: API cloud có thể tính phí, model local cần tài nguyên phần cứng. Public demo chỉ để thử nghiệm, không dùng dữ liệu riêng tư/sản xuất. Không có quota hosted inference miễn phí được xác nhận; giữ 0 đồng bằng cách chỉ dùng local models hoặc provider Free đã xác minh.",
       "official_sources": [
-        "https://www.librechat.ai/",
         "https://github.com/LibreChat-AI/LibreChat",
         "https://github.com/LibreChat-AI/LibreChat/blob/main/LICENSE",
         "https://www.librechat.ai/docs/local"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1871,13 +1869,14 @@
         "windows"
       ],
       "description": "Thư viện AI browser agent mã nguồn mở cho phép agent điều khiển Chromium/Chrome qua giao diện trình duyệt; có thể chạy local với model tương thích hoặc dùng hạ tầng cloud riêng của nhà cung cấp.",
-      "free_tier_summary": "Thư viện mã nguồn mở MIT có thể chạy miễn phí trên máy của bạn; khi chạy local vẫn cần tự cung cấp model/inference và tài nguyên máy. Browser Use Cloud, browser-hosting và hosted agent API là dịch vụ tính phí; README hiện nêu cloud browser từ 0,02 USD/giờ. Không nhầm thư viện local miễn phí với dịch vụ cloud miễn phí.",
+      "free_tier_summary": "Browser Use Python library/CLI là MIT, có thể chạy với Chrome/Chromium local và model do người dùng tự cung cấp; không mất phí license phần mềm. Browser Use Cloud là dịch vụ riêng, giá hiện được công bố $0.06 mỗi browser-hour, tính theo phút và tối thiểu 1 phút; proxy có thể tính thêm. Không dùng Cloud browsers/Agents API trong quy trình 0 đồng. Cần tự bảo vệ session cookies, tài khoản, secrets và chặn hành động ghi/xóa ngoài phạm vi được duyệt.",
       "official_sources": [
         "https://github.com/browser-use/browser-use",
-        "https://github.com/browser-use/browser-use/blob/main/LICENSE",
+        "https://github.com/browser-use/browser-use/blob/main/LICENSE/",
+        "https://github.com/browser-use/browser-use/blob/main/CLOUD.md",
         "https://docs.browser-use.com/"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1911,13 +1910,13 @@
         "windows"
       ],
       "description": "Giao diện AI tự lưu trữ, hỗ trợ Ollama và API tương thích OpenAI, tích hợp tài liệu, công cụ, RAG và nhiều provider; có thể vận hành trên hạ tầng riêng.",
-      "free_tier_summary": "Community edition có thể tự host miễn phí; cần tự chịu chi phí máy chủ, điện, lưu trữ và model/API nếu dùng dịch vụ cloud. Từ v0.6.6 phải giữ nguyên nhận diện Open WebUI trong các trường hợp không thuộc ngoại lệ được cấp phép; không mặc định được white-label hoặc gỡ logo. Đọc đúng LICENSE của phiên bản triển khai.",
+      "free_tier_summary": "Open WebUI self-hosted có thể dùng miễn phí nhưng từ v0.6.6+ áp dụng điều khoản bảo vệ thương hiệu: phải giữ nguyên tên/logo/nhận diện; chỉ deployment có tối đa 50 người truy cập trực tiếp trong 30 ngày mới được thay đổi branding, hoặc cần ngoại lệ/enterprise license. Nội bộ có thể dùng với branding gốc ở quy mô bất kỳ. Inference local không mất phí API; provider cloud có thể tính phí. Không white-label, không xóa logo, không dùng hosted services có phí khi ngân sách 0 đồng.",
       "official_sources": [
-        "https://docs.openwebui.com/",
         "https://docs.openwebui.com/license/",
+        "https://docs.openwebui.com/faq/",
         "https://github.com/open-webui/open-webui/blob/main/LICENSE"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
