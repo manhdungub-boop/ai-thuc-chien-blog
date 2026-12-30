@@ -2064,8 +2064,8 @@
         "enterprise-ai",
         "developer"
       ],
-      "pricing_model": "unknown",
-      "pricing_status": "unknown",
+      "pricing_model": "usage_based",
+      "pricing_status": "paid",
       "license": "Proprietary cloud service; model and provider licenses vary",
       "platforms": [
         "web",
@@ -2073,7 +2073,7 @@
         "cloud"
       ],
       "description": "Dịch vụ AWS managed cung cấp API truy cập và tích hợp nhiều foundation models để xây dựng ứng dụng AI tạo sinh.",
-      "free_tier_summary": "Không mặc định là miễn phí. Chi phí phụ thuộc model, nhà cung cấp, modality, region, tier suy luận và dịch vụ bổ sung. Một số tài khoản có thể có credits hoặc ưu đãi đủ điều kiện; phải kiểm tra AWS Pricing và Billing của chính tài khoản trước khi chạy. Không dùng làm lựa chọn 0 đồng nếu chưa xác minh được hạn mức miễn phí cụ thể.",
+      "free_tier_summary": "Không có gói miễn phí thường trực được bảo đảm cho mọi tài khoản. Amazon Bedrock tính phí theo mức sử dụng, tùy model, nhà cung cấp, modality, region và tier suy luận. Credits hoặc ưu đãi AWS (nếu có) phụ thuộc điều kiện tài khoản và thời hạn; phải kiểm tra bảng giá và Billing của tài khoản trước khi chạy. Không coi đây là lựa chọn 0 đồng.",
       "official_sources": [
         "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
         "https://aws.amazon.com/bedrock/pricing/"
