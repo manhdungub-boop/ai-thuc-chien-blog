@@ -1419,17 +1419,14 @@
         "ios"
       ],
       "description": "Ứng dụng thử nghiệm AI trên thiết bị di động, cho phép tải mô hình mở và chạy suy luận cục bộ; hỗ trợ chat, ảnh, âm thanh, tìm kiếm media, đo hiệu năng và các kỹ năng mở rộng.",
-      "free_tier_summary": "Ứng dụng được niêm yết miễn phí ($0) trên Google Play và App Store Việt Nam. Mã nguồn ứng dụng theo Apache-2.0; từng model tải về và kỹ năng bên thứ ba có giấy phép/điều khoản riêng. Inference local không cần quota API trả phí nhưng cần thiết bị tương thích, dung lượng, pin và mạng cho lần tải/cập nhật. Google Play khai báo không chia sẻ dữ liệu với bên thứ ba nhưng có thể thu thập App activity và App info/performance; nhãn App Store iOS liệt kê identifiers, diagnostics và other data liên kết với người dùng, cùng coarse location, usage và crash data không liên kết; các câu trả lời quyền riêng tư do nhà phát triển cung cấp và nhà phát triển chịu trách nhiệm cập nhật cho đúng thực tế.",
+      "free_tier_summary": "Google AI Edge Gallery là ứng dụng miễn phí cho iPhone tại App Store Việt Nam; hỗ trợ tải model và chạy inference trực tiếp trên thiết bị, không cần API quota cho tác vụ local. Repository ứng dụng theo Apache-2.0; license từng model/weights phải kiểm tra riêng. Lưu ý App Store privacy label do Google khai báo có thể gồm Device ID, diagnostics, coarse location và usage data; Apple nói thông tin do nhà phát triển cung cấp và chưa được Apple xác minh. Vì vậy không ghi là ứng dụng không thu thập dữ liệu tuyệt đối; local inference không đồng nghĩa toàn bộ app telemetry bằng 0.",
       "official_sources": [
         "https://github.com/google-ai-edge/gallery",
         "https://github.com/google-ai-edge/gallery/blob/main/LICENSE",
-        "https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery",
         "https://apps.apple.com/vn/app/google-ai-edge-gallery/id6749645337",
-        "https://developers.googleblog.com/en/a-smarter-google-ai-edge-gallery-mcp-integration-notifications-and-session-continuity/",
-        "https://policies.google.com/privacy",
-        "https://developer.apple.com/app-store/app-privacy-details/"
+        "https://policies.google.com/privacy"
       ],
-      "last_verified": "2026-11-16",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1537,13 +1534,12 @@
         "cloud"
       ],
       "description": "Nền tảng tạo video người dẫn ảo, avatar nói chuyện, voiceover và chuyển văn bản thành giọng nói đa ngôn ngữ.",
-      "free_tier_summary": "Gói Free $0: hạn mức khoảng 1–3 video/tháng tùy khu vực; video tối đa 1 phút, chia sẻ ở 720p và có watermark. Người dùng Free dùng quota video riêng, không dùng credit trả phí; số lượng cụ thể có thể khác theo vùng và tài khoản. Trong lần kiểm tra workspace này, bộ lọc giọng công khai language=vi trả về 0 giọng; tìm 'Vietnamese' chỉ trả về một voice có language=en, nên chưa xác nhận được giọng TTS tiếng Việt tự nhiên. Không dùng làm nguồn voice tiếng Việt cho video xuất bản nếu chưa nghe thử mẫu thật.",
+      "free_tier_summary": "HeyGen Free hiện là $0, gồm 3 video/tháng theo bảng giá; video tối đa 1 phút, watermark, 720p và giới hạn tính năng. Trung tâm trợ giúp nêu quota có thể là 1–3 video tùy khu vực/tài khoản; video Free chỉ dùng cho mục đích cá nhân, phi thương mại. Không dùng output Free cho bài quảng bá/kiếm tiền hoặc nội dung thương mại của AI Thực Chiến; gói Creator trả phí mới mở quyền sử dụng rộng hơn.",
       "official_sources": [
         "https://www.heygen.com/pricing",
-        "https://help.heygen.com/en/articles/15125761-heygen-credit-based-pricing-plans-subscriptions-explained",
-        "https://www.heygen.com/tool/ai-video-generator"
+        "https://help.heygen.com/en/articles/15125761-heygen-credit-based-pricing-plans-subscriptions-explained"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1573,13 +1569,13 @@
         "api"
       ],
       "description": "Nền tảng quản lý mạng xã hội, lập lịch và tự xuất bản bài đăng, theo dõi phân tích và quản lý tương tác trong một brand.",
-      "free_tier_summary": "Gói Free $0, không hết hạn và không cần thẻ: 1 brand, tối đa 20 bài được xuất bản mỗi tháng, 1 hồ sơ cho mỗi mạng xã hội trong brand, 30 ngày lịch sử analytics và 5 AI text credits/tháng. Bài nháp và bài chỉ lên lịch chưa tính vào quota xuất bản; mỗi mạng xã hội được tính riêng khi đăng chéo. Free không có API, Make/Zapier, LinkedIn hoặc X. Có thể tự xuất bản và quản lý tin nhắn theo khả năng từng mạng; cần xác minh đúng tài khoản trước khi đăng.",
+      "free_tier_summary": "Metricool Free là €0/tháng, không hết hạn và không yêu cầu thẻ; 1 brand, tối đa 20 bài/tháng, 30 ngày lịch sử analytics, tối đa 5 đối thủ phân tích theo trang giá. Hỗ trợ lập lịch/xuất bản trong phạm vi mạng xã hội được hỗ trợ; LinkedIn và X không nằm trong Free, API và một số tích hợp tự động hóa thuộc gói trả phí. Kiểm tra quota trước mỗi lần đăng; không nâng cấp gói.",
       "official_sources": [
         "https://metricool.com/pricing/",
         "https://help.metricool.com/main-differences-between-free-and-paid-plans-bl0v9",
         "https://help.metricool.com/plans-add-ons-and-api-access-explained-xux1u"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1609,13 +1605,13 @@
         "api"
       ],
       "description": "Bộ công cụ nghiên cứu từ khóa, xu hướng, đối thủ và tối ưu nội dung dành cho nhà sáng tạo YouTube; MCP kết nối dữ liệu kênh với trợ lý AI.",
-      "free_tier_summary": "Gói Free $0 gồm 150 AI credits mỗi tháng, làm mới theo ngày đăng ký; nghiên cứu từ khóa miễn phí bị giới hạn kết quả, tối đa 3 đối thủ theo dõi và một số tính năng phân tích nâng cao chỉ có ở gói trả phí. MCP có trên gói Free và dùng chung 150 credits. Khi đăng nhập OAuth, có thể hỗ trợ cập nhật metadata/lịch đăng của video đã có sau khi người dùng duyệt; MCP không tải video mới lên YouTube. Không coi công cụ này là bộ xuất bản video tự động.",
+      "free_tier_summary": "vidIQ Free là $0, gồm 150 AI credits/tháng; credits dùng chung giữa AI Coach, thumbnail, script, clipping và vidIQ MCP, làm mới theo ngày đăng ký và không chuyển sang tháng sau. MCP có trong Free nhưng tiêu hao cùng pool credits. Giới hạn nghiên cứu từ khóa, đối thủ và tính năng nâng cao khác nhau theo gói; không nâng cấp Boost/Max nếu giữ ngân sách 0 đồng.",
       "official_sources": [
-        "https://vidiq.com/plans/",
+        "https://vidiq.com/vi/plans/",
         "https://support.vidiq.com/en/articles/13928456-features-credits-by-plan",
-        "https://support.vidiq.com/en/articles/15082430-vidiq-mcp"
+        "https://vidiq.com/plans/"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1643,12 +1639,12 @@
         "cloud"
       ],
       "description": "Bộ công cụ AI tạo và chỉnh sửa hình ảnh, video, nhân vật và nội dung quảng cáo ngắn.",
-      "free_tier_summary": "Gói Free $0 không có hạn mức credit hàng tháng; chỉ mở một số model/tính năng giới hạn và một tác vụ tạo tại một thời điểm. Một số chương trình có free generations riêng nhưng không áp dụng cho mọi tài khoản/model. Video tạo miễn phí có thể có watermark; quyền sử dụng thương mại không được bao gồm trong Free. Chỉ dùng khi tài khoản thực sự có free generation còn lại và điều khoản cho phép mục đích sử dụng; không coi là công cụ sản xuất chính.",
+      "free_tier_summary": "Higgsfield Free là $0 nhưng không có credit allowance hàng ngày/tháng. Chỉ một số model/tính năng được mở; một tác vụ tạo tại một thời điểm. Tạo ảnh/video vẫn cần credits hoặc free generations được cấp riêng cho tài khoản; có thể có watermark. Không mua credit packs (cần subscription), không đăng ký trial/paid plan. Vì không có quota định kỳ đảm bảo, không dùng làm công cụ sản xuất thường xuyên trong quy trình 0 đồng.",
       "official_sources": [
         "https://higgsfield.ai/creator-hub/help-center/plans/what-does-the-free-plan-include",
         "https://higgsfield.ai/pricing"
       ],
-      "last_verified": "2026-11-18",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1711,13 +1707,14 @@
         "macos"
       ],
       "description": "Ứng dụng sáng tạo hình ảnh AI trên iPhone, iPad và Mac; hỗ trợ tạo ảnh local, chỉnh sửa ảnh, canvas và huấn luyện LoRA trên thiết bị.",
-      "free_tier_summary": "Free Edition dùng compute trên thiết bị, tải model, infinite canvas và train LoRA local. Community là tài khoản miễn phí cho phép dùng Cloud Compute miễn phí theo điều kiện dịch vụ; Draw Things+ có giá $8.99/tháng để tăng giới hạn cloud và mở tính năng cloud nâng cao. Tạo ảnh local không cần subscription; cloud compute cần đăng nhập và có luồng dữ liệu riêng. Model weights/LoRA có giấy phép riêng.",
+      "free_tier_summary": "Draw Things Free Edition cho phép tải model và chạy tạo ảnh cục bộ trên thiết bị, canvas không giới hạn và train LoRA local; không cần subscription cho local compute nhưng cần thiết bị tương thích và storage. Community account cho phép dùng Cloud Compute miễn phí theo điều kiện dịch vụ; quota và khả năng có thể thay đổi. Draw Things+ là gói trả phí $8.99/tháng. Để tránh chi phí và dữ liệu ra cloud, chỉ sử dụng Free Edition/local mode, không bật Cloud Compute khi chưa xác nhận hạn mức.",
       "official_sources": [
+        "https://drawthings.ai/",
         "https://drawthings.ai/pricing/",
         "https://drawthings.ai/policy/",
         "https://apps.apple.com/vn/app/draw-things-offline-ai-art/id6444050820"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1792,14 +1789,13 @@
         "desktop"
       ],
       "description": "Ứng dụng desktop mã nguồn mở để tải và chạy mô hình AI cục bộ, tổ chức hội thoại/dự án và kết nối model hoặc nhà cung cấp bên ngoài khi cần.",
-      "free_tier_summary": "Ứng dụng Jan được phát hành theo Apache-2.0 và có thể chạy model cục bộ mà không trả phí inference theo request. Người dùng vẫn cần máy tính đủ cấu hình, điện/nơi lưu trữ; model tải về có giấy phép riêng. Kết nối API cloud có thể phát sinh phí của nhà cung cấp.",
+      "free_tier_summary": "Jan là ứng dụng mã nguồn mở Apache-2.0, chạy model local hoàn toàn offline trên Windows, macOS và Linux; cung cấp local OpenAI-compatible API và MCP. Chạy local không cần phí inference theo request nhưng cần RAM/GPU/storage và điện; model weights tải từ Hugging Face có license riêng. Kết nối cloud providers như OpenAI/Anthropic/Gemini có thể phát sinh phí theo provider. Chỉ dùng model local và kiểm tra license từng model để giữ 0 đồng.",
       "official_sources": [
-        "https://jan.ai/",
         "https://github.com/janhq/jan",
         "https://github.com/janhq/jan/blob/main/LICENSE",
-        "https://dev.jan.ai/terms"
+        "https://jan.ai/docs/desktop/manage-models"
       ],
-      "last_verified": "2026-11-20",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
