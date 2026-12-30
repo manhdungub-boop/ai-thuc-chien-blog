@@ -2064,8 +2064,8 @@
         "enterprise-ai",
         "developer"
       ],
-      "pricing_model": "usage_based",
-      "pricing_status": "paid",
+      "pricing_model": "paid",
+      "pricing_status": "paid_only",
       "license": "Proprietary cloud service; model and provider licenses vary",
       "platforms": [
         "web",
