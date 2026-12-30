@@ -61,12 +61,12 @@
         "android"
       ],
       "description": "Trợ lý AI của Google cho hỏi đáp, viết và xử lý nội dung.",
-      "free_tier_summary": "Tài khoản cá nhân không có gói Google AI được dùng Gemini theo hạn mức tính toán. Giới hạn thay đổi theo model, tính năng, nhu cầu hệ thống và tài khoản; hạn mức thường làm mới sau mỗi 5 giờ cho đến khi chạm giới hạn tuần. Gói Google AI trả phí cung cấp hạn mức cao hơn. Google có thể thay đổi giới hạn mà không báo trước.",
+      "free_tier_summary": "Gemini Apps cá nhân không có Google AI plan vẫn được dùng mức Standard; giới hạn tính theo năng lực tính toán, phụ thuộc độ phức tạp prompt, model, tính năng và độ dài hội thoại. Giới hạn có thể làm mới sau mỗi 5 giờ nhưng còn weekly limit. Một số tính năng nặng có thể không khả dụng khi nhu cầu cao. Không suy diễn rằng mọi model/tính năng đều miễn phí hoặc không giới hạn; kiểm tra Usage Limits trong tài khoản. Google AI plans là dịch vụ trả phí.",
       "official_sources": [
         "https://gemini.google.com/",
         "https://support.google.com/gemini/answer/16275805?hl=en"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -94,12 +94,12 @@
         "desktop"
       ],
       "description": "Trợ lý AI hỗ trợ soạn thảo, phân tích và lập trình.",
-      "free_tier_summary": "Gói Free $0; giới hạn sử dụng theo cửa sổ 5 giờ và hạn mức tuần. Có chat web/desktop/mobile, web search, tạo tệp và chạy code; hạn mức thực tế thay đổi theo model, độ dài hội thoại và tính năng.",
+      "free_tier_summary": "Claude Free có giá $0, dùng trên web, desktop và mobile; hỗ trợ web search, tạo tệp, chạy code và Artifacts. Hạn mức bị giới hạn theo cửa sổ 5 giờ và theo tuần; lượng dùng thực tế thay đổi theo model, độ dài hội thoại và tệp. Pro/Max/Ultra là gói trả phí. Claude Free không đồng nghĩa API miễn phí; API platform tính phí riêng.",
       "official_sources": [
-        "https://claude.com/pricing?country=VN",
+        "https://claude.com/pricing",
         "https://support.claude.com/en/articles/11049762-choose-a-claude-plan"
       ],
-      "last_verified": "2026-11-15",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -156,13 +156,13 @@
         "web"
       ],
       "description": "Không gian nghiên cứu dựa trên tài liệu và nguồn do người dùng cung cấp.",
-      "free_tier_summary": "Gemini Notebook Standard có gói miễn phí khi dùng tài khoản Gmail; hạn mức công bố hiện gồm tối đa 100 notebook/người dùng và 50 nguồn/notebook. Hạn mức AI phụ thuộc mức sử dụng và có thể thay đổi theo thời điểm; các gói Google AI trả phí cung cấp hạn mức cao hơn. Người dùng tại Việt Nam cần lưu ý có thể xuất hiện watermark trên một số nội dung theo trang trợ giúp Google.",
+      "free_tier_summary": "Gemini Notebook/NotebookLM không có Google AI plan được dùng mức Standard; quota AI phụ thuộc độ phức tạp prompt, model, tính năng và độ dài hội thoại. Giới hạn có thể làm mới sau mỗi 5 giờ nhưng vẫn chịu weekly limit và có thể thay đổi theo thử nghiệm/công suất. Các gói Google AI trả phí tăng giới hạn. Không ghi con số notebook/source cố định nếu trang trợ giúp hiện hành không xác nhận.",
       "official_sources": [
         "https://notebooklm.google.com/",
         "https://support.google.com/gemininotebook/answer/16213268",
         "https://support.google.com/gemininotebook/answer/17670842"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -317,12 +317,14 @@
         "web"
       ],
       "description": "Môi trường thử nghiệm mô hình Gemini, tạo API key và phát triển nguyên mẫu AI.",
-      "free_tier_summary": "Có quyền truy cập miễn phí cho một số model và hạn mức Gemini API; dữ liệu ở Free tier có thể được dùng để cải thiện sản phẩm theo chính sách Google.",
+      "free_tier_summary": "Google AI Studio và Gemini Developer API có Free tier cho một số model, với token input/output miễn phí và giới hạn theo model/project (RPM, TPM, RPD). Không phải model nào cũng nằm trong Free tier; model mới hoặc tính năng grounding có thể có giá/điều kiện riêng. Nội dung Free tier có thể được dùng để cải thiện sản phẩm theo điều khoản Google. Giữ ngân sách 0 đồng: chỉ dùng model được trang giá ghi Free, không bật Billing/Paid tier, không thêm thẻ và kiểm tra Rate Limits trong AI Studio.",
       "official_sources": [
         "https://aistudio.google.com/",
-        "https://ai.google.dev/gemini-api/docs/pricing"
+        "https://aistudio.google.com/docs/pricing",
+        "https://aistudio.google.com/docs/rate-limits",
+        "https://ai.google.dev/gemini-api/docs/terms"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -382,13 +384,13 @@
         "self_hosted"
       ],
       "description": "Nền tảng workflow automation có bản Community Edition tự lưu trữ.",
-      "free_tier_summary": "Community Edition tự lưu trữ có thể dùng miễn phí cho cá nhân hoặc hoạt động nội bộ của tổ chức. Theo FAQ giấy phép cập nhật 06/10/2026, nếu chỉ người dùng hoặc nhân sự nội bộ tạo/sửa workflow thì có thể dùng miễn phí; trường hợp khách hàng bên ngoài được mở editor/API/MCP hoặc agent thay họ cấu hình workflow, cung cấp n8n như dịch vụ, hoặc white-label có thể cần giấy phép thương mại. n8n Cloud là gói trả phí; kiểm tra điều khoản hiện hành trước khi triển khai.",
+      "free_tier_summary": "n8n Community Edition tự host miễn phí theo Sustainable Use License (SUL), nếu chỉ người dùng hoặc nhân sự nội bộ tạo/sửa workflow. Có thể chạy workflow cho khách hàng trên instance của mình nếu khách hàng chỉ nhận output và không truy cập editor/thay logic. Cần giấy phép thương mại nếu bên ngoài tổ chức tự tạo/cấu hình workflow qua editor, API, MCP hoặc AI agent; cũng cần license nếu host n8n như dịch vụ hoặc white-label. n8n Cloud là thuê bao riêng. Tự host vẫn cần máy chủ, backup và bảo mật.",
       "official_sources": [
         "https://n8n.io/pricing/",
         "https://support.n8n.io/article/can-i-use-your-license-for-my-use-case",
         "https://github.com/n8n-io/n8n-docs/blob/main/docs/n8n-community-license/README.md"
       ],
-      "last_verified": "2026-11-15",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -420,15 +422,13 @@
         "api"
       ],
       "description": "Nền tảng quan sát và đánh giá ứng dụng LLM/AI agent: tracing, token/cost tracking, prompt management, datasets và evaluation.",
-      "free_tier_summary": "Self-hosted core OSS miễn phí, MIT, không giới hạn usage theo trang self-hosted pricing. Langfuse Cloud Hobby miễn phí, không cần thẻ, 50.000 units/tháng, 30 ngày data access và tối đa 2 users; Core/Pro/Enterprise trả phí.",
+      "free_tier_summary": "Langfuse self-hosted Open Source miễn phí theo MIT, gồm các tính năng lõi observability, evaluation, prompt management, datasets và API; trang self-hosted pricing ghi unlimited usage. Hạ tầng, database, storage, backup và vận hành do người triển khai tự chịu. Langfuse Cloud Hobby miễn phí, không cần thẻ, 50.000 units/tháng, 30 ngày data access và 2 users; Core/Pro trả phí. Không triển khai self-hosted trên hạ tầng tính phí nếu chưa duyệt ngân sách.",
       "official_sources": [
-        "https://langfuse.com/",
-        "https://langfuse.com/pricing",
         "https://langfuse.com/pricing-self-host",
-        "https://langfuse.com/self-hosting",
-        "https://github.com/langfuse/langfuse"
+        "https://langfuse.com/pricing",
+        "https://langfuse.com/self-hosting"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -461,16 +461,14 @@
         "cloud"
       ],
       "description": "SDK và AI gateway cung cấp giao diện API thống nhất cho nhiều nhà cung cấp mô hình, quản lý key, ngân sách, rate limit, routing, fallback và theo dõi chi phí.",
-      "free_tier_summary": "Open-source SDK/gateway MIT, tự host không có phí license. `enterprise/` được điều chỉnh bởi license riêng và không được dùng trong production nếu không có commercial license; phí inference do model providers tính.",
+      "free_tier_summary": "LiteLLM OSS core/SDK được công bố MIT và cung cấp giao diện thống nhất cho nhiều LLM provider; có thể self-host mà không mất phí license phần mềm lõi. Thư mục enterprise có license thương mại riêng và không được giả định thuộc MIT. Việc gọi model qua provider vẫn có thể tính phí token/API. Với quy trình 0 đồng, chỉ dùng phần MIT đã kiểm tra, không bật Enterprise features và chỉ route đến endpoint/model có giá $0 đã xác nhận.",
       "official_sources": [
-        "https://www.litellm.ai/",
-        "https://docs.litellm.ai/",
         "https://github.com/BerriAI/litellm",
         "https://github.com/BerriAI/litellm/blob/main/LICENSE",
         "https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md",
-        "https://github.com/BerriAI/litellm/blob/main/pyproject.toml"
+        "https://docs.litellm.ai/"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -503,15 +501,13 @@
         "api"
       ],
       "description": "Nền tảng phát triển ứng dụng LLM và AI agent với workflow visual, knowledge/RAG, prompt, tool integration và API publishing.",
-      "free_tier_summary": "Dify Cloud Sandbox: free, 200 message credits, 1 workspace, 1 member, 5 apps, 50 knowledge documents, 50 MB storage, 10 knowledge requests/min and 3,000 trigger events. Community self-hosted is free but subject to the Dify Open Source License conditions; multi-tenant SaaS or removal of frontend branding requires commercial authorization. Model-provider API usage may cost extra.",
+      "free_tier_summary": "Dify Cloud Sandbox hiện được công bố Free: 500 app runs/tháng, 200 AI credits một lần (không phải quota tháng), 1 thành viên, tối đa 5 apps, 50 knowledge documents, 50 MB vector storage, log tối đa 30 ngày và 1.000 trigger events tổng cộng (không reset hàng tháng). Dùng API key riêng vẫn có thể phát sinh phí từ model provider; không bật paid fallback hoặc Billing. Community self-hosted miễn phí theo Dify Open Source License nhưng phải tuân thủ điều kiện license; không mặc định được white-label hoặc cung cấp SaaS thương mại.",
       "official_sources": [
-        "https://dify.ai/",
-        "https://www.dify.ai/pricing",
-        "https://github.com/alibaba/dify",
-        "https://github.com/alibaba/dify/blob/main/LICENSE",
-        "https://docs.dify.ai/"
+        "https://dify.ai/pricing",
+        "https://docs.dify.ai/",
+        "https://github.com/langgenius/dify/blob/main/LICENSE"
       ],
-      "last_verified": "2026-11-17",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
