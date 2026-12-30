@@ -1180,13 +1180,13 @@
         "docker"
       ],
       "description": "Triển khai C/C++ hiệu năng cao của Whisper để nhận dạng giọng nói và chuyển âm thanh thành văn bản trên thiết bị, có thể chạy offline sau khi tải model.",
-      "free_tier_summary": "Mã nguồn whisper.cpp theo MIT và có thể build/chạy cục bộ miễn phí; không cần trả phí dịch vụ cloud cho bước inference local. Cần tải model trước, có chi phí phần cứng/điện và phải kiểm tra giấy phép model, thư viện phụ thuộc cùng quyền xử lý bản ghi âm.",
+      "free_tier_summary": "whisper.cpp là bản C/C++ của Whisper, license MIT, chạy inference cục bộ trên CPU/GPU và không bắt buộc API cloud. Có thể build trên Linux, Windows, macOS, iOS, Android và WebAssembly; cần tải model weights riêng và kiểm tra license của từng model/checkpoint. Hạ tầng, điện và phần cứng do người dùng tự chịu. Nếu bật các thành phần tùy chọn như FFmpeg hoặc custom bindings, kiểm tra license dependency tương ứng.",
       "official_sources": [
         "https://github.com/ggml-org/whisper.cpp",
         "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE",
-        "https://github.com/ggml-org/whisper.cpp/releases"
+        "https://github.com/ggml-org/whisper.cpp/blob/master/README.md"
       ],
-      "last_verified": "2026-11-10",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1258,13 +1258,14 @@
         "windows"
       ],
       "description": "Python SDK mã nguồn mở để xây dựng AI Agent có kiểu dữ liệu, tool calling, structured output và tích hợp nhiều model provider.",
-      "free_tier_summary": "Thư viện Pydantic AI được phát hành theo MIT và có thể cài/chạy trên hạ tầng của người dùng mà không mất phí license. Chi phí gọi model do provider quyết định; Logfire và AI Gateway là dịch vụ riêng. Có thể dùng test model/offline mode cho kiểm thử không gọi API trả phí.",
+      "free_tier_summary": "Pydantic AI là framework Python mã nguồn mở MIT, chạy trong process/hạ tầng do người dùng quản lý; không có runtime agent hosted do Pydantic cung cấp. Có thể kết nối nhiều provider hoặc model local. Model API có thể tính phí riêng. Pydantic Logfire có free tier, nhưng đây là dịch vụ observability riêng; có thể dùng backend OpenTelemetry khác. Không bật AI Gateway/hosted services có phí nếu ngân sách 0 đồng.",
       "official_sources": [
         "https://ai.pydantic.dev/",
-        "https://github.com/pydantic/pydantic-ai",
-        "https://github.com/pydantic/pydantic-ai/blob/main/LICENSE"
+        "https://github.com/pydantic/pydantic-ai/blob/main/LICENSE",
+        "https://github.com/pydantic/pydantic-ai/blob/main/docs/production.md",
+        "https://github.com/pydantic/pydantic-ai/blob/main/docs/install.md"
       ],
-      "last_verified": "2026-11-10",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1300,15 +1301,14 @@
         "kubernetes"
       ],
       "description": "Framework Python mã nguồn mở để xây pipeline AI, agent, truy xuất tài liệu/RAG và tìm kiếm bằng các component có thể thay thế, mở rộng.",
-      "free_tier_summary": "Framework Haystack có thể tự triển khai theo Apache-2.0. deepset Studio hosted công bố gói 0 USD gồm 1 workspace, 1 user, 100 pipeline hours, 50 files tối đa 10 MB mỗi file và 2 development pipelines; Enterprise báo giá riêng. Hạ tầng và model provider không nằm trong gói framework.",
+      "free_tier_summary": "Haystack là framework điều phối AI mã nguồn mở Apache-2.0, có thể tự host và kết nối model/provider do người dùng chọn; inference API và hạ tầng tính phí riêng. deepset Studio có gói $0: 1 workspace, 1 user, 100 pipeline hours, 50 files (tối đa 10 MB/file), 2 development pipelines và cloud deployment; cần tài khoản deepset. Gói Studio không gồm on-premises deployment, multi-user editing hoặc hỗ trợ chuyên dụng. Enterprise báo giá riêng.",
       "official_sources": [
-        "https://haystack.deepset.ai/",
-        "https://docs.haystack.deepset.ai/docs/intro",
-        "https://github.com/deepset-ai/haystack",
+        "https://haystack.deepset.ai/overview/intro",
         "https://github.com/deepset-ai/haystack/blob/main/LICENSE",
-        "https://www.deepset.ai/pricing"
+        "https://www.deepset.ai/pricing",
+        "https://www.deepset.ai/terms-and-conditions"
       ],
-      "last_verified": "2026-11-10",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1381,15 +1381,13 @@
         "kaggle"
       ],
       "description": "Mô hình embedding đa phương thức mã nguồn mở của Google DeepMind, chuyển văn bản, mã nguồn, hình ảnh, video và âm thanh thành vector trong cùng không gian để phục vụ tìm kiếm ngữ nghĩa, RAG, phân loại và gom cụm.",
-      "free_tier_summary": "Trọng số được cung cấp theo Apache 2.0 để tải về và tự triển khai; không có phí bản quyền mô hình cho cách dùng này. Chi phí phần cứng hoặc máy chủ do người dùng tự chịu. Nếu chạy hoàn toàn cục bộ, nơi xử lý và lưu trữ do người triển khai quản lý; nếu dùng cloud host hoặc dịch vụ inference bên thứ ba, cần kiểm tra riêng điều khoản và chính sách dữ liệu của nhà cung cấp đó. Chưa xác minh có API suy luận hosted miễn phí chính thức hoặc quota miễn phí; không coi dịch vụ inference bên thứ ba là miễn phí.",
+      "free_tier_summary": "EmbeddingGemma 2 model card chính thức ghi license Apache 2.0; có thể tải weights và tự chạy embedding local, không cần trả phí inference API. Model có 740M parameters và hỗ trợ embedding đa phương thức text, image, video, audio; cần phần cứng, RAM/storage tương thích. Chi phí cloud inference hoặc hosting bên thứ ba là riêng và chưa xác nhận free quota chính thức. Kiểm tra license/terms của bản chuyển đổi hoặc quantized weights cụ thể.",
       "official_sources": [
         "https://ai.google.dev/gemma/docs/embeddinggemma/model_card_2",
         "https://ai.google.dev/gemma/docs/embeddinggemma",
-        "https://developers.googleblog.com/en/embeddinggemma-2-the-developer-guide/",
-        "https://huggingface.co/google/embeddinggemma-2",
-        "https://ollama.com/library/embeddinggemma-2"
+        "https://huggingface.co/google/embeddinggemma-2"
       ],
-      "last_verified": "2026-11-16",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
@@ -1465,17 +1463,15 @@
         "android"
       ],
       "description": "Mô hình Gemini 4 ổn định cho coding và agentic workflows, context window 1.048.576 token; nhận text, image, video, audio và PDF, trả text; hỗ trợ function calling, code execution, computer use và structured outputs.",
-      "free_tier_summary": "Gemini API Standard: trang giá chính thức liệt kê Free Tier với input/output miễn phí cho model này, subject to model/project rate limits; Paid Tier là $1.50/1M input tokens và $7.50/1M output tokens. Gemini app: người dùng Free có thể nhận Hydrogen qua auto model selection khi hệ thống thấy phù hợp. Free API tier cho phép Google dùng nội dung để cải thiện sản phẩm; không gửi dữ liệu cá nhân nhạy cảm, bí mật hoặc nội bộ. Không bật billing hoặc chuyển sang Paid tier nếu giữ ngân sách 0 đồng. Hạn mức và khả năng truy cập có thể thay đổi.",
+      "free_tier_summary": "Gemini 4 Hydrogen được Google công bố khả dụng qua Gemini API và Google AI Studio, nhưng quyền truy cập và quota thực tế phụ thuộc project, tier, rollout và model rate limits. Một số project Free Tier có thể gọi Hydrogen; không đảm bảo quota ổn định hoặc năng lực 24/7. Không nâng cấp Paid Tier, không bật Billing và không gửi dữ liệu nhạy cảm. Chỉ dùng như model phụ cho tác vụ thử nghiệm có thể retry/fallback; không làm dependency bắt buộc của agent vận hành.",
       "official_sources": [
-        "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-hydrogen/",
-        "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
-        "https://ai.google.dev/gemini-api/docs/pricing",
-        "https://ai.google.dev/gemini-api/docs/rate-limits",
-        "https://ai.google.dev/gemini-api/docs/terms",
-        "https://ai.google.dev/gemini-api/docs/available-regions",
-        "https://support.google.com/gemini/answer/16275805?hl=en"
+        "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-Hydrogen/",
+        "https://docs.cloud.google.com/gemini/platform/models/gemini/4-hydrogen",
+        "https://aistudio.google.com/docs/pricing",
+        "https://aistudio.google.com/docs/rate-limits",
+        "https://ai.google.dev/gemini-api/docs/terms"
       ],
-      "last_verified": "2026-11-16",
+      "last_verified": "2026-12-30",
       "verification_status": "verified",
       "status": "active",
       "tags": [
