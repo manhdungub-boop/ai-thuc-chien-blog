@@ -19,9 +19,10 @@ const searchNames = [
   ["gemini-4-hydrogen", "Gemini 4 Hydrogen"], ["pocketpal-ai", "PocketPal AI"], ["draw-things", "Draw Things"],
   ["invideo", "InVideo"], ["heygen", "HeyGen"],
   ["metricool", "Metricool"], ["vidiq", "vidIQ"], ["higgsfield", "Higgsfield"],
+  ["amazon-bedrock", "Amazon Bedrock"], ["amazon-bedrock-agentcore", "Amazon Bedrock AgentCore"],
   ["cline", "Cline"], ["jan", "Jan"], ["librechat", "LibreChat"], ["browser-use", "Browser Use"], ["open-webui", "Open WebUI"], ["ragas", "Ragas"], ["promptfoo", "Promptfoo"], ["opentelemetry", "OpenTelemetry"]
 ].filter(([id]) => catalog.tools.some(tool => tool.id === id)).map(([, name]) => name);
-const expectedActiveByTotal = new Map([[36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53]]);
+const expectedActiveByTotal = new Map([[36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55]]);
 const expectedActive = expectedActiveByTotal.get(catalog.tools.length);
 
 assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54)`);
@@ -59,6 +60,14 @@ if (catalog.tools.length === 54) {
   assert.ok(tool, "opentelemetry must exist in the verified 54-record catalog");
   assert.equal(tool.status, "active", "opentelemetry must be active");
   assert.equal(tool.verification_status, "verified", "opentelemetry must be source-verified");
+}
+if (catalog.tools.length === 56) {
+  for (const id of ["amazon-bedrock", "amazon-bedrock-agentcore"]) {
+    const tool = catalog.tools.find(t => t.id === id);
+    assert.ok(tool, `${id} must exist in the verified 56-record catalog`);
+    assert.equal(tool.status, "active", `${id} must be active`);
+    assert.equal(tool.verification_status, "verified", `${id} must be source-verified`);
+  }
 }
 if (catalog.tools.length === 51) {
   for (const id of ["browser-use", "open-webui"]) {
