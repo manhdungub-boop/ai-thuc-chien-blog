@@ -28,7 +28,7 @@
         "desktop"
       ],
       "description": "Trợ lý AI đa năng cho hỏi đáp, viết, phân tích tệp và sáng tạo nội dung.",
-      "free_tier_summary": "Gói Free $0 cho phép trò chuyện văn bản thông thường rộng rãi nhưng vẫn chịu các biện pháp chống lạm dụng. Tìm kiếm web, phân tích dữ liệu, tải tệp/hình ảnh và tạo ảnh có hạn mức riêng; hạn mức và tính năng có thể thay đổi. Tài khoản cá nhân Free không thể tạo hoặc xuất bản GPT mới. ChatGPT Free là ứng dụng người dùng cuối, không đồng nghĩa API miễn phí; API có bảng giá riêng. Không dùng API trả phí hoặc bật thanh toán trong quy trình 0 đồng.",
+      "free_tier_summary": "ChatGPT Free có giá $0 và cung cấp quyền truy cập giới hạn theo mức sử dụng vào các mô hình, tìm kiếm web, phân tích dữ liệu/tệp, tải ảnh, tạo ảnh và một số công cụ khác. Mô hình mặc định, tính năng và hạn mức có thể thay đổi; khi chạm hạn mức, quyền truy cập có thể bị giảm hoặc phải chờ reset. ChatGPT Free là gói ứng dụng người dùng, không bao gồm API inference miễn phí; OpenAI API được tính phí riêng theo mức sử dụng. Không dùng ChatGPT Free làm backend tự động 24/7 hoặc gửi dữ liệu dự án riêng tư nếu chưa có đánh giá dữ liệu.",
       "official_sources": [
         "https://chatgpt.com/pricing/",
         "https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq"
@@ -61,7 +61,7 @@
         "android"
       ],
       "description": "Trợ lý AI của Google cho hỏi đáp, viết và xử lý nội dung.",
-      "free_tier_summary": "Gemini Apps cá nhân không có Google AI plan vẫn được dùng mức Standard; giới hạn tính theo năng lực tính toán, phụ thuộc độ phức tạp prompt, model, tính năng và độ dài hội thoại. Giới hạn có thể làm mới sau mỗi 5 giờ nhưng còn weekly limit. Một số tính năng nặng có thể không khả dụng khi nhu cầu cao. Không suy diễn rằng mọi model/tính năng đều miễn phí hoặc không giới hạn; kiểm tra Usage Limits trong tài khoản. Google AI plans là dịch vụ trả phí.",
+      "free_tier_summary": "Gemini Apps có mức sử dụng miễn phí cho tài khoản cá nhân không đăng ký gói Google AI. Hạn mức dựa trên compute, phụ thuộc độ phức tạp prompt, model, tính năng và độ dài hội thoại; quota thường làm mới sau mỗi 5 giờ nhưng vẫn chịu giới hạn tuần. Hạn mức và tính năng có thể thay đổi theo tài khoản/khu vực. Đây là gói ứng dụng Gemini, không phải Gemini API; API có bảng giá và quota riêng. Không coi là nguồn inference 24/7 ổn định.",
       "official_sources": [
         "https://gemini.google.com/",
         "https://support.google.com/gemini/answer/16275805?hl=en"
@@ -94,7 +94,7 @@
         "desktop"
       ],
       "description": "Trợ lý AI hỗ trợ soạn thảo, phân tích và lập trình.",
-      "free_tier_summary": "Claude Free có giá $0, dùng trên web, desktop và mobile; hỗ trợ web search, tạo tệp, chạy code và Artifacts. Hạn mức bị giới hạn theo cửa sổ 5 giờ và theo tuần; lượng dùng thực tế thay đổi theo model, độ dài hội thoại và tệp. Pro/Max/Ultra là gói trả phí. Claude Free không đồng nghĩa API miễn phí; API platform tính phí riêng.",
+      "free_tier_summary": "Claude Free $0; sử dụng bị giới hạn theo chu kỳ 5 giờ và hạn mức tuần. Gói miễn phí có chat web/desktop/mobile, web search, tạo file, chạy code và các tính năng được công bố tùy thời điểm. Hạn mức thực tế thay đổi theo model, tải hệ thống và cách sử dụng. Claude consumer Free không bao gồm API inference miễn phí; Claude API được tính phí riêng.",
       "official_sources": [
         "https://claude.com/pricing",
         "https://support.claude.com/en/articles/11049762-choose-a-claude-plan"
@@ -126,7 +126,7 @@
         "android"
       ],
       "description": "Công cụ tìm kiếm và nghiên cứu web có trích dẫn nguồn.",
-      "free_tier_summary": "Perplexity Standard là gói Free $0: có lịch sử tìm kiếm, gần như không giới hạn tìm kiếm cơ bản, nhưng Pro Search rất hạn chế (bảng so sánh hiện nêu 3 lượt/ngày), Research giới hạn (1 truy vấn/tháng) và tải tệp cơ bản có giới hạn. Không bao gồm model AI nâng cao, tạo ảnh hoặc hỗ trợ cao cấp. API Platform là sản phẩm riêng, không được coi là miễn phí theo gói Standard.",
+      "free_tier_summary": "Perplexity Free $0, dành cho tìm kiếm cơ bản với câu trả lời có trích dẫn và các model cơ bản; hạn mức sử dụng hằng ngày bị giới hạn. Deep Research, model cao cấp, credits và các tính năng nâng cao có thể yêu cầu gói trả phí. Không nhầm gói ứng dụng Free với Perplexity API.",
       "official_sources": [
         "https://www.perplexity.ai/help-center/en/articles/11187416-which-perplexity-subscription-plan-is-right-for-you",
         "https://www.perplexity.ai/enterprise/pricing"
@@ -156,7 +156,7 @@
         "web"
       ],
       "description": "Không gian nghiên cứu dựa trên tài liệu và nguồn do người dùng cung cấp.",
-      "free_tier_summary": "Gemini Notebook/NotebookLM không có Google AI plan được dùng mức Standard; quota AI phụ thuộc độ phức tạp prompt, model, tính năng và độ dài hội thoại. Giới hạn có thể làm mới sau mỗi 5 giờ nhưng vẫn chịu weekly limit và có thể thay đổi theo thử nghiệm/công suất. Các gói Google AI trả phí tăng giới hạn. Không ghi con số notebook/source cố định nếu trang trợ giúp hiện hành không xác nhận.",
+      "free_tier_summary": "Gemini Notebook/NotebookLM có mức sử dụng Standard miễn phí khi không đăng ký gói Google AI đủ điều kiện. Hạn mức AI là compute-based, phụ thuộc độ phức tạp prompt, model, tính năng và độ dài hội thoại; quota làm mới sau mỗi 5 giờ nhưng vẫn có giới hạn tuần. Google có thể thay đổi hạn mức hoặc khả năng truy cập. Không nên ghi số lượng notebook/nguồn cố định nếu trang chính thức không còn xác nhận; gói trả phí chỉ tăng hạn mức.",
       "official_sources": [
         "https://notebooklm.google.com/",
         "https://support.google.com/gemininotebook/answer/16213268",
@@ -191,7 +191,7 @@
         "desktop"
       ],
       "description": "Nền tảng thiết kế trực quan cho bài đăng, hình ảnh, slide và tài liệu.",
-      "free_tier_summary": "Canva Free có giá 0₫/tháng cho một người tại trang giá Việt Nam, gồm trình biên tập thiết kế, thư viện mẫu/tài nguyên miễn phí và 5 GB lưu trữ. Mức sử dụng AI bị giới hạn; tính năng, lượt dùng và nội dung cao cấp có thể yêu cầu Pro hoặc AI Pass trả phí. Không dùng thử trả phí, không mua AI Pass/top-up trong quy trình 0 đồng.",
+      "free_tier_summary": "Canva Free $0 cho một người, gồm trình biên tập cơ bản, mẫu và nội dung miễn phí, 5GB lưu trữ đám mây và quyền truy cập AI giới hạn. Canva hiện không công bố một con số AI cố định áp dụng cho mọi tính năng/khu vực; quota phụ thuộc tính năng và có thể thay đổi. Pro/Business, AI Pass, AI top-ups và nội dung premium là trả phí.",
       "official_sources": [
         "https://www.canva.com/vi_vn/pricing/",
         "https://www.canva.com/vi_vn/pro/"
@@ -221,7 +221,7 @@
         "web"
       ],
       "description": "Công cụ tạo và chỉnh sửa hình ảnh, vector, video và audio bằng AI trong hệ sinh thái Adobe; các tính năng tiêu thụ generative credits theo loại tính năng và gói.",
-      "free_tier_summary": "Adobe Firefly Free cho người chưa đăng ký gói có số lượt tạo nội dung miễn phí hằng ngày, dùng trên các tính năng AI tạo sinh và một nhóm model được chọn. Hạn mức, số lượt, model và tính năng có thể thay đổi; khi hết lượt hoặc cần đầy đủ tính năng/model thì cần gói trả phí. Không giả định có số credits miễn phí cố định mỗi tháng; không mua credits hoặc đăng ký gói trong quy trình 0 đồng.",
+      "free_tier_summary": "Người dùng Adobe không có gói trả phí được cấp một số lượt tạo sinh miễn phí giới hạn mỗi ngày, dùng chung trên các tính năng AI tạo sinh của Firefly/Adobe được hỗ trợ và một tập model được chọn. Hạn mức làm mới hằng ngày nhưng số lượt, model và tính năng có thể thay đổi; muốn tạo thêm hoặc dùng đầy đủ model cần gói Adobe trả phí. Không ghi số credits cố định nếu tài khoản chưa xác minh trực tiếp.",
       "official_sources": [
         "https://www.adobe.com/products/firefly/plans.html",
         "https://helpx.adobe.com/creative-cloud/apps/generative-ai/generative-credits-faq.html"
@@ -254,7 +254,7 @@
         "desktop"
       ],
       "description": "Công cụ biên tập video với mẫu và các tính năng AI.",
-      "free_tier_summary": "Gói Free $0 tại trang giá Việt Nam gồm mẫu miễn phí và công cụ chỉnh sửa cơ bản. Các tính năng Pro, mẫu cao cấp và tính năng AI nâng cao thuộc gói trả phí hoặc có thể cần tín dụng AI; không coi bản dùng thử Pro là gói miễn phí lâu dài. Giá và quyền lợi Pro thay đổi theo khu vực, nền tảng và ưu đãi, vì vậy cần kiểm tra ngay trong tài khoản trước khi đăng ký. Với quy trình 0 đồng, chỉ dùng tài nguyên được đánh dấu miễn phí và kiểm tra riêng quyền sử dụng thương mại của từng mẫu, nhạc, hiệu ứng và giọng đọc.",
+      "free_tier_summary": "CapCut Free $0 gồm mẫu miễn phí và công cụ chỉnh sửa cơ bản. Các quyền lợi AI, mẫu cao cấp, tính năng Pro và credits tạo sinh có thể bị giới hạn hoặc yêu cầu thuê bao/credits trả phí; giá và tính năng thay đổi theo khu vực, nền tảng và tài khoản. Không giả định AI video generation là miễn phí định kỳ. Trước khi xuất bản thương mại, kiểm tra quyền sử dụng của từng mẫu, nhạc, hiệu ứng và tài nguyên.",
       "official_sources": [
         "https://www.capcut.com/vi-vn/pricing",
         "https://www.capcut.com/help/capcut-standard-vs-pro",
@@ -286,7 +286,7 @@
         "web"
       ],
       "description": "Nền tảng tạo và chỉnh sửa video, hình ảnh bằng mô hình AI.",
-      "free_tier_summary": "Runway Free cấp 125 credits một lần, không hết hạn và không tự làm mới, cùng 5 GB lưu trữ và quyền truy cập một nhóm công cụ/model được chọn. Video tạo từ gói Free có watermark; không thể mua thêm credits khi vẫn ở gói Free. Danh sách model và tính năng miễn phí có thể thay đổi. Chỉ dùng thử nội bộ nếu chấp nhận watermark; không nâng cấp, mua credits hoặc gửi dữ liệu riêng tư.",
+      "free_tier_summary": "Runway Free có 125 credits một lần, không tự làm mới, 5GB lưu trữ và quyền truy cập một số công cụ/model tạo sinh giới hạn. Credits không hết hạn nhưng không được cấp lại sau khi dùng hết. Gói Free phù hợp thử nghiệm, không phải quota định kỳ cho pipeline sản xuất; kiểm tra watermark và quyền sử dụng trước khi dùng đầu ra.",
       "official_sources": [
         "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details",
         "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
@@ -317,7 +317,7 @@
         "web"
       ],
       "description": "Môi trường thử nghiệm mô hình Gemini, tạo API key và phát triển nguyên mẫu AI.",
-      "free_tier_summary": "Google AI Studio và Gemini Developer API có Free tier cho một số model, với token input/output miễn phí và giới hạn theo model/project (RPM, TPM, RPD). Không phải model nào cũng nằm trong Free tier; model mới hoặc tính năng grounding có thể có giá/điều kiện riêng. Nội dung Free tier có thể được dùng để cải thiện sản phẩm theo điều khoản Google. Giữ ngân sách 0 đồng: chỉ dùng model được trang giá ghi Free, không bật Billing/Paid tier, không thêm thẻ và kiểm tra Rate Limits trong AI Studio.",
+      "free_tier_summary": "Google AI Studio/Gemini Developer API có mức miễn phí cho một số model và tính năng, với quota riêng theo model, project, khu vực và giới hạn tốc độ; quota thay đổi theo thời điểm. Bảng giá phân biệt Free và Paid tier. Tài liệu Google ghi rõ dữ liệu ở Free tier có thể được dùng để cải thiện sản phẩm; Paid tier có điều khoản dữ liệu khác. Không bật billing hoặc dùng model/feature trả phí; không gửi dữ liệu dự án nội bộ hay bí mật lên Free tier.",
       "official_sources": [
         "https://aistudio.google.com/",
         "https://aistudio.google.com/docs/pricing",
@@ -351,7 +351,7 @@
         "self_hosted"
       ],
       "description": "Nền tảng workflow automation kết nối ứng dụng, trigger/action và AI agent.",
-      "free_tier_summary": "Gói Cloud Free có giá $0, được công bố là miễn phí lâu dài và không cần thẻ; gồm 1.000 credits mỗi tháng, không giới hạn số flow, tối đa 5 người dùng, cùng Flows, Agents, Tables, MCP và API access. Đây là quota có giới hạn: không bật pay-as-you-go, không nâng cấp và không cấu hình tự động thanh toán khi hết credits. Activepieces Community Edition tự host có giấy phép MIT cho phần lõi; cần kiểm tra giấy phép và điều kiện riêng của từng thành phần/edition trước khi triển khai.",
+      "free_tier_summary": "Activepieces Cloud Free $0, miễn phí lâu dài và không yêu cầu thẻ theo trang giá; gồm 1.000 credits mỗi tháng, flow không giới hạn và tối đa 5 người dùng. Mức tiêu hao phụ thuộc lượt chạy, agent/tool calls và AI steps; việc gọi model bên ngoài có thể phát sinh phí từ nhà cung cấp. Không bật pay-as-you-go hoặc nâng cấp; cần đặt ngân sách cứng và dừng trước khi hết credits.",
       "official_sources": [
         "https://www.activepieces.com/pricing",
         "https://www.activepieces.com/docs/about/license",
@@ -384,7 +384,7 @@
         "self_hosted"
       ],
       "description": "Nền tảng workflow automation có bản Community Edition tự lưu trữ.",
-      "free_tier_summary": "n8n Community Edition tự host miễn phí theo Sustainable Use License (SUL), nếu chỉ người dùng hoặc nhân sự nội bộ tạo/sửa workflow. Có thể chạy workflow cho khách hàng trên instance của mình nếu khách hàng chỉ nhận output và không truy cập editor/thay logic. Cần giấy phép thương mại nếu bên ngoài tổ chức tự tạo/cấu hình workflow qua editor, API, MCP hoặc AI agent; cũng cần license nếu host n8n như dịch vụ hoặc white-label. n8n Cloud là thuê bao riêng. Tự host vẫn cần máy chủ, backup và bảo mật.",
+      "free_tier_summary": "n8n Community Edition tự host có thể dùng miễn phí theo Sustainable Use License (SUL), không phải giấy phép OSI open-source. Cá nhân hoặc nhân sự nội bộ có thể tạo/sửa workflow và chạy tự host miễn phí. Nếu khách hàng bên ngoài có thể mở editor/API/MCP, cấu hình workflow thông qua agent, hoặc n8n được cung cấp như dịch vụ/white-label thì có thể cần giấy phép thương mại. n8n Cloud là thuê bao riêng; không tự host như dịch vụ cho bên thứ ba nếu chưa được cấp quyền.",
       "official_sources": [
         "https://n8n.io/pricing/",
         "https://support.n8n.io/article/can-i-use-your-license-for-my-use-case",
@@ -422,7 +422,7 @@
         "api"
       ],
       "description": "Nền tảng quan sát và đánh giá ứng dụng LLM/AI agent: tracing, token/cost tracking, prompt management, datasets và evaluation.",
-      "free_tier_summary": "Langfuse self-hosted Open Source miễn phí theo MIT, gồm các tính năng lõi observability, evaluation, prompt management, datasets và API; trang self-hosted pricing ghi unlimited usage. Hạ tầng, database, storage, backup và vận hành do người triển khai tự chịu. Langfuse Cloud Hobby miễn phí, không cần thẻ, 50.000 units/tháng, 30 ngày data access và 2 users; Core/Pro trả phí. Không triển khai self-hosted trên hạ tầng tính phí nếu chưa duyệt ngân sách.",
+      "free_tier_summary": "Langfuse Cloud Hobby miễn phí, không cần thẻ, gồm 50.000 units/tháng, 30 ngày data access và tối đa 2 users. Self-hosted Langfuse OSS có license MIT và toàn bộ tính năng core miễn phí, không giới hạn units theo trang self-hosted pricing; chi phí máy chủ, database và hạ tầng do người vận hành tự chịu. Gói Cloud Core/Pro và Enterprise trả phí.",
       "official_sources": [
         "https://langfuse.com/pricing-self-host",
         "https://langfuse.com/pricing",
@@ -461,7 +461,7 @@
         "cloud"
       ],
       "description": "SDK và AI gateway cung cấp giao diện API thống nhất cho nhiều nhà cung cấp mô hình, quản lý key, ngân sách, rate limit, routing, fallback và theo dõi chi phí.",
-      "free_tier_summary": "LiteLLM OSS core/SDK được công bố MIT và cung cấp giao diện thống nhất cho nhiều LLM provider; có thể self-host mà không mất phí license phần mềm lõi. Thư mục enterprise có license thương mại riêng và không được giả định thuộc MIT. Việc gọi model qua provider vẫn có thể tính phí token/API. Với quy trình 0 đồng, chỉ dùng phần MIT đã kiểm tra, không bật Enterprise features và chỉ route đến endpoint/model có giá $0 đã xác nhận.",
+      "free_tier_summary": "LiteLLM SDK/gateway mã nguồn mở có license MIT đối với nội dung ngoài thư mục `litellm/enterprise/`; nội dung trong thư mục Enterprise áp dụng license riêng. Tự host không thu phí license phần MIT, nhưng cần tự vận hành hạ tầng và tuân thủ license từng thành phần. Chi phí inference, tokens, web search và các dịch vụ model providers được tính riêng; LiteLLM không biến API trả phí thành miễn phí.",
       "official_sources": [
         "https://github.com/BerriAI/litellm",
         "https://github.com/BerriAI/litellm/blob/main/LICENSE",
@@ -501,7 +501,7 @@
         "api"
       ],
       "description": "Nền tảng phát triển ứng dụng LLM và AI agent với workflow visual, knowledge/RAG, prompt, tool integration và API publishing.",
-      "free_tier_summary": "Dify Cloud Sandbox hiện được công bố Free: 500 app runs/tháng, 200 AI credits một lần (không phải quota tháng), 1 thành viên, tối đa 5 apps, 50 knowledge documents, 50 MB vector storage, log tối đa 30 ngày và 1.000 trigger events tổng cộng (không reset hàng tháng). Dùng API key riêng vẫn có thể phát sinh phí từ model provider; không bật paid fallback hoặc Billing. Community self-hosted miễn phí theo Dify Open Source License nhưng phải tuân thủ điều kiện license; không mặc định được white-label hoặc cung cấp SaaS thương mại.",
+      "free_tier_summary": "Dify Cloud Sandbox miễn phí để thử nghiệm: 500 app runs/tháng, 200 AI credits một lần cho các basic models được hỗ trợ, 1 thành viên, tối đa 5 apps, log tối đa 30 ngày, 50 knowledge documents, 50MB vector storage và 1.000 trigger events tổng cộng (không reset hằng tháng). Dùng API key riêng có thể phát sinh phí từ nhà cung cấp model. Self-hosted Community phải tuân thủ Dify Open Source License và điều kiện thương hiệu/multi-tenant; không coi Sandbox là hạ tầng production 24/7.",
       "official_sources": [
         "https://dify.ai/pricing",
         "https://docs.dify.ai/",
@@ -539,7 +539,7 @@
         "api"
       ],
       "description": "Nền tảng low-code mã nguồn mở để xây dựng LLM chain, RAG pipeline và AI agent bằng giao diện kéo-thả. Dự án đã chính thức wind-down; repository ở trạng thái Public Archive và không còn được đội ngũ cốt lõi duy trì.",
-      "free_tier_summary": "Flowise repository đã được archive ngày 13/08/2026 sau thông báo sunset; code freeze từ 29/07/2026 và EOL của đội ngũ cốt lõi là 31/08/2026. Mã nguồn Apache-2.0 vẫn có thể fork và tự bảo trì, nhưng dự án gốc không còn được duy trì tích cực, npm packages/Docker images bị đánh dấu deprecated và kênh hỗ trợ bảo mật đã kết thúc. Không khuyến nghị triển khai mới cho hệ thống cần cập nhật bảo mật; ưu tiên nền tảng đang được bảo trì.",
+      "free_tier_summary": "Flowise repository chính thức đã được archive và chuyển sang read-only ngày 13/08/2026; thông báo của dự án cho biết đã wind-down và không còn được đội ngũ cốt lõi duy trì. Mã nguồn Apache-2.0 vẫn có thể fork/tự bảo trì, nhưng không khuyến nghị triển khai mới nếu không có đội ngũ nhận trách nhiệm bảo mật, cập nhật dependency và vận hành. Không xác nhận một gói Flowise Cloud miễn phí đang hoạt động.",
       "official_sources": [
         "https://github.com/FlowiseAI/Flowise/discussions/6727",
         "https://github.com/FlowiseAI/Flowise",
@@ -581,7 +581,7 @@
         "cloud"
       ],
       "description": "Runtime tải và chạy LLM local trên máy cá nhân hoặc server, cung cấp CLI và API tương thích để tích hợp ứng dụng, agent và workflow.",
-      "free_tier_summary": "Ollama chạy model trên máy của người dùng: không subscription và không service fee cho inference local; giới hạn thực tế phụ thuộc phần cứng. Cloud models là pay-as-you-go theo token, vì vậy không dùng cloud model trong quy trình 0 đồng nếu chưa xác minh giá $0. Pro/Max là gói trả phí. Kiểm tra model weights có license riêng; chỉ tải model có điều khoản phù hợp và không bật tính năng cloud trả phí.",
+      "free_tier_summary": "Ollama chạy model local trên máy tính/server không mất phí thuê bao hoặc phí dịch vụ cho inference local; tài nguyên CPU/GPU, điện và lưu trữ do người dùng tự cung cấp. Trang giá cũng có cloud models tính phí theo token và gói Pro trả phí. MIT chỉ áp dụng phần mềm Ollama; mỗi model tải về có license và điều khoản riêng. Không bật cloud inference hoặc Pro khi yêu cầu 0 đồng.",
       "official_sources": [
         "https://ollama.com/pricing",
         "https://ollama.com/",
@@ -618,7 +618,7 @@
         "cloud"
       ],
       "description": "Dịch vụ API gateway tổng hợp nhiều nhà cung cấp LLM, chuẩn hóa API, hỗ trợ routing/fallback và lựa chọn mô hình miễn phí hoặc trả phí.",
-      "free_tier_summary": "OpenRouter có model miễn phí với model ID kết thúc bằng :free. Tài liệu hiện hành nêu mức mặc định dưới 10 USD credits đã mua: 20 requests/phút và 50 requests/ngày; mua credits có thể nâng quota nhưng sẽ phát sinh chi phí. Để giữ 0 đồng, không nạp credits, chỉ gọi model :free, tắt paid fallback và dừng khi hết quota. Không nhầm các model free với API provider trả phí; giá và availability thay đổi theo model.",
+      "free_tier_summary": "OpenRouter có các model biến thể `:free` với giá inference $0, nhưng quota thấp: 20 requests/phút và 50 requests/ngày cho tài khoản chưa mua credits; mức 1.000 requests/ngày chỉ áp dụng sau khi mua credits (không phù hợp ngân sách 0 đồng). Lỗi request vẫn có thể tính vào quota. Phải khóa danh sách model chỉ gồm `:free` hoặc router `openrouter/free`, không thêm paid fallback, plugin tính phí, Web Search hoặc model không xác minh giá $0. Một số model $0 không có `:free` vẫn có thể yêu cầu tài khoản đã nạp tiền.",
       "official_sources": [
         "https://openrouter.ai/pricing",
         "https://openrouter.ai/collections/free-models",
@@ -657,7 +657,7 @@
         "self_hosted"
       ],
       "description": "OCR engine mã nguồn mở nhận dạng văn bản in từ ảnh, hỗ trợ nhiều ngôn ngữ, chạy qua command line hoặc API và thường được tích hợp vào pipeline xử lý tài liệu.",
-      "free_tier_summary": "Tesseract OCR engine mã nguồn mở Apache-2.0, có thể cài và chạy local không mất phí license phần mềm. Dự án phụ thuộc Leptonica (BSD-2-Clause) và các thư viện khác có license riêng; traineddata/ngôn ngữ phân phối cũng cần rà soát theo gói cụ thể. Không có nghĩa hạ tầng hoặc máy chủ chạy OCR miễn phí.",
+      "free_tier_summary": "Tesseract OCR source code được cấp phép Apache-2.0 và có thể cài/chạy local không mất phí license. Leptonica và các dependency/traineddata có thể có thông báo hoặc điều khoản riêng; cần rà soát từng gói ngôn ngữ và thành phần được phân phối. Không có dịch vụ hosted miễn phí nào được khẳng định trong bản ghi này.",
       "official_sources": [
         "https://github.com/tesseract-ocr/tesseract",
         "https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE",
@@ -697,7 +697,7 @@
         "api"
       ],
       "description": "Thư viện Python OCR đa ngôn ngữ, hỗ trợ hơn 80 ngôn ngữ và có thể chạy local trên CPU/GPU; mã nguồn chính thức hiện công bố phiên bản 1.7.2 (24/09/2024).",
-      "free_tier_summary": "EasyOCR là thư viện OCR mã nguồn mở Apache-2.0, hỗ trợ hơn 80 ngôn ngữ và có thể chạy local miễn phí license. Mô hình pretrained, dataset và dependency bên ngoài có điều khoản riêng; kiểm tra đúng checkpoint và phiên bản được sử dụng. Không xác nhận dịch vụ hosted/cloud miễn phí; inference local vẫn cần phần cứng phù hợp.",
+      "free_tier_summary": "EasyOCR repository/package code được cấp phép Apache-2.0 và có thể cài/chạy local miễn phí. Pretrained checkpoints được phân phối qua các release assets chính thức; license repository không tự động xác lập quyền đối với mọi dataset bên thứ ba hoặc dependency ngoài. Không khẳng định có dịch vụ OCR hosted miễn phí.",
       "official_sources": [
         "https://github.com/JaidedAI/EasyOCR",
         "https://github.com/JaidedAI/EasyOCR/blob/master/LICENSE",
@@ -735,7 +735,7 @@
         "api"
       ],
       "description": "Bộ công cụ OCR tài liệu, layout analysis, reading order và table recognition đa ngôn ngữ; hỗ trợ inference local qua vLLM hoặc llama.cpp và dịch vụ Datalab managed.",
-      "free_tier_summary": "Surya OCR: mã nguồn Apache-2.0 có thể tự host, nhưng model weights theo modified OpenRAIL-M riêng. Theo trang dự án, weights miễn phí cho nghiên cứu, cá nhân và startup dưới 5 triệu USD funding/revenue, đồng thời hạn chế sử dụng cạnh tranh với Datalab API. Phải rà soát MODEL_LICENSE trước khi dùng thương mại hoặc triển khai dịch vụ; không suy ra license code áp dụng cho weights.",
+      "free_tier_summary": "Mã nguồn Surya được cấp phép Apache-2.0; model weights áp dụng modified AI Pubs OpenRAIL-M riêng. License model có hạn chế với tổ chức/doanh nghiệp vượt ngưỡng doanh thu hoặc vốn huy động 5 triệu USD (ngoại lệ personal/research) và với đơn vị cung cấp sản phẩm/dịch vụ cạnh tranh với Datalab/affiliate; còn có nghĩa vụ attribution, share-alike và chuyển tiếp điều khoản. Datalab hosted API là dịch vụ riêng, không coi là miễn phí không giới hạn. Phải đánh giá model license trước khi dùng thương mại hoặc tích hợp public.",
       "official_sources": [
         "https://github.com/datalab-to/surya",
         "https://github.com/datalab-to/surya/blob/master/MODEL_LICENSE",
@@ -814,7 +814,7 @@
         "api"
       ],
       "description": "Công cụ Python chuyển PDF và tài liệu thành Markdown/JSON/HTML, giữ cấu trúc, bảng, công thức và layout để phục vụ RAG, indexing và xử lý tri thức.",
-      "free_tier_summary": "Marker source code Apache-2.0 có thể tự host mà không mất phí license phần mềm. Model weights được điều chỉnh bởi MODEL_LICENSE riêng (modified OpenRAIL-M) và không đồng nhất với license code; phải rà soát các hạn chế về commercial use và cạnh tranh với Datalab API trước khi triển khai. Datalab hosted API/pricing là dịch vụ riêng, không mặc định miễn phí.",
+      "free_tier_summary": "Mã nguồn Marker được cấp phép Apache-2.0; model weights áp dụng modified AI Pubs OpenRAIL-M riêng. License model có hạn chế với tổ chức/doanh nghiệp vượt ngưỡng doanh thu hoặc vốn huy động 5 triệu USD (ngoại lệ personal/research) và với đơn vị cung cấp sản phẩm/dịch vụ cạnh tranh với Datalab/affiliate; còn có nghĩa vụ attribution, share-alike và chuyển tiếp điều khoản. Datalab hosted API là dịch vụ riêng, không coi là miễn phí không giới hạn. Phải đánh giá model license trước khi dùng thương mại hoặc tích hợp public.",
       "official_sources": [
         "https://github.com/datalab-to/marker",
         "https://github.com/datalab-to/marker/blob/master/LICENSE",
