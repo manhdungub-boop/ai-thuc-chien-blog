@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
-  <channel>
+  <channel>\n  <item>\n    <title>MCP Inspector: kiểm thử MCP Server trước khi trao quyền cho AI Agent | AI Thực Chiến</title>\n    <link>https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent</link>\n    <guid isPermaLink="true">https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent</guid>\n    <author>DUNG - AI</author>\n    <pubDate>Thu, 31 Dec 2026 00:00:00 +0700</pubDate>\n    <description>Dùng MCP Inspector để khám phá tools, kiểm tra schema, thử gọi công cụ và tự động hóa smoke test; kết hợp least privilege, OAuth và phê duyệt hành động trước khi kết nối dữ liệu thật.</description>\n  </item>\n
     <title>AI Thực Chiến</title>
     <link>https://ai-thuc-chien-blog.manhdungub.workers.dev/</link>
     <description>Kiến thức AI thực hành, tự động hóa và công nghệ cho người Việt.</description>
