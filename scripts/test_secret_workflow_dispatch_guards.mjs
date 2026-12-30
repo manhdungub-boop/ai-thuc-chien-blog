@@ -103,6 +103,10 @@ assert.ok(workers.includes("CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN"));
 assert.ok(workers.includes("deploy_token_kind == 'full'"));
 assert.ok(workers.includes("apiToken:"));
 assert.ok(workers.includes("Prepare Worker deploy config without touching Production D1"));
+assert.ok(workers.includes('if: steps.token.outputs.deploy_ready == \'true\'\n        shell: bash\n        env:'));
+assert.ok(workers.includes("CF_API_TOKEN: ${{ inputs.confirm_production_worker_content_only && secrets.CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN || secrets.CLOUDFLARE_WORKERS_API_TOKEN }}"));
+assert.ok(workers.includes("git diff --quiet"));
+assert.ok(workers.includes("Choose exactly one Production deployment mode"));
 assert.ok(workers.includes("github.event_name == 'workflow_dispatch'"),
   "Production Worker deployment must never run from a push event.");
 assert.ok(workerOnly.includes("if: ${{ false }}"),
