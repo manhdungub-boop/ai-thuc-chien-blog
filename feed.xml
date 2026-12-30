@@ -487,5 +487,13 @@
     <author>DUNG - AI</author>
     <description>Thiết kế AI Bank có nguồn chính thức, theo dõi giá và giấy phép, phát hiện công cụ lỗi thời, đánh giá rủi ro, chống trùng và chỉ xuất bản sau phê duyệt.</description>
   </item>
+  <item>
+    <title>Langfuse và OpenTelemetry: giám sát AI Agent bằng tracing, chi phí và đánh giá</title>
+    <link>https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/langfuse-opentelemetry-giam-sat-ai-agent-tracing-danh-gia</link>
+    <guid isPermaLink="true">https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/langfuse-opentelemetry-giam-sat-ai-agent-tracing-danh-gia</guid>
+    <author>DUNG - AI</author>
+    <pubDate>Wed, 30 Dec 2026 10:30:00 +0700</pubDate>
+    <description>Hướng dẫn kết hợp OpenTelemetry và Langfuse để quan sát AI Agent: trace luồng tool, đo latency/token, đánh giá chất lượng, bảo vệ dữ liệu và chọn mô hình triển khai phù hợp ngân sách.</description>
+  </item>
   </channel>
 </rss>
