@@ -107,30 +107,45 @@ jobs:
           python3 scripts/test_community_schema.py
           python3 scripts/test_analytics_schema.py
 
-      - name: Check for dedicated Worker deployment token
+      - name: Select least-privilege Worker deployment token
         id: token
         shell: bash
         env:
-          CF_WORKERS_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CONTENT_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN }}
+          FULL_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CONTENT_ONLY: ${{ inputs.confirm_production_worker_content_only }}
+          WITH_D1_MIGRATIONS: ${{ inputs.confirm_production_worker_and_d1_changes }}
         run: |
-          if [[ -z "$CF_WORKERS_TOKEN" ]]; then
-            echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Worker deploy skipped: add CLOUDFLARE_WORKERS_API_TOKEN with Workers Scripts: Read and Write permissions. D1: Edit is needed only for the separate migration-approved path. The existing live Worker is not changed by this run."
-            {
-              echo "## Cloudflare Worker deployment skipped"
-              echo "The package was validated, but the production Worker was not changed because the repository secret CLOUDFLARE_WORKERS_API_TOKEN is not configured. The token needs Workers Scripts: Read and Write permissions. D1: Edit is required only when explicitly applying Production migrations. Add it under [GitHub Actions secrets](https://github.com/manhdungub-boop/ai-thuc-chien-blog/settings/secrets/actions), then run [Deploy Cloudflare Workers](https://github.com/manhdungub-boop/ai-thuc-chien-blog/actions/workflows/deploy-cloudflare-workers.yml). Do not paste the token into source code or chat."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          set -euo pipefail
+          if [[ "$CONTENT_ONLY" == "true" ]]; then
+            if [[ -z "$CONTENT_DEPLOY_TOKEN" ]]; then
+              echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::Content-only Worker deploy skipped: the dedicated CLOUDFLARE_WORKERS_CONTENT_DEPLOY_TOKEN secret is missing. The live Worker is unchanged."
+              exit 0
+            fi
+            echo "deploy_token_kind=content" >> "$GITHUB_OUTPUT"
+            printf 'CF_API_TOKEN=%s\\n' "$CONTENT_DEPLOY_TOKEN" >> "$GITHUB_ENV"
+          elif [[ "$WITH_D1_MIGRATIONS" == "true" ]]; then
+            if [[ -z "$FULL_DEPLOY_TOKEN" ]]; then
+              echo "deploy_ready=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::Worker + D1 deployment skipped: CLOUDFLARE_WORKERS_API_TOKEN is missing. The live Worker and D1 are unchanged."
+              exit 0
+            fi
+            echo "deploy_token_kind=full" >> "$GITHUB_OUTPUT"
+            printf 'CF_API_TOKEN=%s\\n' "$FULL_DEPLOY_TOKEN" >> "$GITHUB_ENV"
+          else
+            echo "::error::Select exactly one explicit Production deployment approval input."
+            exit 1
           fi
           echo "deploy_ready=true" >> "$GITHUB_OUTPUT"
-          echo "A Worker deployment token is configured; proceeding with deployment."
+          echo "Selected the dedicated deployment token for the approved path; token value is not logged."
 
 
       - name: Preflight Production email relay bindings before any D1 migration
-        if: steps.token.outputs.deploy_ready == 'true'
+        if: steps.token.outputs.deploy_ready == 'true' && steps.token.outputs.deploy_token_kind == 'full'
         shell: bash
         env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CF_API_TOKEN: ${{ env.CF_API_TOKEN }}
         run: |
           set -euo pipefail
           account_id="92cf091bbac8b4879ec65feb30b4715b"
@@ -189,7 +204,7 @@ jobs:
           PY
 
       - name: Verify existing Production D1 and apply pending migrations (explicit approval)
-        if: steps.token.outputs.deploy_ready == 'true' && inputs.confirm_production_worker_and_d1_changes == true
+        if: steps.token.outputs.deploy_ready == 'true' && steps.token.outputs.deploy_token_kind == 'full' && inputs.confirm_production_worker_and_d1_changes == true
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
@@ -238,7 +253,7 @@ jobs:
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           wranglerVersion: "4.166.0"
-          apiToken: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          apiToken: ${{ env.CF_API_TOKEN }}
           accountId: 92cf091bbac8b4879ec65feb30b4715b
           command: deploy --config wrangler.deploy.jsonc
 
