@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-30T19:00:00+07:00",
+  "generated_at": "2026-12-31T00:00:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -2128,6 +2128,50 @@
         "observability",
         "usage-based"
       ]
+    },
+    {
+      "id": "mcp-inspector",
+      "name": "MCP Inspector",
+      "vendor": "Model Context Protocol (MCP) project",
+      "website": "https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector",
+      "categories": [
+        "mcp",
+        "developer",
+        "testing",
+        "debugging",
+        "ai-security",
+        "automation"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Dự án đang chuyển từ MIT sang Apache-2.0: đóng góp code/spec mới theo Apache-2.0; tài liệu (trừ spec) CC-BY-4.0; phần đóng góp cũ chưa được tái cấp phép vẫn có thể theo MIT. Kiểm tra LICENSE của phiên bản/package cụ thể.",
+      "platforms": [
+        "nodejs",
+        "web",
+        "cli",
+        "tui",
+        "self_hosted",
+        "ci_cd"
+      ],
+      "description": "Công cụ tham chiếu để kiểm tra và gỡ lỗi MCP Server; cung cấp Web UI, CLI và TUI để khám phá tools, schema, gọi thử công cụ và tích hợp smoke test vào CI.",
+      "free_tier_summary": "MCP Inspector là phần mềm mã nguồn mở, có thể chạy local qua npx và không thu phí license. Cần Node.js theo phiên bản yêu cầu của release đang dùng; việc gọi model/provider, máy chủ MCP bên ngoài hoặc hạ tầng tích hợp có thể phát sinh chi phí riêng. Inspector không phải dịch vụ hosting, không chứng nhận server an toàn và không tự thay thế OAuth, policy enforcement hay quyền tối thiểu. Dùng sandbox, dữ liệu giả và credential thử nghiệm.",
+      "official_sources": [
+        "https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector",
+        "https://github.com/modelcontextprotocol/inspector",
+        "https://github.com/modelcontextprotocol/inspector/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "mcp",
+        "inspector",
+        "tool-testing",
+        "debugging",
+        "cli",
+        "security-testing",
+        "open-source"
+      ]
     }
   ]
-}
+}\n
