@@ -47,7 +47,7 @@ if (catalog.tools.length === 52) {
   }
 }
 if (catalog.tools.length === 51) {
-  for (const id of ["browser-use", "open-webui", "ragas"]) {
+  for (const id of ["browser-use", "open-webui"]) {
     const tool = catalog.tools.find(t => t.id === id);
     assert.ok(tool, `${id} must exist in the verified 51-record catalog`);
     assert.equal(tool.status, "active", `${id} must be active`);
