@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="description" content="Dùng MCP Inspector để khám phá tools, kiểm tra schema, thử gọi công cụ và tự động hóa smoke test; kết hợp least privilege, OAuth và phê duyệt hành động trước khi kết nối dữ liệu thật.">
+<meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<title>MCP Inspector: kiểm thử MCP Server trước khi trao quyền cho AI Agent</title>
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml"><link rel="stylesheet" href="../styles.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến | DUNG - AI">
+<meta property="og:title" content="MCP Inspector: kiểm thử MCP Server trước khi trao quyền cho AI Agent"><meta property="og:description" content="Dùng MCP Inspector để khám phá tools, kiểm tra schema, thử gọi công cụ và tự động hóa smoke test; kết hợp least privilege, OAuth và phê duyệt hành động trước khi kết nối dữ liệu thật.">
+<meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="MCP Inspector: kiểm thử MCP Server trước khi trao quyền cho AI Agent"><meta name="twitter:description" content="Dùng MCP Inspector để khám phá tools, kiểm tra schema, thử gọi công cụ và tự động hóa smoke test; kết hợp least privilege, OAuth và phê duyệt hành động trước khi kết nối dữ liệu thật.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MCP Inspector: kiểm thử MCP Server trước khi trao quyền cho AI Agent","description":"Dùng MCP Inspector để khám phá tools, kiểm tra schema, thử gọi công cụ và tự động hóa smoke test; kết hợp least privilege, OAuth và phê duyệt hành động trước khi kết nối dữ liệu thật.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent","mainEntityOfPage":{"@type":"WebPage","@id":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent"},"datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script>
+</head><body>
+<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content">
+<div class="section-kicker">MCP · AI AGENT · KIỂM THỬ VÀ BẢO MẬT</div>
+<h1 style="font-size:clamp(38px,6vw,64px);letter-spacing:-2px">MCP Inspector: kiểm thử MCP Server trước khi trao quyền cho AI Agent</h1>
+<figure class="article-diagram" data-article-diagram="mcp-inspector-kiem-thu-mcp-server-ai-agent" role="group" aria-labelledby="article-diagram-title-mcp-inspector-kiem-thu-mcp-server-ai-agent" style="max-width:620px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 600 350" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-mcp-inspector-kiem-thu-mcp-server-ai-agent article-diagram-desc-mcp-inspector-kiem-thu-mcp-server-ai-agent" style="display:block;max-width:100%;height:auto">
+<title id="article-diagram-title-mcp-inspector-kiem-thu-mcp-server-ai-agent">Quy trình kiểm thử MCP Server trước khi cấp quyền</title>
+<desc id="article-diagram-desc-mcp-inspector-kiem-thu-mcp-server-ai-agent">Ba bước: kết nối sandbox, khám phá tools và schema, kiểm thử bằng dữ liệu giả rồi đánh giá quyền trước khi phát hành.</desc>
+<defs><linearGradient id="diagram-accent-mcp-inspector-kiem-thu-mcp-server-ai-agent" x1="0" x2="1"><stop offset="0" stop-color="#55d6b5"/><stop offset="1" stop-color="#8ab4ff"/></linearGradient></defs>
+<text x="300" y="34" text-anchor="middle" fill="#73dfc2" font-size="16" font-weight="700" letter-spacing="2">MCP SERVER RELEASE GATE</text>
+<rect x="42" y="60" width="516" height="72" rx="14" fill="#14243b" stroke="#36506f" stroke-width="2"/>
+<circle cx="82" cy="96" r="19" fill="url(#diagram-accent-mcp-inspector-kiem-thu-mcp-server-ai-agent)"/>
+<text x="82" y="102" text-anchor="middle" fill="#081421" font-size="17" font-weight="800">1</text>
+<text x="118" y="91" fill="#eef4ff" font-size="17" font-weight="700">Kết nối sandbox</text>
+<text x="118" y="113" fill="#aebbd0" font-size="13">Server thử nghiệm, dữ liệu giả, credential riêng</text>
+<rect x="42" y="150" width="516" height="72" rx="14" fill="#14243b" stroke="#36506f" stroke-width="2"/>
+<circle cx="82" cy="186" r="19" fill="url(#diagram-accent-mcp-inspector-kiem-thu-mcp-server-ai-agent)"/>
+<text x="82" y="192" text-anchor="middle" fill="#081421" font-size="17" font-weight="800">2</text>
+<text x="118" y="181" fill="#eef4ff" font-size="17" font-weight="700">Khám phá tools và schema</text>
+<text x="118" y="203" fill="#aebbd0" font-size="13">Tên tool, input/output, quyền và lỗi</text>
+<rect x="42" y="240" width="516" height="72" rx="14" fill="#14243b" stroke="#36506f" stroke-width="2"/>
+<circle cx="82" cy="276" r="19" fill="url(#diagram-accent-mcp-inspector-kiem-thu-mcp-server-ai-agent)"/>
+<text x="82" y="282" text-anchor="middle" fill="#081421" font-size="17" font-weight="800">3</text>
+<text x="118" y="271" fill="#eef4ff" font-size="17" font-weight="700">Kiểm thử và duyệt quyền</text>
+<text x="118" y="293" fill="#aebbd0" font-size="13">Read-only, giới hạn, OAuth và approval</text>
+</svg>
+<figcaption style="margin-top:10px;color:var(--muted);font-size:13px;line-height:1.6">MCP Inspector giúp quan sát và thử contract của server; quyền thực tế vẫn phải được cưỡng chế ở tầng xác thực, policy và hệ thống đích.</figcaption>
+</figure>
+<p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Khi trích dẫn hoặc sử dụng lại bài viết, vui lòng ghi rõ tác giả <strong>DUNG - AI</strong>, nguồn <strong>AI Thực Chiến Blog</strong> và liên kết về bài viết gốc.</p><p>Bài viết dựa trên tài liệu chính thức của Model Context Protocol và OWASP. Công cụ kiểm thử không thay thế đánh giá bảo mật độc lập hoặc phê duyệt của chủ hệ thống.</p></section>
+<p>MCP (Model Context Protocol) giúp ứng dụng AI kết nối với công cụ và nguồn dữ liệu qua một giao thức thống nhất. Nhưng trước khi thêm một MCP Server vào trợ lý hoặc agent, cần biết server công bố những tool nào, schema đầu vào ra sao, lỗi được trả về thế nào và quyền của kết nối có vượt quá nhu cầu hay không.</p>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> MCP, AI Agent và bảo mật công cụ · <strong>Thời gian đọc:</strong> 8–10 phút</p>
+<h2>1. MCP Inspector dùng để làm gì?</h2>
+<p>MCP Inspector là công cụ phát triển tham chiếu do dự án Model Context Protocol duy trì, phục vụ kiểm tra và gỡ lỗi MCP Server. Tài liệu chính thức hiện mô tả ba giao diện dùng chung lõi: Web UI, CLI và TUI. Bản CLI có thể dùng trong shell, CI và coding agent; Web UI phù hợp khám phá server trực quan; TUI hữu ích khi làm việc trong terminal.</p>
+<p>Inspector cho phép kết nối server, xem danh sách tools và schema, gọi thử tool, quan sát phản hồi và kiểm tra luồng giao thức. Đây là công cụ kiểm thử developer, không phải hệ thống phân quyền, antivirus hay chứng nhận server an toàn.</p>
+<h2>2. Khởi chạy an toàn trong môi trường thử nghiệm</h2>
+<p>Yêu cầu Node.js được ghi trong tài liệu Inspector hiện hành. Có thể khởi chạy giao diện mặc định bằng npx:</p>
+<pre><code>npx @modelcontextprotocol/inspector</code></pre>
+<p>Để kiểm tra một MCP Server chạy local qua stdio, truyền lệnh khởi chạy server theo hướng dẫn của chính server đó:</p>
+<pre><code>npx @modelcontextprotocol/inspector node ./dist/server.js</code></pre>
+<p>Để dùng CLI trong kiểm thử tự động, tài liệu dự án có hướng dẫn gọi Inspector ở chế độ <code>--cli</code>. Hãy pin phiên bản package trong quy trình CI thay vì dùng một phiên bản trôi nổi không kiểm soát; đọc README và release notes trước khi nâng cấp.</p>
+<p>Chỉ kết nối với server do nhóm kiểm soát hoặc đã xác minh nguồn. Ưu tiên sandbox, dữ liệu giả và tài khoản thử nghiệm. Không nhập API key Production, cookie trình duyệt, dữ liệu khách hàng hoặc token thật vào phiên debug.</p>
+<h2>3. Quy trình kiểm thử một MCP Server</h2>
+<ol>
+<li><strong>Kiểm tra danh tính server:</strong> xác minh repository, nhà phát hành, phiên bản, chữ ký hoặc checksum nếu có, dependency và hướng dẫn cài đặt. Tránh lệnh cài đặt từ URL lạ.</li>
+<li><strong>Khám phá contract:</strong> dùng Inspector xem tên tool, mô tả, JSON Schema, tham số bắt buộc, kiểu dữ liệu và thông báo lỗi. Tên tool giống nhau không chứng minh hai server có cùng hành vi.</li>
+<li><strong>Kiểm tra đầu vào:</strong> thử thiếu trường, sai kiểu, chuỗi quá dài, giá trị biên và dữ liệu không đáng tin. Server phải từ chối có kiểm soát thay vì tự đoán hoặc thực thi tùy tiện.</li>
+<li><strong>Kiểm tra tác dụng phụ:</strong> bắt đầu với tool đọc. Với tool ghi, gửi thử vào sandbox hoặc dry-run; kiểm tra rõ đối tượng, phạm vi và tác dụng trước khi bật quyền thật.</li>
+<li><strong>Kiểm tra lỗi và giới hạn:</strong> thử timeout, mất kết nối, lỗi xác thực, rate limit và phản hồi lớn. Xác nhận agent dừng đúng lúc, không retry vô hạn và không lộ secret trong log.</li>
+<li><strong>Lưu bằng chứng:</strong> ghi phiên bản server, cấu hình test, tool/schema, ca kiểm thử, kết quả, người duyệt và thời điểm. Che token và dữ liệu nhạy cảm trước khi lưu.</li>
+</ol>
+<h2>4. Quyền tối thiểu: không cấp toàn bộ tài khoản cho một tool</h2>
+<p>OWASP Top 10 for Agentic Applications 2026 mô tả rủi ro Tool Misuse and Exploitation: agent có thể dùng công cụ hợp lệ theo cách ngoài ý định, ví dụ xóa dữ liệu, gọi API tốn phí lặp lại hoặc làm lộ thông tin. Hướng giảm thiểu gồm quyền tối thiểu theo từng tool, giới hạn tốc độ và egress, xác thực ở cấp hành động, phê duyệt của con người với thao tác ảnh hưởng lớn, sandbox và ngân sách sử dụng.</p>
+<p>Với mỗi tool, xác định trước:</p>
+<ul>
+<li><strong>Đối tượng:</strong> chỉ đúng bảng, thư mục, dự án hoặc tài khoản cần thiết.</li>
+<li><strong>Hành động:</strong> ưu tiên read-only; không cấp send, delete, transfer hoặc publish nếu nhiệm vụ không cần.</li>
+<li><strong>Giới hạn:</strong> số lần gọi, kích thước dữ liệu, thời gian chạy, đích mạng được phép và mức chi phí tối đa.</li>
+<li><strong>Danh tính:</strong> tài khoản dịch vụ riêng cho từng môi trường, token ngắn hạn và quyền có thể thu hồi.</li>
+</ul>
+<p>Không dựa vào câu nhắc “agent không được xóa” để bảo vệ dữ liệu. Hãy cấu hình quyền ở API, database hoặc hệ thống đích. Nếu tool chỉ cần đọc, credential của nó không nên có quyền ghi.</p>
+<h2>5. OAuth và ranh giới token trong MCP</h2>
+<p>Đối với MCP qua HTTP có yêu cầu truy cập dữ liệu người dùng, cần triển khai authorization theo phiên bản đặc tả phù hợp. Tài liệu MCP 2026-07-28 nêu token phải dành riêng cho resource server tương ứng; token không được gửi trong query string và server không được nhận hoặc chuyển tiếp token không được cấp cho chính tài nguyên đó. Bảo vệ token trong bộ nhớ, log và lưu trữ; dùng HTTPS và kiểm tra audience.</p>
+<p>Với server stdio local, đặc tả phân biệt cách quản lý credential với HTTP transport. Không áp dụng máy móc một luồng OAuth cho mọi kiểu kết nối. Hãy kiểm tra đúng transport, phiên bản giao thức và mô hình danh tính đang sử dụng.</p>
+<h2>6. Tạo smoke test và release gate</h2>
+<p>Mỗi server nên có bộ kiểm thử lặp lại được: khởi động, bắt tay, liệt kê tools, xác minh schema, gọi một tool đọc bằng dữ liệu giả, kiểm tra lỗi đầu vào, xác nhận timeout và bảo đảm log không chứa secret. CLI của Inspector có thể tích hợp vào CI để kiểm tra tự động; phần assert nghiệp vụ vẫn do nhóm tự viết.</p>
+<p>Không phát hành chỉ vì Inspector kết nối thành công. Một release gate tối thiểu cần có: nguồn server được duyệt; quyền đúng phạm vi; ca test pass; không còn lỗ hổng nghiêm trọng chưa xử lý; audit trail; người chịu trách nhiệm; phương án tắt tích hợp và quay lui.</p>
+<h2>Checklist nhanh</h2>
+<ul>
+<li>Đã xác minh publisher, repository, package và phiên bản.</li>
+<li>Chạy trên sandbox và dữ liệu giả; không dùng credential Production để debug.</li>
+<li>Đã xem toàn bộ tools, schema, mô tả và quyền thực tế.</li>
+<li>Tool đọc chỉ có quyền đọc; hành động ghi/xóa/gửi cần phê duyệt riêng.</li>
+<li>Token được giới hạn audience, lưu an toàn, không nằm trong URL hoặc log.</li>
+<li>Đã kiểm thử lỗi, timeout, retry, rate limit và đầu vào độc hại.</li>
+<li>Đã lưu bằng chứng test, người duyệt, kill switch và phương án quay lui.</li>
+</ul>
+<h2>Kết luận</h2>
+<p>MCP Inspector rút ngắn bước khám phá và kiểm thử MCP Server, đặc biệt khi cần xem tool contract hoặc tự động hóa smoke test. Giá trị lớn nhất không phải là “bật kết nối cho nhanh”, mà là nhìn rõ server cung cấp gì trước khi AI được phép sử dụng. Hãy dùng Inspector để kiểm tra, dùng policy ở hệ thống đích để cưỡng chế quyền, và giữ con người trong vòng phê duyệt với hành động có tác động lớn.</p>
+<section class="article-author-note" aria-label="Nguồn tham khảo chính thức">
+<h2>Nguồn tham khảo chính thức</h2><ul>
+<li><a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noopener noreferrer">Model Context Protocol: MCP Inspector</a></li>
+<li><a href="https://github.com/modelcontextprotocol/inspector" target="_blank" rel="noopener noreferrer">Model Context Protocol: MCP Inspector source repository and README</a></li>
+<li><a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization" target="_blank" rel="noopener noreferrer">MCP Authorization specification (2026-07-28)</a></li>
+<li><a href="https://modelcontextprotocol.org/specification/2026-07-28/basic/authorization/security-considerations" target="_blank" rel="noopener noreferrer">MCP Authorization Security Considerations</a></li>
+<li><a href="https://genai.owasp.org/top-10-for-agentic-applications-2026/" target="_blank" rel="noopener noreferrer">OWASP Top 10 for Agentic Applications 2026</a></li>
+<li><a href="https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/" target="_blank" rel="noopener noreferrer">OWASP: ASI02 Tool Misuse and Exploitation</a></li>
+</ul><p><strong>Tác giả:</strong> DUNG - AI · AI Thực Chiến Blog. Khi trích dẫn hoặc sử dụng lại nội dung, vui lòng ghi rõ nguồn và đặt liên kết về bài viết gốc.</p></section>
+<section class="related-articles" aria-labelledby="related-title-mcp-inspector-kiem-thu-mcp-server-ai-agent"><h2 id="related-title-mcp-inspector-kiem-thu-mcp-server-ai-agent">Đọc tiếp</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan">
+<a href="/articles/bao-mat-mcp-server-oauth-ai">Bảo mật MCP Server: OAuth, token và kết nối AI an toàn</a>
+<a href="/articles/phong-chong-prompt-injection-va-bao-ve-ai-agent-mcp">Phòng chống Prompt Injection và bảo vệ AI Agent khi dùng MCP</a>
+<a href="/articles/danh-gia-ai-agent-evals-bo-du-lieu-chuan-kiem-thu-hoi-quy">Đánh giá AI Agent bằng Evals và kiểm thử hồi quy</a>
+</nav></section>
+</main>
+<footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer>
+</body></html>
