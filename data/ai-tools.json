@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-31T18:30:00+07:00",
+  "generated_at": "2026-12-31T19:00:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -438,6 +438,49 @@
         "tracing",
         "evaluation",
         "prompt-management"
+      ]
+    },
+    {
+      "id": "langgraph",
+      "name": "LangGraph",
+      "vendor": "LangChain",
+      "website": "https://docs.langchain.com/oss/python/langgraph/overview",
+      "categories": [
+        "agents",
+        "workflow",
+        "developer",
+        "automation"
+      ],
+      "pricing_model": "open_source_self_hosted_and_hosted_services",
+      "pricing_status": "verified_free",
+      "license": "MIT for the LangGraph open-source repository; LangSmith and hosted Agent Server services have separate terms and pricing.",
+      "platforms": [
+        "python",
+        "javascript",
+        "self_hosted",
+        "api",
+        "postgresql"
+      ],
+      "description": "Framework/runtime điều phối workflow và AI Agent có trạng thái bằng graph gồm state, node và edge; hỗ trợ checkpoint, streaming, memory và human-in-the-loop.",
+      "free_tier_summary": "LangGraph OSS (Python/JavaScript libraries) được cấp phép MIT và có thể tự chạy trên hạ tầng của người dùng mà không mất phí license. LangGraph là runtime orchestration, không cung cấp model inference hoặc hạ tầng cloud miễn phí. Checkpointer trong bộ nhớ phù hợp thử nghiệm; vận hành dài hạn nên dùng backend bền vững như PostgreSQL và tự chịu trách nhiệm về compute, database, backup, lưu trữ, bảo mật và vận hành. Model/provider API tính phí riêng. LangSmith và hosted Agent Server là dịch vụ tùy chọn có điều khoản/giá riêng; không coi giấy phép MIT là quyền sử dụng cloud miễn phí vô hạn. LangGraph không bắt buộc phải dùng LangChain.",
+      "official_sources": [
+        "https://docs.langchain.com/oss/python/langgraph/overview",
+        "https://docs.langchain.com/oss/python/langgraph/persistence",
+        "https://docs.langchain.com/oss/python/langgraph/interrupts",
+        "https://docs.langchain.com/oss/python/langgraph/checkpointers",
+        "https://docs.langchain.com/oss/python/langgraph/use-graph-api",
+        "https://github.com/langchain-ai/langgraph/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "stateful-agents",
+        "workflow-orchestration",
+        "checkpoint",
+        "human-in-the-loop",
+        "persistence",
+        "mit"
       ]
     },
     {
