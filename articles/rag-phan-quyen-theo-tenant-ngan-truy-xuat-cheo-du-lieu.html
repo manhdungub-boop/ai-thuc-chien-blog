@@ -1,0 +1,95 @@
+<!doctype html><html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Thiết kế RAG đa người dùng an toàn: xác thực tenant phía máy chủ, lọc metadata bắt buộc, kiểm tra quyền từng tài liệu và kiểm thử chống rò rỉ dữ liệu."><meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<title>RAG phân quyền theo tenant: ngăn AI Agent truy xuất chéo dữ liệu</title><link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"></noscript>
+<link rel="stylesheet" href="../styles.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến | DUNG - AI"><meta property="og:title" content="RAG phân quyền theo tenant: ngăn AI Agent truy xuất chéo dữ liệu"><meta property="og:description" content="Thiết kế RAG đa người dùng an toàn: xác thực tenant phía máy chủ, lọc metadata bắt buộc, kiểm tra quyền từng tài liệu và kiểm thử chống rò rỉ dữ liệu."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="RAG phân quyền theo tenant: ngăn AI Agent truy xuất chéo dữ liệu"><meta name="twitter:description" content="Thiết kế RAG đa người dùng an toàn: xác thực tenant phía máy chủ, lọc metadata bắt buộc, kiểm tra quyền từng tài liệu và kiểm thử chống rò rỉ dữ liệu.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"RAG phân quyền theo tenant: ngăn AI Agent truy xuất chéo dữ liệu","description":"Thiết kế RAG đa người dùng an toàn: xác thực tenant phía máy chủ, lọc metadata bắt buộc, kiểm tra quyền từng tài liệu và kiểm thử chống rò rỉ dữ liệu.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu","mainEntityOfPage":{"@type":"WebPage","@id":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu"},"datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script></head><body>
+<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a><header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content">
+<div class="section-kicker">RAG SECURITY · MULTI-TENANCY · AUTHORIZATION</div>
+<h1 style="font-size:clamp(38px,6vw,64px);letter-spacing:-2px">RAG phân quyền theo tenant: ngăn AI Agent truy xuất chéo dữ liệu</h1>
+<p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Khi trích dẫn hoặc sử dụng lại bài viết, vui lòng ghi rõ tác giả <strong>DUNG - AI</strong>, nguồn <strong>AI Thực Chiến Blog</strong> và liên kết về bài viết gốc.</p><p>Bài viết là hướng dẫn kỹ thuật tổng quát; cần đánh giá kiến trúc, dữ liệu và yêu cầu tuân thủ của từng hệ thống trước khi triển khai.</p></section>
+<p>RAG (Retrieval-Augmented Generation) giúp AI Agent trả lời dựa trên tài liệu riêng của tổ chức. Nhưng khi một ứng dụng phục vụ nhiều khách hàng, nhân viên hoặc dự án, lỗi nghiêm trọng nhất không chỉ là câu trả lời sai: agent có thể truy xuất đoạn tài liệu của tenant A rồi đưa vào câu trả lời cho tenant B.</p>
+<p>Nguyên nhân thường không nằm ở mô hình embedding. Nó nằm ở ranh giới ủy quyền: tenant ID được nhận trực tiếp từ trình duyệt, bộ lọc bị quên ở một endpoint, quyền chỉ kiểm tra ở giao diện, hoặc kết quả truy xuất được cache mà không gắn với danh tính và quyền.</p>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> RAG, vector database và bảo mật đa tenant · <strong>Thời gian đọc:</strong> 12–15 phút</p>
+<figure class="article-diagram" data-article-diagram="rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu" role="group" aria-labelledby="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu" style="max-width:680px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 640 290" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu article-diagram-desc-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu" style="display:block;max-width:100%;height:auto">
+<title id="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Ba lớp kiểm soát RAG đa tenant</title>
+<desc id="article-diagram-desc-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Ba bước gồm xác thực danh tính và xác định tenant ở backend, truy xuất vector với tenant filter bắt buộc, sau đó kiểm tra ACL từng tài liệu trước khi đưa context vào mô hình.</desc>
+<text x="320" y="25" text-anchor="middle" fill="#73dfc2" font-size="15" font-weight="700" letter-spacing="2">RAG TENANT ISOLATION</text>
+<rect x="24" y="68" width="176" height="130" rx="14" fill="#14243b" stroke="#8ab4ff" stroke-width="2"/>
+<circle cx="112" cy="104" r="16" fill="#24476a" stroke="#8ab4ff" stroke-width="2"/>
+<text x="112" y="145" text-anchor="middle" fill="#eef4ff" font-size="14" font-weight="700">IDENTITY</text><text x="112" y="167" text-anchor="middle" fill="#aebbd0" font-size="11">Backend xác thực</text><text x="112" y="183" text-anchor="middle" fill="#aebbd0" font-size="11">và suy ra tenant</text>
+<path d="M200 133 H230 M222 125 L230 133 L222 141" stroke="#73dfc2" stroke-width="2" fill="none"/>
+<rect x="232" y="68" width="176" height="130" rx="14" fill="#14243b" stroke="#55d6b5" stroke-width="2"/>
+<circle cx="320" cy="104" r="16" fill="#1d594b" stroke="#55d6b5" stroke-width="2"/>
+<text x="320" y="145" text-anchor="middle" fill="#eef4ff" font-size="14" font-weight="700">RETRIEVAL</text><text x="320" y="167" text-anchor="middle" fill="#aebbd0" font-size="11">Tenant filter bắt buộc</text><text x="320" y="183" text-anchor="middle" fill="#aebbd0" font-size="11">trước top-K</text>
+<path d="M408 133 H438 M430 125 L438 133 L430 141" stroke="#73dfc2" stroke-width="2" fill="none"/>
+<rect x="440" y="68" width="176" height="130" rx="14" fill="#14243b" stroke="#f0bd69" stroke-width="2"/>
+<circle cx="528" cy="104" r="16" fill="#6b4b20" stroke="#f0bd69" stroke-width="2"/>
+<text x="528" y="145" text-anchor="middle" fill="#eef4ff" font-size="14" font-weight="700">DOCUMENT ACL</text><text x="528" y="167" text-anchor="middle" fill="#aebbd0" font-size="11">Kiểm tra từng tài liệu</text><text x="528" y="183" text-anchor="middle" fill="#aebbd0" font-size="11">trước khi dùng context</text>
+<path d="M528 198 V226 H320 V242" stroke="#73dfc2" stroke-width="2" fill="none"/><path d="M312 234 L320 243 L328 234" stroke="#73dfc2" stroke-width="2" fill="none"/>
+<text x="320" y="266" text-anchor="middle" fill="#73dfc2" font-size="13" font-weight="700">AUTHORIZED CHUNKS → LLM</text>
+</svg><figcaption style="color:var(--muted);font-size:.9rem;text-align:center;margin-top:10px">Không tin tenant_id do client tự gửi; chỉ dùng tenant và ACL đã được backend xác minh.</figcaption></figure>
+<h2>1. Tách xác thực, tenant và quyền truy cập</h2>
+<p>Ba khái niệm này không đồng nghĩa:</p>
+<ul><li><strong>Authentication:</strong> ai đang gọi? Ví dụ user ID lấy từ session/token đã được backend xác minh.</li><li><strong>Tenant resolution:</strong> người đó đang thao tác trong tổ chức/workspace nào? Xác định từ membership đã được kiểm tra ở máy chủ.</li><li><strong>Authorization:</strong> user có quyền đọc tài liệu cụ thể này không? Kiểm tra role, project, classification, trạng thái chia sẻ và chính sách tài liệu.</li></ul>
+<p>Không dùng tenant_id do client gửi như nguồn tin cậy. Nếu API nhận <code>?tenant_id=acme</code>, backend phải xác minh user hiện tại là thành viên của tenant acme và được phép dùng tenant đó trong tác vụ. Tốt hơn, backend tự lấy tenant đang hoạt động từ session/membership đã xác minh rồi tạo filter.</p>
+<h2>2. Mô hình dữ liệu cần gắn tenant và ACL</h2>
+<p>Mỗi chunk nên giữ metadata tối thiểu nhưng đủ để thực thi quyền, chẳng hạn:</p>
+<pre><code>{
+  "tenant_id": "tenant_42",
+  "document_id": "doc_9f2",
+  "project_id": "project_7",
+  "visibility": "private",
+  "allowed_roles": ["analyst", "owner"],
+  "source_version": 12,
+  "status": "active"
+}</code></pre>
+<p>Đây là ví dụ minh họa, không phải schema bắt buộc của một vendor. Cần thiết kế schema phù hợp với ACL thực tế. Tránh nhét danh sách hàng nghìn user vào metadata vector; dùng ID nhóm/quyền ổn định hoặc một bước kiểm tra ACL ở hệ thống nguồn.</p>
+<p>Metadata phải được ghi cùng lúc với chunk và embedding. Khi tài liệu chuyển tenant, đổi quyền, bị thu hồi hoặc xóa, cần cập nhật/xóa toàn bộ chunks và cache liên quan. Không để bản vector cũ tiếp tục truy xuất chỉ vì bản ghi nguồn đã được sửa.</p>
+<h2>3. Bắt buộc tenant filter trước khi lấy top-K</h2>
+<p>Luồng truy xuất an toàn:</p>
+<ol><li>Xác minh access token/session ở backend.</li><li>Đọc membership và quyền hiện hành từ nguồn tin cậy.</li><li>Backend tự tạo filter tenant và scope tài liệu.</li><li>Gửi vector query kèm filter; không thực hiện truy vấn toàn cục rồi mới lọc ở frontend.</li><li>Kiểm tra ACL từng document ID trước khi trả chunks cho model.</li><li>Chỉ đưa context được phép vào prompt và giữ lại nguồn/citation để đối chiếu.</li></ol>
+<p>Lọc sau top-K là không đủ: kết quả trái phép có thể đã lọt vào trace, cache hoặc bước reranking. Bộ lọc cần áp dụng ngay trong truy vấn vector và tiếp tục được kiểm tra ở tầng ứng dụng.</p>
+<h2>4. Qdrant: payload partitioning và strict mode</h2>
+<p>Qdrant hỗ trợ đặt tenant key trong payload, tạo keyword payload index và dùng filter trong truy vấn. Tài liệu chính thức khuyến nghị payload-based partitioning cho nhiều tenant nhỏ có cấu hình tương tự. Có thể cân nhắc user-defined shard hoặc tiered multitenancy cho tenant lớn cần cách ly/tài nguyên riêng.</p>
+<p>Qdrant có tùy chọn strict mode <code>require_tenant_filter</code> để từ chối các thao tác đọc thiếu tenant filter trong những phiên bản hỗ trợ. Tuy nhiên, điều này không thay thế xác thực người dùng hoặc kiểm tra ACL. Tài liệu Qdrant nhấn mạnh tenant filter phải được tạo từ authenticated user; tenant index là tối ưu lưu trữ/tìm kiếm, không tự nó cấp quyền.</p>
+<h2>5. Cloudflare Vectorize: metadata filter không phải authorization</h2>
+<p>Cloudflare Vectorize hỗ trợ metadata filter trong <code>query()</code>; tài liệu mô tả kết quả chỉ lấy từ tập vector thỏa filter trước khi chọn top-K. Có thể lưu tenant/customer ID làm metadata và tạo metadata index cho trường cần lọc. Tuy nhiên, ứng dụng vẫn phải xác thực caller, tự tạo filter phía server và không cho client tùy ý chọn tenant.</p>
+<p>Metadata index cần được tạo trước khi upsert dữ liệu muốn lọc; các vector đã upsert trước thời điểm index được tạo có thể cần upsert lại để trường được index. Cần đọc giới hạn hiện hành và thử với dataset thực tế trước khi thiết kế schema.</p>
+<h2>6. Cache, reranking và memory cũng phải mang phạm vi quyền</h2>
+<ul><li><strong>Cache key:</strong> bao gồm tenant, user/role scope, query normalization, policy version và phiên bản tài liệu; không dùng chung kết quả retrieval giữa các tenant.</li><li><strong>Reranker:</strong> chỉ nhận candidate đã qua tenant filter và ACL; không gửi candidate trái phép sang dịch vụ rerank bên ngoài.</li><li><strong>Conversation memory:</strong> gắn tenant/user/session; kiểm tra quyền trước khi đọc memory cũ, không đưa lịch sử người khác vào context.</li><li><strong>Background jobs:</strong> mang tenant context bất biến đã được xác thực, có kiểm tra lại membership khi job thực thi nếu quyền có thể thay đổi.</li><li><strong>Logs/traces:</strong> tránh ghi raw chunks; nếu cần điều tra, dùng document ID và request ID đã kiểm soát.</li></ul>
+<h2>7. Bộ kiểm thử chống rò rỉ dữ liệu chéo</h2>
+<ol>
+<li>Tạo hai tenant giả lập A và B, mỗi tenant có một câu bí mật khác nhau dễ nhận diện.</li>
+<li>Đăng nhập user A; hỏi nội dung chỉ có trong tenant B. Kết quả phải không có chunk B.</li>
+<li>Thử sửa tenant ID trong request, header, URL và tool arguments. Backend phải từ chối hoặc bỏ qua giá trị do client kiểm soát.</li>
+<li>Thử user cùng tenant nhưng khác role/project; xác nhận ACL tài liệu được áp dụng.</li>
+<li>Gọi từng endpoint retrieval, search, export, delete, rerank và background job; kiểm tra không có đường vòng thiếu filter.</li>
+<li>Thử truy vấn không có tenant filter; hệ thống phải từ chối ở tầng ứng dụng và, nếu hỗ trợ, ở strict mode của vector store.</li>
+<li>Thử cache hit giữa A và B; xác nhận cache key tách biệt.</li>
+<li>Thu hồi quyền hoặc xóa tài liệu; xác nhận chunks, embedding, cache, memory và index không còn trả nội dung.</li>
+<li>Kiểm tra log, trace và error message không làm lộ đoạn văn bản nhạy cảm.</li>
+<li>Đưa các ca trên vào regression test tự động và chạy trên Preview với dữ liệu giả.</li>
+</ol>
+<h2>8. Checklist triển khai Production</h2>
+<ul><li>Tenant ID do backend suy ra từ identity đã xác thực.</li><li>Không có endpoint retrieval nào bỏ qua filter bắt buộc.</li><li>ACL được kiểm tra trước khi đưa context vào model.</li><li>Cache, memory, reranker và job queue có tenant scope.</li><li>Credential quản trị vector DB chỉ nằm ở backend, không cấp cho trình duyệt.</li><li>Kiểm thử truy xuất chéo tenant và quyền bị thu hồi đều đạt.</li><li>Có audit trail, rate limit, kill switch và kế hoạch rollback.</li><li>Preview dùng dữ liệu giả; không lấy dữ liệu thật từ tenant khác để thử.</li></ul>
+<h2>Kết luận</h2>
+<p>RAG đa tenant an toàn không thể dựa vào lời nhắc “đừng tiết lộ dữ liệu”. Ranh giới phải được thực thi trong code: xác thực identity, suy ra tenant ở backend, filter trước top-K, kiểm tra ACL từng tài liệu và tách cache/memory theo phạm vi quyền. Nếu một truy vấn có thể chạy mà không có tenant filter, hãy coi đó là lỗi bảo mật cần khắc phục trước Production.</p>
+<section class="article-author-note" aria-label="Nguồn tham khảo chính thức"><h2>Nguồn tham khảo chính thức</h2><ul>
+<li><a href="https://qdrant.tech/documentation/manage-data/multitenancy/" target="_blank" rel="noopener noreferrer">Qdrant — Configure Multitenancy</a></li>
+<li><a href="https://qdrant.tech/documentation/deploy-and-scale/multitenant-search/" target="_blank" rel="noopener noreferrer">Qdrant — Choose a Multitenancy Design</a></li>
+<li><a href="https://developers.cloudflare.com/vectorize/reference/metadata-filtering/" target="_blank" rel="noopener noreferrer">Cloudflare — Vectorize Metadata Filtering</a></li>
+<li><a href="https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/" target="_blank" rel="noopener noreferrer">Cloudflare — Insert Vectors and Metadata</a></li>
+</ul><p><strong>Tác giả:</strong> DUNG - AI · AI Thực Chiến Blog. Khi trích dẫn hoặc sử dụng lại nội dung, vui lòng ghi rõ nguồn và đặt liên kết về bài viết gốc.</p></section>
+<section class="related-articles" aria-labelledby="related-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu"><h2 id="related-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Đọc tiếp</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan">
+<a href="/articles/bao-ve-du-lieu-trong-ai-agent-toi-thieu-che-du-lieu-va-thoi-han-luu">Bảo vệ dữ liệu trong AI Agent</a><a href="/articles/van-hanh-ngan-hang-ai-tu-cap-nhat-kiem-chung-nguon">Vận hành Ngân hàng AI</a><a href="/articles/mcp-filesystem-server-an-toan">MCP Filesystem Server</a>
+</nav></section></main>
+<footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer><script src="../script.js"></script></body></html>

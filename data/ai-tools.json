@@ -1139,15 +1139,17 @@
         "kubernetes",
         "api"
       ],
-      "description": "Cơ sở dữ liệu vector và công cụ tìm kiếm tương đồng/hybrid search, thường dùng làm tầng truy xuất cho ứng dụng RAG và AI Agent.",
+      "description": "Cơ sở dữ liệu vector và công cụ tìm kiếm tương đồng/hybrid search cho RAG, AI Agent. Hỗ trợ multi-tenancy bằng payload filter, tenant index, user-defined sharding và tiered multitenancy. Có thể cấu hình strict mode require_tenant_filter để từ chối đọc thiếu tenant filter ở phiên bản hỗ trợ. Tenant filter không thay thế authentication/authorization; backend phải suy ra tenant từ user đã xác thực và kiểm tra ACL từng tài liệu.",
       "free_tier_summary": "Qdrant engine tự host theo Apache-2.0 và không mất phí license, nhưng phải tự cung cấp hạ tầng. Qdrant Cloud Free có một node, 0.5 vCPU, 1 GB RAM, 4 GB disk; tài liệu tạo cluster hiện yêu cầu thêm thẻ thanh toán dù nói không bị tính phí. Vì người dùng không có thẻ, không chọn Cloud Free và không nhập thẻ; chỉ cân nhắc self-host trên hạ tầng sẵn có, không thuê máy chủ trả phí. Cluster Cloud không hoạt động có thể bị suspend sau 1 tuần và xóa sau 4 tuần.",
       "official_sources": [
         "https://qdrant.tech/pricing/",
         "https://qdrant.tech/documentation/cloud/create-cluster/",
         "https://qdrant.tech/cloud/",
-        "https://github.com/qdrant/qdrant/blob/master/LICENSE"
+        "https://github.com/qdrant/qdrant/blob/master/LICENSE",
+        "https://qdrant.tech/documentation/manage-data/multitenancy/",
+        "https://qdrant.tech/documentation/deploy-and-scale/multitenant-search/"
       ],
-      "last_verified": "2026-12-30",
+      "last_verified": "2026-12-31",
       "verification_status": "verified",
       "status": "active",
       "tags": [
