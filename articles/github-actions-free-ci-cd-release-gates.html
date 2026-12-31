@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="description" content="Hướng dẫn dùng GitHub Actions cho CI/CD tiết kiệm chi phí: hiểu đúng mức miễn phí, khóa quyền GITHUB_TOKEN, bảo vệ secrets, kiểm thử Preview và chỉ phát hành Production sau các cổng kiểm soát.">
+<meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<title>GitHub Actions miễn phí: thiết kế CI/CD an toàn với cổng kiểm soát Production</title>
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/github-actions-free-ci-cd-release-gates">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml"><link rel="stylesheet" href="../styles.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến | DUNG - AI">
+<meta property="og:title" content="GitHub Actions miễn phí: thiết kế CI/CD an toàn với cổng kiểm soát Production"><meta property="og:description" content="Hướng dẫn dùng GitHub Actions cho CI/CD tiết kiệm chi phí: hiểu đúng mức miễn phí, khóa quyền GITHUB_TOKEN, bảo vệ secrets, kiểm thử Preview và chỉ phát hành Production sau các cổng kiểm soát."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/github-actions-free-ci-cd-release-gates">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="GitHub Actions miễn phí: thiết kế CI/CD an toàn với cổng kiểm soát Production"><meta name="twitter:description" content="Hướng dẫn dùng GitHub Actions cho CI/CD tiết kiệm chi phí: hiểu đúng mức miễn phí, khóa quyền GITHUB_TOKEN, bảo vệ secrets, kiểm thử Preview và chỉ phát hành Production sau các cổng kiểm soát.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"GitHub Actions miễn phí: thiết kế CI/CD an toàn với cổng kiểm soát Production","description":"Hướng dẫn dùng GitHub Actions cho CI/CD tiết kiệm chi phí: hiểu đúng mức miễn phí, khóa quyền GITHUB_TOKEN, bảo vệ secrets, kiểm thử Preview và chỉ phát hành Production sau các cổng kiểm soát.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/github-actions-free-ci-cd-release-gates","mainEntityOfPage":{"@type":"WebPage","@id":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/github-actions-free-ci-cd-release-gates"},"datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script>
+</head><body>
+<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content">
+<div class="section-kicker">GITHUB ACTIONS · CI/CD · RELEASE GOVERNANCE</div>
+<h1 style="font-size:clamp(38px,6vw,64px);letter-spacing:-2px">GitHub Actions miễn phí: thiết kế CI/CD an toàn với cổng kiểm soát Production</h1>
+<figure class="article-diagram" data-article-diagram="github-actions-free-ci-cd-release-gates" role="group" aria-labelledby="article-diagram-title-github-actions-free-ci-cd-release-gates" style="max-width:620px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 600 300" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-github-actions-free-ci-cd-release-gates article-diagram-desc-github-actions-free-ci-cd-release-gates" style="display:block;max-width:100%;height:auto">
+<title id="article-diagram-title-github-actions-free-ci-cd-release-gates">Ba cổng kiểm soát CI/CD an toàn</title>
+<desc id="article-diagram-desc-github-actions-free-ci-cd-release-gates">Ba bước: kiểm tra thay đổi trong Pull Request, triển khai và xác minh Preview, chỉ phát hành Production sau khi đạt điều kiện và có phương án quay lui.</desc>
+<defs><linearGradient id="diagram-accent-github-actions-free-ci-cd-release-gates" x1="0" x2="1"><stop offset="0" stop-color="#55d6b5"/><stop offset="1" stop-color="#8ab4ff"/></linearGradient></defs>
+<text x="300" y="30" text-anchor="middle" fill="#73dfc2" font-size="15" font-weight="700" letter-spacing="2">RELEASE GATES</text>
+<rect x="35" y="48" width="530" height="62" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="79" r="16" fill="url(#diagram-accent-github-actions-free-ci-cd-release-gates)"/><text x="68" y="85" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">1</text><text x="98" y="75" fill="#eef4ff" font-size="16" font-weight="700">Pull Request: kiểm thử đúng phạm vi</text><text x="98" y="94" fill="#aebbd0" font-size="12">lint, test, security và review</text>
+<rect x="35" y="128" width="530" height="62" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="159" r="16" fill="url(#diagram-accent-github-actions-free-ci-cd-release-gates)"/><text x="68" y="165" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">2</text><text x="98" y="155" fill="#eef4ff" font-size="16" font-weight="700">Preview: kiểm tra hành vi thực tế</text><text x="98" y="174" fill="#aebbd0" font-size="12">smoke test, URL, quyền và dữ liệu cô lập</text>
+<rect x="35" y="208" width="530" height="62" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="239" r="16" fill="url(#diagram-accent-github-actions-free-ci-cd-release-gates)"/><text x="68" y="245" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">3</text><text x="98" y="235" fill="#eef4ff" font-size="16" font-weight="700">Production: phê duyệt và quay lui</text><text x="98" y="254" fill="#aebbd0" font-size="12">content-only, quan sát và rollback rõ ràng</text>
+</svg>
+<figcaption style="margin-top:10px;color:var(--muted);font-size:13px;line-height:1.6">CI xanh không tự động đồng nghĩa được phép phát hành. Mỗi môi trường cần quyền riêng, dữ liệu riêng và điều kiện triển khai rõ ràng.</figcaption>
+</figure>
+<p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Khi trích dẫn hoặc sử dụng lại bài viết, vui lòng ghi rõ tác giả <strong>DUNG - AI</strong>, nguồn <strong>AI Thực Chiến Blog</strong> và liên kết về bài viết gốc.</p><p>Bài viết mô tả nguyên tắc triển khai an toàn; hạn mức và tính năng dịch vụ có thể thay đổi, cần đối chiếu trang chính thức trước khi sử dụng.</p></section>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> GitHub Actions, CI/CD, bảo mật và phát hành có kiểm soát · <strong>Thời gian đọc:</strong> 8–10 phút</p>
+<p>CI/CD giúp nhóm phát triển kiểm tra thay đổi và phát hành lặp lại được. Nhưng một workflow có quyền ghi repository, đọc secrets hoặc gọi API Production cũng là một đường thực thi có đặc quyền. Thiết kế đúng không chỉ là làm cho pipeline chạy xanh; cần giới hạn quyền, phân tách Preview và Production, hiểu chi phí và giữ khả năng dừng hoặc quay lui.</p>
+<h2>1. Hiểu đúng phần miễn phí của GitHub Actions</h2>
+<p>GitHub công bố việc dùng standard GitHub-hosted runners trong repository công khai là miễn phí. Với repository riêng tư, mức sử dụng runner và lưu trữ phụ thuộc gói tài khoản; phần vượt mức được tính phí theo điều kiện hiện hành. Runner cấu hình lớn có thể bị tính phí ngay cả khi repository công khai. Vì vậy, không nên viết rằng “GitHub Actions luôn miễn phí” hoặc mặc định mọi cấu hình đều có giá 0 đồng.</p>
+<p>Với dự án công khai, lựa chọn tiết kiệm là runner tiêu chuẩn, job ngắn, chỉ chạy kiểm thử liên quan và hạn chế artifact/cache không cần thiết. Tránh tự chuyển sang larger runners, dịch vụ bên ngoài tính phí hoặc workflow gọi API AI trả phí nếu mục tiêu là 0 đồng. Trước khi thay đổi cấu hình, kiểm tra trang Billing and usage của chính tài khoản.</p>
+<h2>2. Thiết kế pipeline theo ba môi trường</h2>
+<ul>
+<li><strong>Pull Request:</strong> chạy format/lint, unit tests, kiểm tra HTML, schema, bảo mật dependency và review. Không cấp secret Production cho job kiểm tra nội dung từ PR.</li>
+<li><strong>Preview:</strong> chỉ triển khai vào Worker/Pages và D1 riêng. Smoke test URL, OAuth callback, route, quyền truy cập và dữ liệu mẫu. Không trỏ Preview vào database Production.</li>
+<li><strong>Production:</strong> chỉ chạy từ nhánh chính sau khi PR được duyệt, các check bắt buộc đạt, thay đổi đúng phạm vi và có phương án quay lui. Nội dung tĩnh có thể dùng một đường phát hành content-only riêng; không ghép migration D1 hay thay runtime vào cùng lần phát hành nếu không cần.</li>
+</ul>
+<p>Không dùng trạng thái “workflow success” của một job đơn lẻ làm bằng chứng toàn bộ website hoạt động tốt. Phải phân biệt build thành công, deploy thành công, smoke test thành công và kiểm tra sau phát hành.</p>
+<h2>3. Giới hạn quyền GITHUB_TOKEN</h2>
+<p>Mỗi job GitHub Actions nhận một GITHUB_TOKEN ngắn hạn, có phạm vi repository hiện tại. Hãy khai báo quyền tối thiểu bằng khóa <code>permissions</code>; nếu job chỉ đọc mã nguồn, đặt <code>contents: read</code> và không cấp quyền ghi. Chỉ job thực sự cần tạo release, cập nhật nội dung hoặc triển khai mới được cấp quyền bổ sung, ở phạm vi nhỏ nhất có thể.</p>
+<pre><code>permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@FULL_COMMIT_SHA
+      - name: Validate content
+        run: npm run build</code></pre>
+<p><code>FULL_COMMIT_SHA</code> là chỗ giữ chỗ minh họa, không phải giá trị có thể copy chạy ngay. Khi chọn action bên thứ ba, xác minh repository gốc và pin một commit SHA đầy đủ đã được rà soát. Không dùng tag có thể thay đổi cho bước có quyền truy cập secrets hoặc triển khai.</p>
+<h2>4. Bảo vệ secrets và tách Preview khỏi Production</h2>
+<p>Đặt credential trong GitHub Actions Secrets hoặc Environment Secrets; không lưu trong source, file JSON, artifact, log hay biến frontend. Environment Secrets cho phép giới hạn secret theo môi trường, đồng thời có thể kết hợp protection rules và phê duyệt thủ công. Không đưa Production token vào job chạy trên mã nguồn chưa tin cậy.</p>
+<p>GitHub không chuyển repository secrets cho workflow chạy từ pull request của fork theo cơ chế thông thường. Tuy nhiên, các trigger có đặc quyền như <code>pull_request_target</code> cần được xử lý rất thận trọng: không checkout hoặc chạy mã không tin cậy trong job có secret và token quyền cao. Chỉ dùng khi thật sự cần, với ranh giới tin cậy được thiết kế rõ ràng.</p>
+<p>Nếu một bước xác minh Cloudflare trả HTTP 401, kết luận đúng là credential hoặc quyền của bước đó chưa được xác minh. Không nên bỏ qua kiểm tra, đổi sang tài khoản khác hoặc tự sửa secrets để làm pipeline xanh. Hãy giữ deploy bị chặn nếu kiểm tra đó là điều kiện bắt buộc; chủ tài khoản cần rà soát quyền token, account scope và secret mapping trong môi trường thích hợp.</p>
+<h2>5. Cổng kiểm soát phát hành và rollback</h2>
+<ol>
+<li>PR chỉ chứa thay đổi cần thiết; ghi rõ file, phạm vi ảnh hưởng và lý do.</li>
+<li>Kiểm tra bắt buộc đạt trên đúng commit cuối cùng; không lấy kết quả của commit cũ.</li>
+<li>Preview được xác minh bằng URL chính xác, không dùng kết quả local thay cho kiểm thử môi trường.</li>
+<li>Kiểm tra bảo mật không còn lỗi nghiêm trọng chưa xử lý; quyền và secrets đúng môi trường.</li>
+<li>Production deploy dùng workflow có chủ đích, đầu vào xác nhận rõ ràng và không chạy migration ngoài phạm vi.</li>
+<li>Sau phát hành, xác minh trang, asset, sitemap/RSS và dữ liệu liên quan. Nếu lỗi, dừng phát hành tiếp và quay về bản nội dung/worker đã biết là tốt.</li>
+</ol>
+<h2>6. Mẫu quyết định phát hành</h2>
+<pre><code>if (requiredChecks !== "success") blockRelease();
+if (previewSmokeTest !== "success") blockRelease();
+if (criticalSecurityFindings > 0) blockRelease();
+if (!rollbackPlanVerified) blockRelease();
+
+deployProduction({
+  scope: "content-only",
+  changeD1: false,
+  changeRuntime: false
+});
+
+verifyPublicRoutes();
+if (postDeployHealth !== "success") stopFurtherReleases();</code></pre>
+<p>Đây là pseudo-code mô tả chính sách, không phải script tự triển khai. Điều kiện phải được hiện thực hóa trong workflow của repository và kiểm thử trên Preview trước khi dựa vào nó.</p>
+<h2>Kết luận</h2>
+<p>GitHub Actions có thể là nền tảng CI/CD tiết kiệm cho repository công khai nếu dùng runner tiêu chuẩn và không kéo theo dịch vụ trả phí. Nhưng bảo mật và tính đúng đắn quan trọng hơn màu xanh của badge: quyền tối thiểu, secrets theo môi trường, Preview tách biệt, xác minh đúng commit và rollback là các cổng bắt buộc trước Production.</p>
+<section class="article-author-note" aria-label="Nguồn tham khảo chính thức">
+<h2>Nguồn tham khảo chính thức</h2><ul>
+<li><a href="https://docs.github.com/en/actions/concepts/billing-and-usage" target="_blank" rel="noopener noreferrer">GitHub Docs — Billing and usage</a></li>
+<li><a href="https://docs.github.com/en/billing/concepts/product-billing/github-actions" target="_blank" rel="noopener noreferrer">GitHub Docs — GitHub Actions billing and included usage</a></li>
+<li><a href="https://docs.github.com/en/actions/concepts/security/github_token" target="_blank" rel="noopener noreferrer">GitHub Docs — GITHUB_TOKEN</a></li>
+<li><a href="https://docs.github.com/en/actions/reference/security/secure-use" target="_blank" rel="noopener noreferrer">GitHub Docs — Secure use reference</a></li>
+<li><a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax" target="_blank" rel="noopener noreferrer">GitHub Docs — Workflow syntax and permissions</a></li>
+<li><a href="https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target" target="_blank" rel="noopener noreferrer">GitHub Docs — Securely using pull_request_target</a></li>
+</ul><p><strong>Tác giả:</strong> DUNG - AI · AI Thực Chiến Blog. Khi trích dẫn hoặc sử dụng lại nội dung, vui lòng ghi rõ nguồn và đặt liên kết về bài viết gốc.</p></section>
+<section class="related-articles" aria-labelledby="related-title-github-actions-free-ci-cd-release-gates"><h2 id="related-title-github-actions-free-ci-cd-release-gates">Đọc tiếp</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan">
+<a href="/articles/facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">Facebook Webhooks trên Cloudflare Workers</a>
+<a href="/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent">MCP Inspector: kiểm thử MCP Server</a>
+<a href="/articles/tu-dong-dang-facebook-bang-ai-agent">Tự động đăng Facebook bằng AI Agent</a>
+</nav></section>
+</main>
+<footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer>
+</body></html>
