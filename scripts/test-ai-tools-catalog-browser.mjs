@@ -25,7 +25,7 @@ const searchNames = [
 const expectedActiveByTotal = new Map([[61, 60], [36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58], [60, 59]]);
 const expectedActive = expectedActiveByTotal.get(catalog.tools.length);
 
-assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60) or LangGraph stateful-agent expansion (61)`);
+assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60) or LangGraph stateful-agent expansion (61) or Pydantic AI production-agent verification update (61)`);
 assert.equal(activeTools.length, expectedActive, "public AI Bank active count must match the approved catalog baseline; deprecated Flowise stays hidden");
 assert.deepEqual(needsReview.map(t => t.id).sort(), [], "all active catalog records have verified editorial status");
 assert.equal(activeNeedsReview.length, 0, "no active record should remain in the needs-review filter");
@@ -83,6 +83,18 @@ if (catalog.tools.length === 59) {
   assert.equal(tool.pricing_status, "verified_free", "Garak software must remain verified free");
 }
 if (catalog.tools.length === 61) {
+  const pydantic = catalog.tools.find(t => t.id === "pydantic-ai");
+  assert.ok(pydantic, "Pydantic AI must exist in the verified 61-record catalog");
+  assert.equal(pydantic.status, "active", "Pydantic AI must be active");
+  assert.equal(pydantic.verification_status, "verified", "Pydantic AI must be source-verified");
+  assert.equal(pydantic.pricing_model, "free", "Pydantic AI OSS package must remain free");
+  assert.equal(pydantic.pricing_status, "verified_free", "Pydantic AI OSS license must remain verified free");
+  assert.match(pydantic.license, /MIT/i, "Pydantic AI OSS license must be recorded as MIT");
+  assert.ok(pydantic.official_sources.includes("https://pydantic.dev/docs/ai/production/"), "Pydantic AI production documentation must be official");
+  assert.ok(pydantic.official_sources.includes("https://github.com/pydantic/pydantic-ai/blob/main/docs/deferred-tools.md"), "Pydantic AI deferred tools documentation must be official");
+  assert.ok(pydantic.free_tier_summary.includes("không có Pydantic-hosted agent runtime"), "Pydantic AI entry must disclose no hosted agent runtime");
+  assert.ok(pydantic.free_tier_summary.includes("Model-provider APIs"), "Pydantic AI entry must disclose separate model inference costs");
+
   const langgraph = catalog.tools.find(t => t.id === "langgraph");
   assert.ok(langgraph, "LangGraph must exist in the verified 61-record catalog");
   assert.equal(langgraph.status, "active", "LangGraph must be active");
