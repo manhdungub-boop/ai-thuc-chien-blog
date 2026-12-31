@@ -12,7 +12,7 @@ const activeNeedsReview = activeTools.filter(t => t.verification_status === "nee
 const newIds = ["google-adk", "anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak", "temporal", "langgraph"];
 const expandedIds = ["invideo", "heygen", "metricool", "vidiq", "higgsfield"];
 const searchNames = [
-  ["google-adk", "Google ADK"], ["anythingllm", "AnythingLLM"], ["opencode", "OpenCode"], ["comfyui", "ComfyUI"],
+  ["langfuse", "Langfuse"], ["google-adk", "Google ADK"], ["anythingllm", "AnythingLLM"], ["opencode", "OpenCode"], ["comfyui", "ComfyUI"],
   ["qdrant", "Qdrant"], ["whisper-cpp", "whisper.cpp"], ["mlflow", "MLflow"],
   ["pydantic-ai", "Pydantic AI"], ["haystack", "Haystack"], ["elevenlabs", "ElevenLabs"],
   ["embeddinggemma-2", "EmbeddingGemma 2"], ["google-ai-edge-gallery", "Google AI Edge Gallery"],
@@ -81,6 +81,20 @@ if (catalog.tools.length === 59) {
   assert.equal(tool.verification_status, "verified", "garak must be source-verified");
   assert.equal(tool.pricing_model, "free", "Garak software must be recorded as free/open-source");
   assert.equal(tool.pricing_status, "verified_free", "Garak software must remain verified free");
+}
+if (catalog.tools.length === 62) {
+  const langfuse = catalog.tools.find(t => t.id === "langfuse");
+  assert.ok(langfuse, "Langfuse must remain in the 62-record catalog");
+  assert.equal(langfuse.status, "active", "Langfuse must remain active");
+  assert.equal(langfuse.verification_status, "verified", "Langfuse must be source-verified");
+  assert.equal(langfuse.pricing_model, "freemium", "Langfuse Cloud and OSS must be distinguished");
+  assert.match(langfuse.license, /MIT/i, "Langfuse OSS core must be recorded as MIT");
+  assert.ok(langfuse.official_sources.includes("https://langfuse.com/resources/engineering/clarifications"), "Langfuse 2026 licensing clarification must be linked");
+  assert.match(langfuse.free_tier_summary, /50\.000 units\/tháng/i, "Langfuse Cloud Hobby quota must be disclosed in Vietnamese");
+  assert.match(langfuse.free_tier_summary, /Cloud Hobby[^.]*30 ngày data access/i, "30-day data access must be attributed to Cloud Hobby");
+  assert.match(langfuse.free_tier_summary, /không host hoặc chạy agent runtime/i, "Langfuse must not be misrepresented as an agent runtime");
+  assert.match(langfuse.free_tier_summary, /máy chủ/i, "Langfuse summary must preserve Vietnamese infrastructure search terms");
+  assert.match(langfuse.free_tier_summary, /hạ tầng/i, "Langfuse summary must preserve Vietnamese infrastructure search terms");
 }
 if (catalog.tools.length === 62) {
   const adk = catalog.tools.find(t => t.id === "google-adk");

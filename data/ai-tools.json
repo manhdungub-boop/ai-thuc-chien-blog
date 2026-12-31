@@ -412,7 +412,7 @@
       ],
       "pricing_model": "freemium",
       "pricing_status": "verified_free_tier",
-      "license": "MIT for Langfuse OSS; enterprise-only add-ons and cloud service have separate commercial terms",
+      "license": "MIT for Langfuse OSS core (code outside /ee); enterprise-only modules such as SCIM, audit logging, project-level RBAC and retention policies may require a commercial license. Cloud has separate service terms.",
       "platforms": [
         "web",
         "docker",
@@ -422,7 +422,7 @@
         "api"
       ],
       "description": "Nền tảng observability và evaluation cho ứng dụng LLM/AI agent: tracing workflow và tool calls, session, token/cost tracking, prompt management, datasets, experiments, dashboards và alerts. Không phải runtime để chạy agent.",
-      "free_tier_summary": "Langfuse OSS self-host có license MIT cho các tính năng core (tracing, evaluation, prompt management, datasets, experiments, dashboards và alerts v4+), không giới hạn usage theo trang self-hosted pricing. Hạ tầng tự vận hành vẫn cần Web + Worker, PostgreSQL, Redis/Valkey, ClickHouse và object/blob storage; máy chủ, backup, lưu trữ và vận hành có thể phát sinh chi phí. Docker Compose phù hợp local/VM đơn để thử nghiệm, không có HA/scaling/backup như production. Langfuse Cloud Hobby được tài liệu chính thức mô tả gồm 50.000 units/tháng, 30 ngày data access và 2 users; mỗi trace, observation, score và facet result có thể tính unit. Không coi free plan là SLA hoặc cam kết phù hợp mọi tải 24/7. Enterprise add-ons như audit logs, data retention policies, project-level RBAC/SCIM cần license thương mại. Langfuse quan sát/evaluate agent nhưng không host hoặc chạy agent.",
+      "free_tier_summary": "Langfuse OSS tự host theo giấy phép MIT cho các tính năng lõi như observability, tracing, evaluation, quản lý prompt, datasets và experiments; không thu phí sử dụng phần mềm. Tuy nhiên, tự host vẫn cần máy chủ/compute, PostgreSQL, ClickHouse, Redis/Valkey, blob/object storage, mạng, backup, giám sát và nhân lực vận hành nên có thể phát sinh chi phí hạ tầng. Docker Compose phù hợp thử nghiệm local hoặc VM đơn, không mặc định có HA, scaling hay backup sẵn sàng cho production. Gói Langfuse Cloud Hobby được trang giá mô tả gồm 50.000 units/tháng, 2 users và 30 ngày data access. Mỗi trace, observation, score và facet result có thể được tính là billable unit. Các module quản trị Enterprise như SCIM, audit logs, project-level RBAC và retention policies có thể cần license thương mại. Langfuse quan sát và đánh giá AI Agent, không host hoặc chạy agent runtime.",
       "official_sources": [
         "https://langfuse.com/handbook/chapters/open-source",
         "https://langfuse.com/pricing-self-host",
@@ -430,14 +430,21 @@
         "https://langfuse.com/resources/engineering/clarifications",
         "https://github.com/langfuse/langfuse"
       ],
-      "last_verified": "2026-12-30",
+      "last_verified": "2026-12-31",
       "verification_status": "verified",
       "status": "active",
       "tags": [
         "llm-observability",
         "tracing",
         "evaluation",
-        "prompt-management"
+        "prompt-management",
+        "datasets",
+        "experiments",
+        "human-annotation",
+        "cost-tracking",
+        "opentelemetry",
+        "mit",
+        "self-hosted"
       ]
     },
     {
