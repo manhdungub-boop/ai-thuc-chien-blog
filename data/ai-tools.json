@@ -453,7 +453,7 @@
       ],
       "pricing_model": "self_hosted_free_and_cloud_paid",
       "pricing_status": "self_hosted_free",
-      "license": "MIT for the open-source LiteLLM SDK and gateway; content under the enterprise/ directory has a separate BerriAI Enterprise license",
+      "license": "MIT for open-source SDK/gateway content outside litellm/enterprise; enterprise/ content is governed by a separate BerriAI Enterprise license",
       "platforms": [
         "python",
         "docker",
@@ -463,14 +463,17 @@
         "cloud"
       ],
       "description": "SDK và AI gateway cung cấp giao diện API thống nhất cho nhiều nhà cung cấp mô hình, quản lý key, ngân sách, rate limit, routing, fallback và theo dõi chi phí.",
-      "free_tier_summary": "LiteLLM SDK/gateway mã nguồn mở có license MIT đối với nội dung ngoài thư mục `litellm/enterprise/`; nội dung trong thư mục Enterprise áp dụng license riêng. Tự host không thu phí license phần MIT, nhưng cần tự vận hành hạ tầng và tuân thủ license từng thành phần. Chi phí inference, tokens, web search và các dịch vụ model providers được tính riêng; LiteLLM không biến API trả phí thành miễn phí.",
+      "free_tier_summary": "LiteLLM SDK và gateway tự host miễn phí license cho phần mã MIT nằm ngoài thư mục `litellm/enterprise/`; nội dung trong thư mục Enterprise có license riêng. Gateway cung cấp một API tương thích OpenAI cho nhiều provider, virtual keys, spend tracking, budgets, RPM/TPM rate limits, routing/fallback và guardrails. Quản lý virtual keys/spend budget cần PostgreSQL/database; rate limits là giới hạn tốc độ, không thay thế budget USD. Tự host vẫn tốn hạ tầng, PostgreSQL/Redis, lưu trữ, backup và vận hành. Inference/model/provider APIs tính phí riêng; LiteLLM không cấp token miễn phí. Enterprise add-ons như SSO/RBAC nâng cao, audit logs, SCIM và hỗ trợ thương mại có điều kiện license riêng. Bảo mật production cần private network, master/salt keys trong secret manager, tắt credential login/docs công khai khi phù hợp, pin image và kiểm thử budget enforcement/fallback.",
       "official_sources": [
-        "https://github.com/BerriAI/litellm",
-        "https://github.com/BerriAI/litellm/blob/main/LICENSE",
-        "https://github.com/BerriAI/litellm/blob/main/enterprise/LICENSE.md",
-        "https://docs.litellm.ai/"
+        "https://docs.litellm.ai/docs/simple_proxy",
+        "https://docs.litellm.ai/docs/proxy/virtual_keys",
+        "https://docs.litellm.ai/docs/proxy/users/",
+        "https://docs.litellm.ai/docs/proxy/rate_limits",
+        "https://docs.litellm.ai/docs/proxy/prod",
+        "https://docs.litellm.ai/docs/proxy/security/overview",
+        "https://github.com/BerriAI/litellm/blob/main/LICENSE"
       ],
-      "last_verified": "2026-12-30",
+      "last_verified": "2026-12-31",
       "verification_status": "verified",
       "status": "active",
       "tags": [
