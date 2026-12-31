@@ -2365,6 +2365,57 @@
         "self-hosted",
         "mit"
       ]
+    },
+    {
+      "id": "google-adk",
+      "name": "Google Agent Development Kit (ADK)",
+      "vendor": "Google",
+      "website": "https://google.github.io/adk-docs/",
+      "categories": [
+        "agents",
+        "developer",
+        "automation",
+        "workflow",
+        "evaluation"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Apache License 2.0 for the Google ADK Python source repository; model-provider APIs, Google Cloud services (Cloud Run / Agent Runtime), storage, network and observability may incur separate charges.",
+      "platforms": [
+        "python",
+        "javascript",
+        "typescript",
+        "java",
+        "go",
+        "self_hosted",
+        "google_cloud"
+      ],
+      "description": "Framework code-first mã nguồn mở để xây dựng, điều phối, đánh giá và triển khai AI Agent; hỗ trợ tools, multi-agent workflows, sessions/state, human-in-the-loop và nhiều lựa chọn triển khai.",
+      "free_tier_summary": "ADK framework là mã nguồn mở Apache 2.0, có thể phát triển và tự host không mất phí license. Không bao gồm model inference miễn phí, compute, database, lưu trữ, egress, logging hoặc dịch vụ Google Cloud; model API và hạ tầng được tính phí theo nhà cung cấp và cấu hình. Cần Python 3.11+ cho gói google-adk theo README hiện tại; kiểm tra phiên bản, tính năng và quota trước khi triển khai.",
+      "official_sources": [
+        "https://google.github.io/adk-docs/",
+        "https://github.com/google/adk-python",
+        "https://github.com/google/adk-python/blob/main/LICENSE",
+        "https://google.github.io/adk-docs/evaluate/",
+        "https://google.github.io/adk-docs/deploy/",
+        "https://google.github.io/adk-docs/sessions/"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "google",
+        "agent-development-kit",
+        "multi-agent",
+        "workflow",
+        "tools",
+        "sessions",
+        "evaluation",
+        "trajectory-testing",
+        "human-in-the-loop",
+        "apache-2.0",
+        "production"
+      ]
     }
   ]
 }
