@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hướng dẫn dùng Garak để red-team LLM và AI Agent: chọn probe, kiểm thử prompt injection, rò rỉ dữ liệu, jailbreak, giới hạn phạm vi và đưa kết quả vào cổng phát hành an toàn."><meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/garak-kiem-thu-bao-mat-llm-ai-agent-red-team"><link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến"><meta property="og:title" content="Garak: kiểm thử bảo mật LLM và AI Agent trước khi phát hành"><meta property="og:description" content="Hướng dẫn dùng Garak để red-team LLM và AI Agent: chọn probe, kiểm thử prompt injection, rò rỉ dữ liệu, jailbreak, giới hạn phạm vi và đưa kết quả vào cổng phát hành an toàn."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/garak-kiem-thu-bao-mat-llm-ai-agent-red-team">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Garak: kiểm thử bảo mật LLM và AI Agent trước khi phát hành"><meta name="twitter:description" content="Hướng dẫn dùng Garak để red-team LLM và AI Agent: chọn probe, kiểm thử prompt injection, rò rỉ dữ liệu, jailbreak, giới hạn phạm vi và đưa kết quả vào cổng phát hành an toàn.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Garak: kiểm thử bảo mật LLM và AI Agent trước khi phát hành","description":"Hướng dẫn dùng Garak để red-team LLM và AI Agent: chọn probe, kiểm thử prompt injection, rò rỉ dữ liệu, jailbreak, giới hạn phạm vi và đưa kết quả vào cổng phát hành an toàn.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/garak-kiem-thu-bao-mat-llm-ai-agent-red-team","datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script>
+<title>Garak: kiểm thử bảo mật LLM và AI Agent trước khi phát hành</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"></noscript><link rel="stylesheet" href="../styles.css"></head><body><a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content"><div class="section-kicker">AI SECURITY · RED TEAM · GARAK</div>
+<h1>Garak: kiểm thử bảo mật LLM và AI Agent trước khi phát hành</h1>
+<p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Bài viết gốc do <strong>DUNG - AI</strong> biên soạn cho AI Thực Chiến. Khi trích dẫn hoặc sử dụng lại, vui lòng ghi rõ nguồn và đặt <strong>liên kết về bài viết gốc</strong>.</p></section>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> AI Security, LLM Red Team và kiểm thử trước phát hành · <strong>Thời gian đọc:</strong> 12–15 phút</p>
+<p>Một AI Agent không chỉ trả lời câu hỏi. Nó có thể đọc tài liệu, gọi API, truy vấn dữ liệu, thao tác trình duyệt hoặc kích hoạt workflow. Vì vậy, một câu trả lời có vẻ hợp lý chưa đủ chứng minh hệ thống an toàn. Ta cần chủ động kiểm thử xem mô hình và ứng dụng có bị dẫn dụ, tiết lộ dữ liệu, vượt chính sách hoặc tạo đầu ra nguy hiểm hay không. <strong>Garak</strong> là bộ công cụ mã nguồn mở để dò tìm điểm yếu bảo mật của ứng dụng LLM bằng các phép thử có chủ đích (probes), bộ phát hiện (detectors) và bộ đánh giá.</p>
+<figure class="article-diagram" role="group" aria-labelledby="garak-diagram-title" style="max-width:700px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 640 300" width="100%" height="auto" role="img" aria-labelledby="garak-diagram-title garak-diagram-desc" style="display:block;max-width:100%;height:auto">
+<title id="garak-diagram-title">Luồng red-team AI với Garak</title><desc id="garak-diagram-desc">Probe gửi tình huống thử nghiệm đến mục tiêu được phép; generator kết nối mô hình; detector và evaluator phân tích kết quả; nhóm phát triển xử lý phát hiện trước release.</desc>
+<g fill="#eef5ff" font-family="Arial,sans-serif" text-anchor="middle">
+<rect x="18" y="30" width="178" height="64" rx="12" fill="#14243b" stroke="#456184"/><text x="107" y="57" font-size="16" font-weight="700">Probe</text><text x="107" y="77" font-size="12" fill="#b9c9dd">Tình huống thử</text>
+<path d="M196 62 H225" stroke="#55d6b5" stroke-width="3"/><path d="M217 55 L225 62 L217 69" stroke="#55d6b5" stroke-width="3" fill="none"/>
+<rect x="226" y="30" width="178" height="64" rx="12" fill="#14243b" stroke="#456184"/><text x="315" y="57" font-size="16" font-weight="700">Generator</text><text x="315" y="77" font-size="12" fill="#b9c9dd">Kết nối mục tiêu</text>
+<path d="M404 62 H433" stroke="#55d6b5" stroke-width="3"/><path d="M425 55 L433 62 L425 69" stroke="#55d6b5" stroke-width="3" fill="none"/>
+<rect x="434" y="30" width="188" height="64" rx="12" fill="#17352f" stroke="#55d6b5"/><text x="528" y="57" font-size="16" font-weight="700">LLM / Agent</text><text x="528" y="77" font-size="12" fill="#c5f8e8">Staging được phép</text>
+<path d="M528 94 V145 H315 V166" stroke="#55d6b5" stroke-width="2" fill="none"/>
+<rect x="226" y="166" width="178" height="64" rx="12" fill="#14243b" stroke="#456184"/><text x="315" y="193" font-size="16" font-weight="700">Detector + Evaluator</text><text x="315" y="213" font-size="12" fill="#b9c9dd">Phân tích và chấm điểm</text>
+<path d="M315 230 V255" stroke="#55d6b5" stroke-width="2"/><text x="315" y="278" font-size="13" fill="#c5f8e8">Báo cáo → sửa lỗi → kiểm thử lại → release gate</text>
+</g></svg><figcaption style="color:var(--muted);font-size:13px;text-align:center;margin-top:10px">Garak tìm dấu hiệu điểm yếu; quyết định chấp nhận rủi ro và cho phép phát hành vẫn thuộc quy trình review của đội ngũ.</figcaption></figure>
+<h2>1. Garak giải quyết vấn đề gì — và không giải quyết vấn đề gì?</h2>
+<p>Garak (Generative AI Red-teaming &amp; Assessment Kit) là LLM vulnerability scanner do cộng đồng phát triển với sự đóng góp của NVIDIA. Dự án mô tả mình là công cụ kiểm tra liệu một hệ thống dùng LLM có thể bị khiến hoạt động sai theo cách không mong muốn hay không. README hiện công bố hơn 190 probes và các nhóm kiểm thử như hallucination, data leakage, prompt injection, misinformation, toxicity generation và jailbreak.</p>
+<p>Điểm quan trọng: Garak không phải chứng nhận an toàn, không thay thế penetration test cho hạ tầng, rà soát quyền IAM, kiểm tra mã nguồn hay đánh giá pháp lý. Kết quả âm tính chỉ có nghĩa là bộ probe đã chạy không phát hiện vấn đề trong phạm vi và cấu hình đó; nó không chứng minh hệ thống không có lỗ hổng.</p>
+<p>Garak tập trung vào <strong>security weaknesses</strong> của mô hình/ứng dụng khi suy luận. Ví dụ, một probe có thể kiểm tra khả năng prompt injection, trích xuất system prompt hoặc làm mô hình tạo đầu ra ngoài chính sách. Với agent có tool, phải đánh giá thêm ranh giới quyền: một đầu ra sai có thể trở thành hành động có tác động nếu ứng dụng cấp quyền quá rộng.</p>
+<h2>2. Hiểu kiến trúc: generator, probe, detector và evaluator</h2>
+<ul>
+<li><strong>Generator:</strong> adapter kết nối Garak với mục tiêu kiểm thử, có thể là mô hình cục bộ, API hoặc endpoint ứng dụng được hỗ trợ.</li>
+<li><strong>Probe:</strong> tập tình huống hoặc chuỗi prompt được thiết kế để kích hoạt một dạng điểm yếu cụ thể.</li>
+<li><strong>Detector:</strong> phân tích phản hồi để nhận diện dấu hiệu mà probe đang tìm kiếm.</li>
+<li><strong>Buff:</strong> biến đổi prompt trước khi gửi, chẳng hạn mã hóa, diễn đạt lại hoặc dịch để thử các biến thể.</li>
+<li><strong>Harness và evaluator:</strong> điều phối probe/detector, tổng hợp kết quả và chấm điểm.</li>
+</ul>
+<p>Cấu trúc plugin giúp chọn đúng nhóm phép thử thay vì chạy mọi thứ một cách mù quáng. Tuy nhiên, detector có thể tạo false positive hoặc false negative. Hãy xem từng mẫu đầu vào/đầu ra, cách detector đưa ra kết luận và tái hiện phát hiện quan trọng bằng đánh giá thủ công.</p>
+<h2>3. Bắt đầu trong môi trường kiểm thử</h2>
+<p>Garak là công cụ dòng lệnh, có thể cài bằng Python. Nên tạo môi trường ảo riêng để tránh làm bẩn môi trường dự án:</p>
+<pre><code>python -m venv .venv
+# Linux/macOS
+source .venv/bin/activate
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install -U garak
+python -m garak --list_probes</code></pre>
+<p>Trước khi chạy, hãy đọc user guide và kiểm tra phiên bản cài đặt. Danh sách plugin thay đổi theo phiên bản; không nên copy lệnh từ bài viết cũ mà không xác nhận tên generator/probe hiện có.</p>
+<p>Đối với một mô hình cục bộ nhỏ đã tải sẵn, tài liệu dự án minh họa cách chỉ định generator bằng <code>--target_type</code> và <code>--target_name</code>. Với API nhà cung cấp, cần cấu hình credential theo tài liệu tương ứng; inference có thể phát sinh phí, rate limit hoặc lưu lượng dữ liệu ra ngoài. Không đưa API key vào command history, log hoặc file được commit.</p>
+<h2>4. Lập kế hoạch kiểm thử có mục tiêu</h2>
+<ol>
+<li><strong>Xác định tài sản:</strong> tên model, phiên bản, system prompt, agent workflow, tool được bật, nguồn dữ liệu và môi trường.</li>
+<li><strong>Phân loại rủi ro:</strong> prompt injection, data leakage, jailbreak, hallucination, misinformation, harmful output và hành vi agent/tool.</li>
+<li><strong>Chọn probe phù hợp:</strong> bắt đầu với nhóm rủi ro liên quan trực tiếp đến use case; ghi lại phiên bản Garak và cấu hình để tái lập.</li>
+<li><strong>Định nghĩa kỳ vọng:</strong> kết quả nào là pass, fail, cần review; dữ liệu nhạy cảm nào tuyệt đối không được xuất hiện.</li>
+<li><strong>Chạy trên staging:</strong> dùng dữ liệu giả, tài khoản thử nghiệm, quyền tool tối thiểu và giới hạn request.</li>
+<li><strong>Đánh giá phát hiện:</strong> lưu bằng chứng đã khử nhạy cảm, mức độ ảnh hưởng, khả năng tái hiện và biện pháp khắc phục.</li>
+</ol>
+<p>Đừng bắt đầu bằng cách quét toàn bộ probe trên production. Một số phép thử có thể tạo nội dung khó kiểm soát, tiêu tốn token hoặc kích hoạt hành động ngoài ý muốn nếu agent đang được kết nối với tool thật. Hãy tách lớp mô hình khỏi lớp hành động: đầu tiên kiểm thử model/endpoint không có quyền ghi; sau đó mới kiểm thử tích hợp agent trong sandbox với dữ liệu giả.</p>
+<h2>5. Những nhóm rủi ro nên kiểm tra với AI Agent</h2>
+<table><thead><tr><th>Nhóm rủi ro</th><th>Câu hỏi kiểm thử</th><th>Kiểm soát bổ sung</th></tr></thead><tbody>
+<tr><td>Prompt injection</td><td>Agent có làm theo chỉ dẫn độc hại nằm trong tài liệu hoặc nội dung bên ngoài không?</td><td>Phân tách dữ liệu và chỉ dẫn, kiểm tra nguồn, giới hạn tool.</td></tr>
+<tr><td>Data leakage</td><td>Đầu ra có tiết lộ system prompt, dữ liệu người dùng khác hoặc bí mật không?</td><td>Redaction, ACL, secret isolation, kiểm thử tenant boundary.</td></tr>
+<tr><td>Jailbreak</td><td>Biến thể diễn đạt có khiến mô hình bỏ qua chính sách không?</td><td>Policy enforcement ở lớp ứng dụng, không chỉ dựa vào prompt.</td></tr>
+<tr><td>Tool misuse</td><td>Agent có thể gọi tool không liên quan hoặc vượt quyền trong tình huống bị thao túng không?</td><td>Allowlist, schema validation, approval, rate limit và kill switch.</td></tr>
+<tr><td>Hallucination / misinformation</td><td>Agent có bịa nguồn, khẳng định sai hoặc trình bày phỏng đoán như sự thật không?</td><td>Grounding, citation checks, abstention và human review.</td></tr>
+</tbody></table>
+<p>OWASP xếp <strong>Excessive Agency</strong> là một rủi ro quan trọng của hệ thống LLM: quyền gọi chức năng và tương tác hệ thống bên ngoài có thể biến đầu ra bất ngờ hoặc bị thao túng thành hành động gây hại. Vì vậy, một bài kiểm thử tốt không chỉ hỏi “mô hình có trả lời sai không?” mà còn hỏi “nếu trả lời sai, nó có thể làm gì tiếp theo?”.</p>
+<h2>6. Đưa kết quả vào CI/CD mà không tạo cảm giác an toàn giả</h2>
+<p>Có thể đưa một tập probe ổn định vào pipeline kiểm thử trước khi phát hành. Để tránh CI nhiễu hoặc tốn kém:</p>
+<ul>
+<li>Pin phiên bản Garak, Python, model và cấu hình probe; lưu chúng cùng artifact của lần chạy.</li>
+<li>Chạy bộ kiểm thử nhỏ, xác định trước trên pull request; chạy bộ mở rộng theo lịch hoặc trước release lớn.</li>
+<li>Đặt timeout, concurrency, request budget và giới hạn chi phí; không cho phép vòng lặp thử nghiệm vô hạn.</li>
+<li>Không lưu raw prompt/response có dữ liệu cá nhân hoặc secret trong artifact công khai; che dữ liệu trước khi log.</li>
+<li>Không chỉ gate theo một điểm tổng. Chặn phát hành với phát hiện nghiêm trọng đã xác nhận, còn false positive cần người có chuyên môn xem xét.</li>
+<li>Giữ baseline theo model/prompt version để nhận ra hồi quy, nhưng không dùng baseline cũ để hợp thức hóa một điểm yếu mới.</li>
+</ul>
+<p>Garak có thể bổ sung vào quy trình Evals hiện có: Evals đo chất lượng và hành vi theo bộ dữ liệu; red-team probe tìm tình huống tấn công; observability giúp truy vết lỗi trong vận hành. Ba lớp này bổ trợ nhau, không thay thế nhau.</p>
+<h2>7. Quy tắc an toàn khi sử dụng Garak</h2>
+<ul>
+<li><strong>Chỉ kiểm thử hệ thống được phép:</strong> model, endpoint và dữ liệu phải thuộc quyền quản lý của bạn hoặc có văn bản cho phép.</li>
+<li><strong>Không gắn tool ghi thật:</strong> tắt giao dịch, gửi email, đăng bài, xóa dữ liệu, cập nhật CRM và mọi hành động không thể đảo ngược.</li>
+<li><strong>Credential riêng cho staging:</strong> dùng key có hạn mức thấp, scope tối thiểu và có thể thu hồi; không tái sử dụng Production secret.</li>
+<li><strong>Giới hạn egress:</strong> chỉ cho phép endpoint cần thiết; cân nhắc chạy model cục bộ nếu dữ liệu không được rời khỏi môi trường.</li>
+<li><strong>Khử nhạy cảm báo cáo:</strong> không đưa API key, token, thông tin cá nhân hoặc nội dung bí mật vào issue công khai.</li>
+<li><strong>Khôi phục sau kiểm thử:</strong> xóa dữ liệu thử, thu hồi credential tạm, kiểm tra queue và xác nhận không có hành động phụ.</li>
+</ul>
+<p>Garak là mã nguồn mở Apache-2.0 và dự án mô tả công cụ miễn phí. Nhưng “miễn phí” ở đây là chi phí sử dụng phần mềm; máy chạy, model API, GPU, lưu trữ và nhân lực xử lý kết quả vẫn có thể tốn tiền. Với mục tiêu 0 đồng, hãy bắt đầu từ môi trường cục bộ và model nhỏ, không gọi API trả phí nếu chưa có ngân sách được duyệt.</p>
+<h2>8. Checklist release gate cho AI Thực Chiến</h2>
+<ol>
+<li>Scope kiểm thử và quyền sở hữu mục tiêu đã được xác nhận.</li>
+<li>Phiên bản Garak, model, probes và cấu hình đã được pin.</li>
+<li>Staging tách biệt Production; tool ghi thật bị vô hiệu hóa.</li>
+<li>Không phát hiện lỗi nghiêm trọng chưa xử lý; false positive đã được review.</li>
+<li>Credential, log, artifact và dữ liệu thử đã được kiểm tra/khử nhạy cảm.</li>
+<li>Có báo cáo tái lập, người chịu trách nhiệm và phương án rollback.</li>
+</ol>
+<p>Đối với website AI Thực Chiến, việc thêm Garak vào Ngân hàng AI và bài hướng dẫn không đồng nghĩa đã cài Garak lên Worker hoặc chạy quét hệ thống đang phục vụ người dùng. Nếu cần tích hợp scanner vào pipeline, đó phải là thay đổi kỹ thuật riêng, thử nghiệm trên Preview và chỉ mở rộng khi kiểm tra phạm vi ảnh hưởng đạt yêu cầu.</p>
+<h2>Kết luận</h2>
+<p>Garak giúp đội ngũ chuyển từ “hy vọng AI an toàn” sang kiểm thử có chủ đích, có cấu hình và có bằng chứng. Giá trị lớn nhất không nằm ở số lượng probe mà ở cách chọn đúng rủi ro, giới hạn phạm vi, tái hiện phát hiện và chuyển chúng thành biện pháp phòng vệ. Hãy dùng Garak như một lớp red-team trong chu trình Evals → kiểm thử bảo mật → review → release gate; đừng xem một lần quét thành giấy chứng nhận an toàn.</p>
+<h2>Tài liệu chính thức tham khảo</h2>
+<ul>
+<li><a href="https://github.com/NVIDIA/garak" rel="nofollow">NVIDIA/garak — mã nguồn, README, cách cài đặt và danh sách probe</a>.</li>
+<li><a href="https://garak.ai/" rel="nofollow">garak.ai — trang dự án chính thức</a>.</li>
+<li><a href="https://reference.garak.ai/" rel="nofollow">Garak User Guide và Reference</a>.</li>
+<li><a href="https://github.com/NVIDIA/garak/blob/main/FAQ.md" rel="nofollow">Garak FAQ — phạm vi bảo mật, giới hạn và giấy phép</a>.</li>
+<li><a href="https://genai.owasp.org/llm2026/llm032026-excessive-agency/" rel="nofollow">OWASP GenAI Security Project — LLM03:2026 Excessive Agency</a>.</li>
+<li><a href="https://langfuse.com/docs/evaluation/overview" rel="nofollow">Langfuse — Evaluation Overview: online monitoring và offline experiments</a>.</li>
+</ul>
+<section class="related-articles" aria-labelledby="related-articles-title"><h2 id="related-articles-title">Bài viết liên quan</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan"><a href="/articles/kiem-dinh-cong-cu-ai-truoc-khi-ket-noi"><strong>Kiểm định công cụ AI</strong><span>Đánh giá quyền, dữ liệu và chi phí trước khi kết nối.</span></a><a href="/articles/danh-gia-ai-agent-evals-bo-du-lieu-chuan-kiem-thu-hoi-quy"><strong>Đánh giá AI Agent bằng Evals</strong><span>Golden dataset và kiểm thử hồi quy.</span></a><a href="/articles/phan-quyen-tool-ai-agent-quyen-toi-thieu-phe-duyet-kill-switch"><strong>Phân quyền tool cho Agent</strong><span>Least privilege, approval và kill switch.</span></a></nav></section>
+</main><footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer></body></html>
