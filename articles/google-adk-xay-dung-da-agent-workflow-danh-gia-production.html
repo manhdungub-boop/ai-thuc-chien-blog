@@ -23,7 +23,7 @@ adk create support_agent</code></pre>
 <p>Trên Windows PowerShell, kích hoạt môi trường bằng <code>.venv\Scripts\Activate.ps1</code>. Lệnh <code>adk create</code> tạo bộ khung dự án; đọc kỹ tệp cấu hình và <code>.gitignore</code> trước khi thêm khóa API. Không commit tệp <code>.env</code> hoặc thông tin xác thực.</p>
 <h2>3. Một agent có tool với ranh giới quyền rõ ràng</h2>
 <p>Ví dụ dưới đây minh họa agent hỗ trợ tra cứu chính sách nội bộ. Tool chỉ đọc dữ liệu đã được phép; không có quyền gửi email, hoàn tiền hoặc thay đổi hồ sơ. Đây là cách bắt đầu an toàn hơn trước khi cấp quyền ghi.</p>
-<pre><code>from google.adk.agents import Agent
+<pre><code>from google.adk import Agent
 
 def lookup_policy(topic: str) -&gt; dict:
     """Tra cứu chính sách đã được công bố."""
