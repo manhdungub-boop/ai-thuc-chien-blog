@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hướng dẫn Google Agent Development Kit (ADK) bằng Python: tạo agent, kết nối tools, phối hợp multi-agent workflow, quản lý session, đánh giá trajectory, kiểm soát chi phí và triển khai an toàn."><meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/google-adk-xay-dung-da-agent-workflow-danh-gia-production"><link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến"><meta property="og:title" content="Google ADK: xây dựng multi-agent workflow, đánh giá và triển khai Production"><meta property="og:description" content="Hướng dẫn Google Agent Development Kit (ADK) bằng Python: tạo agent, kết nối tools, phối hợp multi-agent workflow, quản lý session, đánh giá trajectory, kiểm soát chi phí và triển khai an toàn."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/google-adk-xay-dung-da-agent-workflow-danh-gia-production"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Google ADK: xây dựng multi-agent workflow, đánh giá và triển khai Production"><meta name="twitter:description" content="Hướng dẫn Google Agent Development Kit (ADK) bằng Python: tạo agent, kết nối tools, phối hợp multi-agent workflow, quản lý session, đánh giá trajectory, kiểm soát chi phí và triển khai an toàn.">
+<title>Google ADK: xây dựng multi-agent workflow, đánh giá và triển khai Production | AI Thực Chiến</title><link rel="stylesheet" href="../styles.css"><style>@media(max-width:640px){.site-header .header-cta{display:inline-flex;align-items:center;font-size:11px;padding:8px 10px;white-space:nowrap}}</style></head>
+<body><a class="skip-link" href="#main-content">Bỏ qua nội dung</a><header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content"><div class="section-kicker">GOOGLE ADK · MULTI-AGENT · EVALUATION · PRODUCTION</div>
+<h1>Google ADK: xây dựng multi-agent workflow, đánh giá và triển khai Production</h1><p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI · <strong>Chủ đề:</strong> AI Agent, Python, tự động hóa · <strong>Bài số:</strong> 113</p>
+<p class="lead">Google Agent Development Kit (ADK) là framework code-first để xây dựng, phối hợp, đánh giá và triển khai AI Agent. Điểm đáng chú ý không chỉ là tạo một chatbot biết gọi công cụ, mà là tổ chức nhiều agent thành workflow có cấu trúc, trạng thái, kiểm thử và ranh giới vận hành rõ ràng.</p>
+<div class="article-callout"><strong>Nguyên tắc thực chiến:</strong> ADK là framework xây dựng agent, không phải gói miễn phí cho toàn bộ mô hình và hạ tầng. Mã nguồn ADK Python dùng Apache 2.0; model inference, Cloud Run, Agent Runtime, lưu trữ, logging và mạng có thể phát sinh chi phí riêng.</div>
+<h2>1. ADK giải quyết bài toán gì?</h2>
+<p>Khi quy trình vượt quá một lượt hỏi–đáp, ứng dụng cần tách vai trò, định nghĩa tool, quản lý session, truyền trạng thái và kiểm thử đường đi của agent. ADK cung cấp các khối xây dựng để đưa logic đó vào mã nguồn có thể version-control, review và chạy kiểm thử.</p>
+<ul><li><strong>Agent:</strong> định nghĩa tên, chỉ dẫn, model và tập công cụ được phép sử dụng.</li><li><strong>Runner:</strong> điều phối vòng thực thi và kết nối agent với session/state.</li><li><strong>Session:</strong> giữ lịch sử và trạng thái của một cuộc tương tác.</li><li><strong>Tool:</strong> hàm hoặc tích hợp mà agent được phép gọi.</li><li><strong>Workflow:</strong> tổ chức các bước, nhánh, vòng lặp và phối hợp agent theo cấu trúc xác định.</li></ul>
+<p>ADK tối ưu cho hệ sinh thái Gemini nhưng được thiết kế theo hướng model-agnostic và deployment-agnostic. Điều đó không có nghĩa mọi model hoặc backend đều tương thích giống nhau: cần kiểm tra adapter, tính năng và điều khoản của nhà cung cấp trước khi chọn.</p>
+<h2>2. Cài đặt và tạo agent đầu tiên</h2>
+<p>README chính thức hiện hướng dẫn cài gói ổn định bằng pip và yêu cầu Python 3.11 trở lên. Nên dùng virtual environment và khóa phiên bản phụ thuộc trong môi trường dự án.</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install google-adk
+adk create support_agent</code></pre>
+<p>Trên Windows PowerShell, kích hoạt môi trường bằng <code>.venv\Scripts\Activate.ps1</code>. Lệnh <code>adk create</code> tạo bộ khung dự án; đọc kỹ tệp cấu hình và <code>.gitignore</code> trước khi thêm khóa API. Không commit tệp <code>.env</code> hoặc thông tin xác thực.</p>
+<h2>3. Một agent có tool với ranh giới quyền rõ ràng</h2>
+<p>Ví dụ dưới đây minh họa agent hỗ trợ tra cứu chính sách nội bộ. Tool chỉ đọc dữ liệu đã được phép; không có quyền gửi email, hoàn tiền hoặc thay đổi hồ sơ. Đây là cách bắt đầu an toàn hơn trước khi cấp quyền ghi.</p>
+<pre><code>from google.adk.agents import Agent
+
+def lookup_policy(topic: str) -&gt; dict:
+    """Tra cứu chính sách đã được công bố."""
+    approved = {
+        "refund_window": "Yêu cầu hoàn tiền được xem xét theo điều khoản áp dụng."
+    }
+    return {"result": approved.get(topic, "Không tìm thấy mục phù hợp.")}
+
+root_agent = Agent(
+    name="policy_assistant",
+    model="gemini-2.5-flash",
+    instruction=(
+        "Trả lời dựa trên kết quả từ lookup_policy. "
+        "Nếu không có dữ liệu, hãy nói rõ là chưa tìm thấy."
+    ),
+    tools=[lookup_policy],
+)</code></pre>
+<p>Tên model trong ví dụ chỉ là giá trị minh họa; hãy thay bằng model thực tế được tài khoản và khu vực hỗ trợ. Lời gọi model có thể bị tính phí theo bảng giá nhà cung cấp. Tool phải kiểm tra đầu vào, giới hạn dữ liệu trả về và không tin nội dung do người dùng hoặc tài liệu bên ngoài cung cấp như chỉ thị hệ thống.</p>
+<h2>4. Khi nào nên dùng multi-agent workflow?</h2>
+<p>Không nên tách agent chỉ để tăng số lượng thành phần. Chỉ tách khi có ranh giới trách nhiệm, quyền hoặc tiêu chí đánh giá khác nhau. Ví dụ một quy trình biên tập có thể gồm:</p>
+<ol><li><strong>Research agent:</strong> tìm tài liệu trong danh sách nguồn được phép, trả về trích dẫn và độ mới.</li><li><strong>Fact-check agent:</strong> đối chiếu từng nhận định với nguồn gốc, gắn nhãn chưa xác minh khi thiếu chứng cứ.</li><li><strong>Editor agent:</strong> chuyển kết quả đã kiểm chứng thành bản thảo theo cấu trúc biên tập.</li><li><strong>Reviewer step:</strong> dừng để người phụ trách duyệt nội dung trước khi xuất bản.</li></ol>
+<p>ADK có các mẫu phối hợp tuần tự, song song, loop và điều phối động. Chọn workflow xác định cho những bước cần tái lập; dùng agent điều phối linh hoạt ở phạm vi có thể giám sát. Đừng để agent nghiên cứu tự cấp quyền xuất bản cho agent khác.</p>
+<h2>5. Session, state và memory không phải một khái niệm</h2>
+<ul><li><strong>Session:</strong> phạm vi một cuộc tương tác hoặc phiên làm việc.</li><li><strong>State:</strong> dữ liệu có cấu trúc gắn với phiên/workflow, cần xác định ai được đọc và ghi.</li><li><strong>Memory:</strong> thông tin được chọn lọc để sử dụng qua nhiều phiên; cần chính sách lưu giữ, sửa và xóa.</li><li><strong>Artifact:</strong> tệp hoặc dữ liệu phi văn bản mà agent tạo/đọc qua dịch vụ phù hợp.</li></ul>
+<p>Không lưu API key, mật khẩu, dữ liệu cá nhân không cần thiết hoặc toàn bộ nội dung nhạy cảm vào state/memory mặc định. Áp dụng phân loại dữ liệu, TTL, quyền truy cập và cơ chế xóa. Khi chạy nhiều người dùng, phải kiểm tra session isolation để tránh lộ chéo dữ liệu.</p>
+<h2>6. Đánh giá agent bằng dữ liệu, không chỉ bằng cảm giác</h2>
+<p>ADK cung cấp lệnh đánh giá và bộ công cụ phục vụ test. Đánh giá nên bao gồm ít nhất ba lớp:</p>
+<ul><li><strong>Tool/unit tests:</strong> đầu vào hợp lệ, sai kiểu, thiếu trường, timeout và lỗi từ API.</li><li><strong>Response evaluation:</strong> độ chính xác, tuân thủ định dạng, trích dẫn và mức độ hữu ích.</li><li><strong>Trajectory evaluation:</strong> agent có chọn đúng tool, truyền đúng tham số và đi đúng thứ tự bước không.</li></ul>
+<pre><code>pip install "google-adk[eval]"
+adk eval path/to/agent evalsets/support.evalset.json</code></pre>
+<p>Bộ đánh giá có thể gọi model thật nên cần API key và có thể phát sinh chi phí. Dùng dữ liệu giả lập hoặc mock trong unit test; đặt ngân sách riêng cho test model; không đưa dữ liệu khách hàng thật vào bộ kiểm thử nếu chưa được phép.</p>
+<h2>7. Triển khai: local, container hay cloud?</h2>
+<ul><li><strong>Local:</strong> phù hợp phát triển, thử tool và đánh giá ban đầu.</li><li><strong>Docker:</strong> đóng gói môi trường để kiểm tra tính tái lập và triển khai trên hạ tầng tự quản lý.</li><li><strong>Cloud Run:</strong> lựa chọn dịch vụ quản lý trên Google Cloud; tính phí theo tài nguyên và cấu hình thực tế.</li><li><strong>Agent Runtime:</strong> dịch vụ runtime quản lý trong hệ sinh thái Google Cloud; cần kiểm tra khu vực, quyền và giá hiện hành.</li><li><strong>GKE hoặc hạ tầng riêng:</strong> linh hoạt hơn nhưng tăng trách nhiệm vận hành, bảo mật và cập nhật.</li></ul>
+<pre><code># Chạy giao diện phát triển cục bộ
+adk web path/to/agents
+
+# Chạy agent qua CLI
+adk run path/to/agent
+
+# Đóng gói triển khai Docker (xem lại tùy chọn theo phiên bản ADK)
+adk deploy docker --with_ui path/to/agent</code></pre>
+<p>Không mở giao diện phát triển ra Internet công khai. Với dịch vụ production, đặt sau lớp xác thực, giới hạn mạng, quản lý secret riêng, TLS, log có lọc dữ liệu và cảnh báo ngân sách. Pin phiên bản package/image, tạo SBOM nếu quy trình yêu cầu và kiểm tra bản cập nhật trước khi nâng cấp.</p>
+<h2>8. Bảo vệ tool và hành động có tác động thật</h2>
+<p>Tool là ranh giới quan trọng giữa mô hình và hệ thống thật. Với thao tác gửi thông báo, cập nhật dữ liệu, xuất bản nội dung hoặc giao dịch, nên có:</p>
+<ul><li>Allowlist tool và tham số; mặc định từ chối quyền không khai báo.</li><li>Identity riêng cho từng agent/service; quyền đọc và ghi tách biệt.</li><li>Human approval cho hành động không thể đảo ngược hoặc có tác động công khai.</li><li>Idempotency key, audit log, timeout, rate limit và cơ chế dừng khẩn cấp.</li><li>Kiểm thử prompt injection, dữ liệu đầu vào độc hại và rò rỉ bí mật.</li></ul>
+<p>Không coi lời xác nhận bằng ngôn ngữ tự nhiên trong một tài liệu hay trang web là sự cho phép thực thi. Quyền hành động phải đến từ policy và phiên người dùng được xác thực, không đến từ nội dung do agent tự đọc.</p>
+<h2>9. Chi phí và giấy phép: phần nào miễn phí?</h2>
+<p>ADK Python là mã nguồn mở theo Apache License 2.0. Có thể tải, đọc, sửa và tự vận hành framework theo điều khoản giấy phép. Tuy nhiên, tổng chi phí hệ thống không bằng 0 chỉ vì framework miễn phí.</p>
+<table><thead><tr><th>Thành phần</th><th>Chi phí cần tính</th></tr></thead><tbody><tr><td>ADK Python</td><td>Không thu phí giấy phép phần mềm; tuân thủ Apache 2.0.</td></tr><tr><td>Model API</td><td>Token, request, modality và giới hạn theo nhà cung cấp.</td></tr><tr><td>Cloud Run / Agent Runtime</td><td>Compute, request, bộ nhớ, lưu trữ và mạng theo cấu hình.</td></tr><tr><td>Database / vector store</td><td>Compute, dung lượng, backup, replication và egress.</td></tr><tr><td>Observability</td><td>Trace/log retention, ingest và dịch vụ giám sát bên ngoài.</td></tr><tr><td>Vận hành self-host</td><td>Máy chủ, cập nhật, trực vận hành, backup và bảo mật.</td></tr></tbody></table>
+<p>Trước khi triển khai, hãy đặt hạn mức theo project, cảnh báo ngân sách, giới hạn concurrency và quota. Kiểm tra trang giá chính thức theo khu vực và dịch vụ được bật; không dùng một con số giá cố định trong bài hướng dẫn vì giá có thể thay đổi.</p>
+<h2>10. Checklist trước Production</h2>
+<ul><li>Agent và workflow có sơ đồ trách nhiệm, state và luồng lỗi.</li><li>Tool allowlist, schema validation và quyền tối thiểu đã được kiểm tra.</li><li>Unit test, evaluation set và trajectory test có kết quả đạt.</li><li>Session isolation, secret handling, retention và audit log được xác minh.</li><li>Human approval và emergency stop được thử nghiệm thực tế.</li><li>Quota, ngân sách, retry, timeout, idempotency và rollback được xác định.</li><li>Preview/staging đã kiểm tra với dữ liệu giả lập; production chỉ phát hành sau review độc lập.</li></ul>
+<h2>Kết luận</h2>
+<p>Google ADK phù hợp khi nhóm muốn xây agent bằng code, tích hợp công cụ, phối hợp nhiều vai trò và đưa đánh giá vào vòng đời phát triển. Giá trị của framework chỉ phát huy khi kiến trúc quyền, dữ liệu, kiểm thử và chi phí được thiết kế cùng lúc. Bắt đầu bằng một agent chỉ đọc, đo chất lượng, sau đó mới mở rộng workflow và quyền ghi.</p>
+<section class="related-articles" aria-labelledby="related-articles-title"><h2 id="related-articles-title">Bài viết liên quan</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan"><a href="/articles/pydantic-ai-python-agent-typed-tools-approval-cost-production"><strong>Pydantic AI</strong><span>Typed Python agents và tool approval.</span></a><a href="/articles/langgraph-ai-agent-co-trang-thai-checkpoint-human-in-loop"><strong>LangGraph</strong><span>Stateful workflow, checkpoint và human review.</span></a><a href="/articles/temporal-durable-execution-ai-agent-workflow"><strong>Temporal</strong><span>Durable execution và phục hồi sau lỗi.</span></a><a href="/articles/promptfoo-danh-gia-va-red-team-ai-agent"><strong>Promptfoo</strong><span>Kiểm thử prompt, agent và bảo mật.</span></a></nav></section>
+<h2>Nguồn tham khảo chính thức</h2><ul><li><a href="https://google.github.io/adk-docs/" rel="nofollow">Google ADK documentation</a>.</li><li><a href="https://github.com/google/adk-python" rel="nofollow">Google ADK Python repository và README</a>.</li><li><a href="https://github.com/google/adk-python/blob/main/LICENSE" rel="nofollow">Apache License 2.0</a>.</li><li><a href="https://google.github.io/adk-docs/evaluate/" rel="nofollow">ADK Evaluation</a>.</li><li><a href="https://google.github.io/adk-docs/deploy/" rel="nofollow">ADK Deployment</a>.</li><li><a href="https://google.github.io/adk-docs/sessions/" rel="nofollow">ADK Sessions và state</a>.</li></ul>
+</main><footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer></body></html>
