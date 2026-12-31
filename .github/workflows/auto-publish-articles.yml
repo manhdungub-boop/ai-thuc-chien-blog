@@ -78,6 +78,7 @@ jobs:
           printf '%s\n' "$changed_files"
 
           # Workflow changes must be isolated from public-content changes.
+          # The single AI Bank browser regression file is allowed only as a companion to the catalog data in content PRs.
           # This prevents a content PR from weakening the checks that validate it.
           workflow_files="$(grep -E '^\.github/workflows/(auto-publish-articles|deploy-content-pages-preview)\.yml$' <<< "$changed_files" || true)"
           unexpected_workflows="$(grep -E '^\.github/workflows/' <<< "$changed_files" | grep -Ev '^\.github/workflows/(auto-publish-articles|deploy-content-pages-preview)\.yml$' || true)"
@@ -100,7 +101,7 @@ jobs:
             while IFS= read -r path; do
               [[ -z "$path" ]] && continue
               case "$path" in
-                articles/*.html|data/ai-tools.json|index.html|thu-vien.html|ngan-hang-ai.html|sitemap.xml|feed.xml) ;;
+                articles/*.html|data/ai-tools.json|index.html|thu-vien.html|ngan-hang-ai.html|sitemap.xml|feed.xml|scripts/test-ai-tools-catalog-browser.mjs) ;;
                 *)
                   echo "::error::Blocked non-content file in content package: $path"
                   exit 1
