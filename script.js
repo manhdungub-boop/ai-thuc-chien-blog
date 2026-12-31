@@ -287,6 +287,29 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
   };
   const showMember = (member, currentIp = null) => {
     currentMember = member || null;
+    // Keep the global header synchronized with the same session state as the community panel.
+    const headerLoginLinks = document.querySelectorAll('#header-login-link, #header-login-cta');
+    headerLoginLinks.forEach((link) => {
+      if (currentMember) {
+        const accountLabel = currentMember.username ? `@${currentMember.username}` : (currentMember.displayName || 'Tài khoản');
+        link.textContent = accountLabel;
+        link.href = '#cong-dong';
+        link.setAttribute('aria-label', `Tài khoản đã đăng nhập: ${accountLabel}`);
+        link.setAttribute('title', 'Bạn đã đăng nhập. Mở khu vực tài khoản.');
+        link.classList.add('is-authenticated');
+      } else {
+        link.textContent = 'Đăng nhập';
+        if (link.id === 'header-login-cta') {
+          const arrow = document.createElement('span');
+          arrow.textContent = '↗';
+          link.appendChild(arrow);
+        }
+        link.href = '#cong-dong';
+        link.setAttribute('aria-label', 'Đăng nhập cộng đồng AI Thực Chiến');
+        link.removeAttribute('title');
+        link.classList.remove('is-authenticated');
+      }
+    });
     authPanel.hidden = Boolean(currentMember);
     if (socialAuthContainer) socialAuthContainer.hidden = !googleOAuthReady || Boolean(verificationToken) || Boolean(passwordResetToken) || Boolean(currentMember);
     memberPanel.hidden = !currentMember;
