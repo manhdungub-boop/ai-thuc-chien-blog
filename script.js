@@ -290,6 +290,7 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
     // Keep the global header synchronized with the same session state as the community panel.
     const headerLoginLinks = document.querySelectorAll('#header-login-link, #header-login-cta');
     headerLoginLinks.forEach((link) => {
+      link.dataset.authenticated = currentMember ? 'true' : 'false';
       if (currentMember) {
         const accountLabel = currentMember.username ? `@${currentMember.username}` : (currentMember.displayName || 'Tài khoản');
         link.textContent = accountLabel;
