@@ -59,6 +59,11 @@ try {
     assert.equal(response?.status(), 200, `${slug}: route must return HTTP 200`);
     assert.ok(await page.title(), `${slug}: document title must not be empty`);
     assert.equal(await page.locator("h1").count(), 1, `${slug}: expected exactly one H1`);
+    if (slug === "google-adk-xay-dung-da-agent-workflow-danh-gia-production") {
+      assert.equal(await page.locator('link[rel="stylesheet"][href="../styles.css"]').count(), 1, "Google ADK article must load shared styles.css");
+      assert.ok(await page.locator(".site-header .header-cta").isVisible(), "Google ADK article must keep library navigation visible on mobile");
+      assert.ok((await page.locator("h1").innerText()).includes("Google ADK"), "Google ADK article H1 must render");
+    }
     if (slug === "pydantic-ai-python-agent-typed-tools-approval-cost-production") {
       assert.equal(await page.locator('link[rel="stylesheet"][href="../styles.css"]').count(), 1, "Pydantic AI article must load the shared styles.css");
       assert.ok(await page.locator(".site-header .header-cta").isVisible(), "Pydantic AI article must keep library navigation visible on mobile");

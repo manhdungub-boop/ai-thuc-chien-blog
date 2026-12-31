@@ -9,10 +9,10 @@ const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
 const activeTools = catalog.tools.filter(t => t && t.status === "active");
 const needsReview = catalog.tools.filter(t => t.verification_status === "needs_review");
 const activeNeedsReview = activeTools.filter(t => t.verification_status === "needs_review");
-const newIds = ["anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak", "temporal", "langgraph"];
+const newIds = ["google-adk", "anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak", "temporal", "langgraph"];
 const expandedIds = ["invideo", "heygen", "metricool", "vidiq", "higgsfield"];
 const searchNames = [
-  ["anythingllm", "AnythingLLM"], ["opencode", "OpenCode"], ["comfyui", "ComfyUI"],
+  ["google-adk", "Google ADK"], ["anythingllm", "AnythingLLM"], ["opencode", "OpenCode"], ["comfyui", "ComfyUI"],
   ["qdrant", "Qdrant"], ["whisper-cpp", "whisper.cpp"], ["mlflow", "MLflow"],
   ["pydantic-ai", "Pydantic AI"], ["haystack", "Haystack"], ["elevenlabs", "ElevenLabs"],
   ["embeddinggemma-2", "EmbeddingGemma 2"], ["google-ai-edge-gallery", "Google AI Edge Gallery"],
@@ -22,10 +22,10 @@ const searchNames = [
   ["amazon-bedrock", "Amazon Bedrock"], ["amazon-bedrock-agentcore", "Amazon Bedrock AgentCore"],
   ["cline", "Cline"], ["jan", "Jan"], ["librechat", "LibreChat"], ["browser-use", "Browser Use"], ["open-webui", "Open WebUI"], ["ragas", "Ragas"], ["promptfoo", "Promptfoo"], ["opentelemetry", "OpenTelemetry"], ["mcp-inspector", "MCP Inspector"], ["opentelemetry-collector", "OpenTelemetry Collector"], ["garak", "Garak"], ["temporal", "Temporal"], ["langgraph", "LangGraph"]
 ].filter(([id]) => catalog.tools.some(tool => tool.id === id)).map(([, name]) => name);
-const expectedActiveByTotal = new Map([[61, 60], [36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58], [60, 59]]);
+const expectedActiveByTotal = new Map([[62, 61], [61, 60], [36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58], [60, 59]]);
 const expectedActive = expectedActiveByTotal.get(catalog.tools.length);
 
-assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60) or LangGraph stateful-agent expansion (61) or Pydantic AI production-agent verification update (61)`);
+assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60) or LangGraph stateful-agent expansion (61), Pydantic AI production-agent verification update (61), or Google ADK agent-framework expansion (62)`);
 assert.equal(activeTools.length, expectedActive, "public AI Bank active count must match the approved catalog baseline; deprecated Flowise stays hidden");
 assert.deepEqual(needsReview.map(t => t.id).sort(), [], "all active catalog records have verified editorial status");
 assert.equal(activeNeedsReview.length, 0, "no active record should remain in the needs-review filter");
@@ -81,6 +81,17 @@ if (catalog.tools.length === 59) {
   assert.equal(tool.verification_status, "verified", "garak must be source-verified");
   assert.equal(tool.pricing_model, "free", "Garak software must be recorded as free/open-source");
   assert.equal(tool.pricing_status, "verified_free", "Garak software must remain verified free");
+}
+if (catalog.tools.length === 62) {
+  const adk = catalog.tools.find(t => t.id === "google-adk");
+  assert.ok(adk, "Google ADK must exist in the verified 62-record catalog");
+  assert.equal(adk.status, "active", "Google ADK must be active");
+  assert.equal(adk.verification_status, "verified", "Google ADK must be source-verified");
+  assert.equal(adk.pricing_model, "free", "Google ADK framework license must remain free");
+  assert.equal(adk.pricing_status, "verified_free", "Google ADK framework must remain verified free");
+  assert.match(adk.license, /Apache License 2.0/i, "Google ADK license must be recorded as Apache 2.0");
+  assert.ok(adk.official_sources.includes("https://github.com/google/adk-python/blob/main/LICENSE"), "Google ADK license source must be official");
+  assert.ok(adk.free_tier_summary.includes("Không bao gồm model inference miễn phí"), "Google ADK entry must disclose separate model inference and infrastructure costs");
 }
 if (catalog.tools.length === 61) {
   const pydantic = catalog.tools.find(t => t.id === "pydantic-ai");
