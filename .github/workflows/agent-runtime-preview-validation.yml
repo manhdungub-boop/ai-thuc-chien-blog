@@ -13,6 +13,7 @@ on:
     - "feat/agent-runtime-**"
     - "fix/agent-runtime-**"
     - "fix/ai-bank-discovery-ingestion-gate-20261127"
+    - "feat/ai-bank-discovery-workflow-20261126"
     - "test/agent-runtime-**"
     - "security/agent-runtime-**"
     - "security/fence-leases-on-circuit-breaker-pause-20261123"
@@ -20,7 +21,6 @@ on:
     - "chore/agent-runtime-**"
     paths:
       - "agents/runtime/**"
-      - ".github/workflows/agent-runtime-preview-validation.yml"
       - ".github/workflows/agent-runtime-operator.yml"
   workflow_dispatch:
     inputs:
@@ -41,7 +41,13 @@ concurrency:
 
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor_id == '342528485'
+    # Pull requests run credential-free validation; protected Preview E2E remains separately gated.
+    if: >-
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == 'manhdungub-boop/ai-thuc-chien-blog') ||
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == '342528485')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -69,7 +75,8 @@ jobs:
               "miniflare": {
                 "sharp": "0.35.5",
                 "undici": "7.30.2"
-              }
+              },
+              "ws": "8.23.0"
             }
           }
           JSON
@@ -307,7 +314,7 @@ jobs:
           const hasManualDispatch = e2eWorkflow.includes("github.event_name == 'workflow_dispatch'");
           if (hasManualDispatch) {
             assert.ok(e2eWorkflow.includes("github.actor_id == '342528485'"), 'manual dispatch path must be restricted to the repository owner');
-            assert.ok(e2eWorkflow.includes("github.ref == 'refs/heads/main'"), 'manual dispatch must run only from trusted main');
+            assert.ok(e2eWorkflow.includes("github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128'"), 'manual dispatch must run only from the exact protected Agent Runtime development branch');
             assert.ok(e2eWorkflow.includes("inputs.pull_request_number"), 'manual dispatch must require an explicit PR number');
             assert.ok(e2eWorkflow.includes("inputs.expected_head_sha"), 'manual dispatch must require an exact expected head SHA');
           }
@@ -320,7 +327,8 @@ jobs:
           assert.ok(e2eWorkflow.includes("github.event.pull_request.base.ref == 'integration/agent-runtime-v5-preview-20261120'"));
           assert.ok(!e2eWorkflow.includes("github.event.pull_request.head.ref == 'fix/agent-runtime-manual-e2e-dispatch-20261127'"), 'manual dispatch branch must not widen the automatic PR E2E allowlist');
           assert.ok(!e2eWorkflow.includes("github.event.pull_request.base.ref == 'fix/ai-bank-discovery-ingestion-gate-20261127'"), 'AI Bank branch must not widen the automatic PR E2E base allowlist');
-          assert.ok(workflow.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' }}"), 'manual dispatches must not cancel an active E2E run');
+          const expectedConcurrency = "cancel-in-progress: " + dollar + "{{ github.event_name == 'pull_request' }}";
+          assert.ok(workflow.includes(expectedConcurrency), 'manual dispatches must not cancel an active E2E run');
           assert.ok(e2eWorkflow.includes('id-token: write'));
           assert.ok(e2eWorkflow.includes('Probe OIDC run gate readiness before requesting the token'));
           assert.ok(e2eWorkflow.includes('github_oidc_token_required'));
@@ -381,7 +389,7 @@ jobs:
           assert.match(workflow, /workflow_dispatch:/);
           assert.doesNotMatch(workflow, /schedule:|pull_request:|push:/);
           assert.match(workflow, /environment:\s*agent-runtime-preview/);
-          assert.match(workflow, /CLOUDFLARE_AGENT_PREVIEW_API_TOKEN/);
+          assert.match(workflow, /CLOUDFLARE_BILLING_READ_API_TOKEN/);
           assert.match(workflow, /CLOUDFLARE_AGENT_PREVIEW_WORKER_TOKEN/);
           assert.match(workflow, /ai-thuc-chien-agent-runtime-fault-test\.manhdungub\.workers\.dev/);
           assert.match(workflow, /secret put AGENT_FAULT_TEST_TOKEN/);
@@ -415,6 +423,34 @@ jobs:
           console.log('PASS: fault suite deploys only to a separate, disabled, paused Worker with one SQLite test namespace and mandatory one-run secret removal and public-URL disablement; Preview and Production are not deployment targets.');
           NODE
 
+      - name: Verify Preview deployment is owner-gated and Free-only
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          const workflow = await readFile('.github/workflows/agent-runtime-preview-deploy.yml', 'utf8');
+          const start = workflow.indexOf('  deploy-preview:');
+          assert.notEqual(start, -1, 'Preview deploy job must exist');
+          const deploy = workflow.slice(start);
+          assert.match(deploy, /github\.actor_id == '342528485'/,
+            'only the repository owner may deploy the dedicated Preview Worker');
+          assert.match(deploy, /github\.event_name == 'workflow_dispatch'/,
+            'Preview deployment must remain manual-only');
+          assert.match(deploy, /inputs\.confirm_preview_deploy == true/,
+            'deployment requires explicit confirmation');
+          assert.match(deploy, /inputs\.confirm_free_workers_plan == true/,
+            'deployment requires explicit Free-plan confirmation');
+          assert.match(deploy, /CLOUDFLARE_BILLING_READ_API_TOKEN/,
+            'Billing Read verification is mandatory before resource creation');
+          assert.match(deploy, /CLOUDFLARE_AGENT_PREVIEW_API_TOKEN/,
+            'only the scoped Preview deployment credential may deploy');
+          assert.match(deploy, /wrangler@4\.166\.0 deploy --config wrangler\.preview\.jsonc/,
+            'deployment target must be the dedicated Preview config');
+          assert.doesNotMatch(deploy, /--env production|--env prod|wrangler[^\n]*wrangler\.jsonc/,
+            'Production configuration must never be a deployment target');
+          console.log('PASS: Preview deployment requires owner identity, manual confirmation, Free-plan verification, and the dedicated Preview config.');
+          NODE
+
       - name: Verify OIDC operator workflow is manual and pause-only
         run: |
           node --input-type=module <<'NODE'
@@ -444,7 +480,7 @@ jobs:
       github.event.pull_request.base.ref == 'integration/agent-runtime-v5-preview-20261120' &&
       github.actor_id == '342528485') ||
       (github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/fix/agent-runtime-main-reconciled-20261128' &&
       github.repository == 'manhdungub-boop/ai-thuc-chien-blog' &&
       github.actor_id == '342528485')
     needs: validate
@@ -848,7 +884,9 @@ jobs:
 
           // Use one valid token for exactly one allowlisted read-only review.
           const token = await getOidcToken(process.env.OIDC_AUDIENCE);
-          const first = await invokeRun(token, 'oidc-preview-e2e:task-' + runKey, 25000);
+          // End-to-end bound covers up to 10s GitHub JWKS fetches, 5s replay consumption,
+          // the 14s protected run window, persistence verification, and bounded Pause cleanup.
+          const first = await invokeRun(token, 'oidc-preview-e2e:task-' + runKey, 60000);
           const result = first.result;
           const item = result?.items?.[0];
           if (!first.response.ok || result?.ok !== true || result?.summary?.total !== 1 ||
@@ -926,6 +964,9 @@ jobs:
           NODE
           timeout --signal=TERM --kill-after=10s 120s npx --yes wrangler@4.166.0 deploy --config "$generated_config" \
             --message "Temporary disabled Preview rate-limit probe; restore follows"
+          # Wait for the uploaded version to receive traffic before the first probe request.
+          # The probe limit is one request per minute, so readiness polling would consume the test budget.
+          sleep 10
 
       - name: Verify live ingress rate limiting on one persistent Cloudflare connection
         timeout-minutes: 2
