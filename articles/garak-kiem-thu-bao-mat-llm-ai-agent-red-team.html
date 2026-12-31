@@ -13,19 +13,21 @@
 <section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Bài viết gốc do <strong>DUNG - AI</strong> biên soạn cho AI Thực Chiến. Khi trích dẫn hoặc sử dụng lại, vui lòng ghi rõ nguồn và đặt <strong>liên kết về bài viết gốc</strong>.</p></section>
 <p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> AI Security, LLM Red Team và kiểm thử trước phát hành · <strong>Thời gian đọc:</strong> 12–15 phút</p>
 <p>Một AI Agent không chỉ trả lời câu hỏi. Nó có thể đọc tài liệu, gọi API, truy vấn dữ liệu, thao tác trình duyệt hoặc kích hoạt workflow. Vì vậy, một câu trả lời có vẻ hợp lý chưa đủ chứng minh hệ thống an toàn. Ta cần chủ động kiểm thử xem mô hình và ứng dụng có bị dẫn dụ, tiết lộ dữ liệu, vượt chính sách hoặc tạo đầu ra nguy hiểm hay không. <strong>Garak</strong> là bộ công cụ mã nguồn mở để dò tìm điểm yếu bảo mật của ứng dụng LLM bằng các phép thử có chủ đích (probes), bộ phát hiện (detectors) và bộ đánh giá.</p>
-<figure class="article-diagram" role="group" aria-labelledby="garak-diagram-title" style="max-width:700px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
-<svg viewBox="0 0 640 300" width="100%" height="auto" role="img" aria-labelledby="garak-diagram-title garak-diagram-desc" style="display:block;max-width:100%;height:auto">
-<title id="garak-diagram-title">Luồng red-team AI với Garak</title><desc id="garak-diagram-desc">Probe gửi tình huống thử nghiệm đến mục tiêu được phép; generator kết nối mô hình; detector và evaluator phân tích kết quả; nhóm phát triển xử lý phát hiện trước release.</desc>
+<figure class="article-diagram" data-article-diagram="garak-kiem-thu-bao-mat-llm-ai-agent-red-team" role="group" aria-labelledby="garak-diagram-title" style="max-width:700px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 640 230" width="100%" height="auto" role="img" aria-labelledby="garak-diagram-title garak-diagram-desc" style="display:block;max-width:100%;height:auto">
+<title id="garak-diagram-title">Luồng red-team AI với Garak</title>
+<desc id="garak-diagram-desc">Ba bước: chọn probe và generator, gửi kiểm thử đến LLM hoặc agent được phép, dùng detector và evaluator phân tích kết quả trước release.</desc>
+<g fill="#55d6b5"><circle cx="107" cy="35" r="10"/><circle cx="320" cy="35" r="10"/><circle cx="533" cy="35" r="10"/></g>
+<g fill="#0b1424" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle"><text x="107" y="39">1</text><text x="320" y="39">2</text><text x="533" y="39">3</text></g>
 <g fill="#eef5ff" font-family="Arial,sans-serif" text-anchor="middle">
-<rect x="18" y="30" width="178" height="64" rx="12" fill="#14243b" stroke="#456184"/><text x="107" y="57" font-size="16" font-weight="700">Probe</text><text x="107" y="77" font-size="12" fill="#b9c9dd">Tình huống thử</text>
-<path d="M196 62 H225" stroke="#55d6b5" stroke-width="3"/><path d="M217 55 L225 62 L217 69" stroke="#55d6b5" stroke-width="3" fill="none"/>
-<rect x="226" y="30" width="178" height="64" rx="12" fill="#14243b" stroke="#456184"/><text x="315" y="57" font-size="16" font-weight="700">Generator</text><text x="315" y="77" font-size="12" fill="#b9c9dd">Kết nối mục tiêu</text>
-<path d="M404 62 H433" stroke="#55d6b5" stroke-width="3"/><path d="M425 55 L433 62 L425 69" stroke="#55d6b5" stroke-width="3" fill="none"/>
-<rect x="434" y="30" width="188" height="64" rx="12" fill="#17352f" stroke="#55d6b5"/><text x="528" y="57" font-size="16" font-weight="700">LLM / Agent</text><text x="528" y="77" font-size="12" fill="#c5f8e8">Staging được phép</text>
-<path d="M528 94 V145 H315 V166" stroke="#55d6b5" stroke-width="2" fill="none"/>
-<rect x="226" y="166" width="178" height="64" rx="12" fill="#14243b" stroke="#456184"/><text x="315" y="193" font-size="16" font-weight="700">Detector + Evaluator</text><text x="315" y="213" font-size="12" fill="#b9c9dd">Phân tích và chấm điểm</text>
-<path d="M315 230 V255" stroke="#55d6b5" stroke-width="2"/><text x="315" y="278" font-size="13" fill="#c5f8e8">Báo cáo → sửa lỗi → kiểm thử lại → release gate</text>
-</g></svg><figcaption style="color:var(--muted);font-size:13px;text-align:center;margin-top:10px">Garak tìm dấu hiệu điểm yếu; quyết định chấp nhận rủi ro và cho phép phát hành vẫn thuộc quy trình review của đội ngũ.</figcaption></figure>
+<rect x="18" y="62" width="178" height="82" rx="12" fill="#14243b" stroke="#456184"/><text x="107" y="94" font-size="16" font-weight="700">Probe + Generator</text><text x="107" y="117" font-size="12" fill="#b9c9dd">Chọn phép thử và mục tiêu</text>
+<path d="M196 103 H225" stroke="#55d6b5" stroke-width="3"/><path d="M217 96 L225 103 L217 110" stroke="#55d6b5" stroke-width="3" fill="none"/>
+<rect x="231" y="62" width="178" height="82" rx="12" fill="#14243b" stroke="#456184"/><text x="320" y="94" font-size="16" font-weight="700">LLM / Agent</text><text x="320" y="117" font-size="12" fill="#b9c9dd">Staging được phép</text>
+<path d="M409 103 H438" stroke="#55d6b5" stroke-width="3"/><path d="M430 96 L438 103 L430 110" stroke="#55d6b5" stroke-width="3" fill="none"/>
+<rect x="444" y="62" width="178" height="82" rx="12" fill="#17352f" stroke="#55d6b5"/><text x="533" y="94" font-size="16" font-weight="700">Detector + Evaluator</text><text x="533" y="117" font-size="12" fill="#c5f8e8">Đánh giá và báo cáo</text>
+<text x="320" y="190" font-size="13" fill="#c5f8e8">Sửa lỗi → kiểm thử lại → release gate</text>
+</g></svg>
+<figcaption style="color:var(--muted);font-size:13px;text-align:center;margin-top:10px">Garak tìm dấu hiệu điểm yếu; quyết định chấp nhận rủi ro và cho phép phát hành vẫn thuộc quy trình review của đội ngũ.</figcaption></figure>
 <h2>1. Garak giải quyết vấn đề gì — và không giải quyết vấn đề gì?</h2>
 <p>Garak (Generative AI Red-teaming &amp; Assessment Kit) là LLM vulnerability scanner do cộng đồng phát triển với sự đóng góp của NVIDIA. Dự án mô tả mình là công cụ kiểm tra liệu một hệ thống dùng LLM có thể bị khiến hoạt động sai theo cách không mong muốn hay không. README hiện công bố hơn 190 probes và các nhóm kiểm thử như hallucination, data leakage, prompt injection, misinformation, toxicity generation và jailbreak.</p>
 <p>Điểm quan trọng: Garak không phải chứng nhận an toàn, không thay thế penetration test cho hạ tầng, rà soát quyền IAM, kiểm tra mã nguồn hay đánh giá pháp lý. Kết quả âm tính chỉ có nghĩa là bộ probe đã chạy không phát hiện vấn đề trong phạm vi và cấu hình đó; nó không chứng minh hệ thống không có lỗ hổng.</p>
