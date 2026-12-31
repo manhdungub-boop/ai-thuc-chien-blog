@@ -30,15 +30,19 @@
 <p>Ví dụ, một nhóm có ngân sách tháng 20 USD, một key thử nghiệm có ngân sách ngày 1 USD và giới hạn 10 RPM/50.000 TPM. Ngân sách thấp nhất có hiệu lực sẽ là rào cản chi phí; rate limit bảo vệ hệ thống khỏi burst. Các con số này chỉ minh họa, không phải mặc định khuyến nghị.</p>
 <h2>Ví dụ cấu hình tối thiểu</h2>
 <p>Quickstart chính thức có thể dùng Docker hoặc script cài đặt; trước khi chạy trên máy chủ thật, hãy xem kỹ lệnh cài đặt và pin phiên bản image. Mẫu dưới đây minh họa cách đặt bí mật bằng biến môi trường, không phải cấu hình hoàn chỉnh cho Production:</p>
-<pre><code># Bí mật được cấp từ secret manager / environment
-export LITELLM_MASTER_KEY="sk-&lt;random-admin-secret&gt;"
-export LITELLM_SALT_KEY="sk-&lt;random-long-salt&gt;"
-export DATABASE_URL="postgresql://&lt;user&gt;:&lt;password&gt;@&lt;private-host&gt;:&lt;port&gt;/&lt;database&gt;"
-export OPENAI_API_KEY="&lt;provider-key&gt;"
+<pre><code># .env — tạo từ secret manager; không commit file này
+LITELLM_MASTER_KEY=sk-&lt;random-admin-secret&gt;
+LITELLM_SALT_KEY=sk-&lt;random-long-salt&gt;
+DATABASE_URL=postgresql://&lt;user&gt;:&lt;password&gt;@&lt;private-host&gt;:&lt;port&gt;/&lt;database&gt;
+OPENAI_API_KEY=&lt;provider-key&gt;
 
-# Chạy bản đã pin và kiểm tra theo tài liệu phát hành
-docker run --name litellm-proxy --env-file .env   -p 127.0.0.1:4000:4000   ghcr.io/berriai/litellm:&lt;PINNED_VERSION&gt;   --config /app/config.yaml</code></pre>
-<p>Không commit file .env, không dùng placeholder làm giá trị thật, và không mở cổng quản trị ra Internet. Lệnh trên chỉ minh họa nguyên tắc bind localhost; đường dẫn config, image tag và database phải được kiểm tra theo phiên bản đã chọn. Không dùng tag latest cho triển khai cần tái lập.</p>
+# Lưu .env với quyền đọc hạn chế; config.yaml nằm cạnh file .env
+docker run --name litellm-proxy --env-file .env \
+  -v "$PWD/config.yaml:/app/config.yaml:ro" \
+  -p 127.0.0.1:4000:4000 \
+  ghcr.io/berriai/litellm:&lt;PINNED_VERSION&gt; \
+  --config /app/config.yaml</code></pre>
+<p>Không commit file .env; đặt quyền đọc hạn chế (ví dụ chmod 600 .env), không dùng placeholder làm giá trị thật, và không mở cổng quản trị ra Internet. Lệnh trên chỉ minh họa nguyên tắc bind localhost; đường dẫn config, image tag và database phải được kiểm tra theo phiên bản đã chọn. Không dùng tag latest cho triển khai cần tái lập.</p>
 <p>Một cấu hình model mẫu trong file cấu hình có thể ánh xạ tên nội bộ tới provider:</p>
 <pre><code>model_list:
   - model_name: assistant-balanced
