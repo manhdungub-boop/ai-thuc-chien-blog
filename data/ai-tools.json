@@ -2010,22 +2010,26 @@
         "self_hosted",
         "cli"
       ],
-      "description": "Thư viện mã nguồn mở đánh giá ứng dụng LLM và RAG bằng các metric cho retrieval, faithfulness, relevance và test-set generation.",
-      "free_tier_summary": "Ragas là thư viện Python Apache-2.0, cài đặt và chạy self-hosted không mất phí license. Tuy nhiên nhiều metric model-based cần LLM/embedding provider và có thể tốn phí API; có thể chọn metric không dùng LLM hoặc model local để giữ chi phí API ở mức 0, đổi lại cần tài nguyên máy và kiểm tra chất lượng. Không có hosted inference miễn phí được cam kết trong mục này.",
+      "description": "Thư viện mã nguồn mở đánh giá ứng dụng LLM, RAG và một số workflow agent/tool-use bằng metric cho retrieval, faithfulness, relevance, correctness và experiments.",
+      "free_tier_summary": "Ragas là thư viện Python mã nguồn mở theo Apache-2.0, cài đặt và chạy self-hosted không mất phí license. Ragas v0.4 chuyển sang kiến trúc experiment-based; cần kiểm tra API theo phiên bản thay vì sao chép ví dụ evaluate() cũ. Nhiều metric model-based cần LLM judge, một số metric cần embedding; các lời gọi này có thể phát sinh phí API từ nhà cung cấp model. Có thể chọn metric không dùng LLM hoặc model local để giảm chi phí API, đổi lại cần tài nguyên máy và kiểm tra chất lượng evaluator. Không có hosted inference miễn phí được cam kết trong mục này.",
       "official_sources": [
         "https://docs.ragas.io/en/stable/",
         "https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/",
+        "https://docs.ragas.io/en/stable/getstarted/quickstart/",
+        "https://docs.ragas.io/en/stable/howtos/migrations/migrate_from_v03_to_v04/",
         "https://github.com/vibrantlabsai/ragas",
         "https://github.com/vibrantlabsai/ragas/blob/main/LICENSE"
       ],
-      "last_verified": "2026-12-30",
+      "last_verified": "2027-01-01",
       "verification_status": "verified",
       "status": "active",
       "tags": [
         "rag-evaluation",
         "faithfulness",
         "retrieval-metrics",
-        "apache-2.0"
+        "apache-2.0",
+        "agent-evaluation",
+        "experiment-based"
       ]
     },
     {
