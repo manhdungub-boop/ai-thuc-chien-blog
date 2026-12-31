@@ -243,8 +243,9 @@ jobs:
               if comment.get("user", {}).get("login") == "cloudflare-workers-and-pages[bot]"
           ]
           for body in reversed(bot_comments):
-              if f"(commit {expected[:7]})" not in body:
-                  continue
+              # Match the exact commit in the Deployment table row below.
+              # Cloudflare comments do not consistently include a prose
+              # marker such as "(commit <sha>)" outside the table.
               parser = PreviewTableParser()
               parser.feed(body)
               for row in parser.rows:
