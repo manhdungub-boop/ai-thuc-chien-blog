@@ -48,16 +48,28 @@ jobs:
       - name: Enforce content-only change boundary
         shell: bash
         env:
-          # Use the PR base/head explicitly. Do not depend on the push-only
-          # github.event.before field for pull_request events.
+          # Resolve the comparison base from the fetched Git graph as a
+          # fail-closed fallback; pull_request payload SHA fields can be absent
+          # in some runner event contexts.
           BEFORE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           AFTER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-            echo "::error::Cannot verify the comparison base; refusing to package content."
+          if [[ -z "$AFTER_SHA" || "$AFTER_SHA" =~ ^0+$ ]]; then
+            echo "::error::Cannot verify the candidate revision; refusing to package content."
             exit 1
           fi
+          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            git fetch --no-tags origin "$BASE_REF"
+            BEFORE_SHA="$(git merge-base "origin/$BASE_REF" "$AFTER_SHA")"
+          fi
+          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            echo "::error::Cannot resolve a valid comparison base; refusing to package content."
+            exit 1
+          fi
+          echo "Comparison base: $BEFORE_SHA"
+          echo "Candidate revision: $AFTER_SHA"
           changed_files="$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")"
           if [[ -z "$changed_files" ]]; then
             echo "::error::No changed files found; refusing to package content."

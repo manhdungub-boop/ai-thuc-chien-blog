@@ -65,6 +65,8 @@ jobs:
           content_only_exact = {
               "data/ai-tools.json", "index.html", "thu-vien.html",
               "ngan-hang-ai.html", "sitemap.xml", "feed.xml",
+              # Browser regression harness only; it does not change the deployed site.
+              "scripts/test-ai-tools-catalog-browser.mjs",
           }
           # GitHub caps this endpoint at 100 files per page. A capped or
           # potentially incomplete list must fail closed to Worker Preview.
