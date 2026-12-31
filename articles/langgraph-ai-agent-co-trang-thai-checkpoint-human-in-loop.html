@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hướng dẫn LangGraph để thiết kế AI Agent có trạng thái: StateGraph, checkpoint, memory, interrupt, human-in-the-loop, phục hồi và bảo mật trước Production."><meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/langgraph-ai-agent-co-trang-thai-checkpoint-human-in-loop"><link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến"><meta property="og:title" content="LangGraph: xây dựng AI Agent có trạng thái, checkpoint và phê duyệt con người"><meta property="og:description" content="Thiết kế workflow AI Agent bằng graph, state, checkpoint và human-in-the-loop; biết cách dừng, duyệt và tiếp tục an toàn."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/langgraph-ai-agent-co-trang-thai-checkpoint-human-in-loop">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="LangGraph: xây dựng AI Agent có trạng thái, checkpoint và phê duyệt con người"><meta name="twitter:description" content="Thiết kế workflow AI Agent bằng graph, state, checkpoint và human-in-the-loop.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"LangGraph: xây dựng AI Agent có trạng thái, checkpoint và phê duyệt con người","description":"Hướng dẫn LangGraph để thiết kế AI Agent có trạng thái: StateGraph, checkpoint, memory, interrupt, human-in-the-loop, phục hồi và bảo mật trước Production.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/langgraph-ai-agent-co-trang-thai-checkpoint-human-in-loop","datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script>
+<title>LangGraph: xây dựng AI Agent có trạng thái, checkpoint và phê duyệt con người</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap"></noscript><link rel="stylesheet" href="../styles.css"></head><body><a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content"><div class="section-kicker">STATEFUL AGENTS · WORKFLOW ORCHESTRATION · HUMAN-IN-THE-LOOP</div>
+<h1>LangGraph: xây dựng AI Agent có trạng thái, checkpoint và phê duyệt con người</h1><p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Bài viết gốc do <strong>DUNG - AI</strong> biên soạn cho AI Thực Chiến. Khi trích dẫn hoặc sử dụng lại, vui lòng ghi rõ nguồn và đặt <strong>liên kết về bài viết gốc</strong>.</p></section>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> kiến trúc AI Agent, điều phối workflow và kiểm soát hành động · <strong>Thời gian đọc:</strong> 10–13 phút</p>
+<p>AI Agent thực tế thường không phải một lần gọi mô hình rồi trả lời. Nó có thể đọc dữ liệu, gọi tool, chờ người duyệt, tiếp tục sau nhiều giờ và phải phục hồi khi tiến trình bị dừng giữa chừng. Nếu chỉ giữ trạng thái trong RAM hoặc viết một vòng lặp agent lớn, hệ thống dễ mất ngữ cảnh, thực hiện lại side effect hoặc không biết nên tiếp tục ở bước nào. <strong>LangGraph</strong> là framework/runtime điều phối workflow có trạng thái: mô hình hóa tác vụ thành graph gồm state, node và edge; kết hợp bước deterministic với bước dùng LLM; lưu checkpoint, streaming và tạm dừng chờ con người.</p>
+<figure class="article-diagram" data-article-diagram="langgraph-ai-agent-co-trang-thai-checkpoint-human-in-loop" role="group" aria-labelledby="lg-diagram-title" style="max-width:700px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 640 310" role="img" aria-labelledby="lg-diagram-title lg-diagram-desc" xmlns="http://www.w3.org/2000/svg"><title id="lg-diagram-title">Workflow AI Agent với LangGraph</title><desc id="lg-diagram-desc">Yêu cầu đi qua các node lập kế hoạch, kiểm tra quyền, tạm dừng để con người duyệt, thực thi tool và lưu checkpoint để có thể tiếp tục.</desc>
+<rect x="18" y="104" width="112" height="76" rx="12" fill="#14243a" stroke="#5b8def"/><rect x="178" y="104" width="112" height="76" rx="12" fill="#14243a" stroke="#39c6a2"/><rect x="338" y="104" width="112" height="76" rx="12" fill="#14243a" stroke="#d9a441"/><rect x="498" y="104" width="124" height="76" rx="12" fill="#14243a" stroke="#39c6a2"/>
+<g fill="#f4f7fb" font-family="sans-serif" text-anchor="middle"><text x="74" y="135" font-size="14">Input</text><text x="74" y="156" font-size="12">Yêu cầu</text><text x="234" y="135" font-size="14">Node</text><text x="234" y="156" font-size="12">Plan · Validate</text><text x="394" y="135" font-size="14">Interrupt</text><text x="394" y="156" font-size="12">Human approval</text><text x="560" y="135" font-size="14">Tool</text><text x="560" y="156" font-size="12">Execute</text></g>
+<g stroke="#9fb2ca" stroke-width="2" fill="none"><path d="M130 142h48m-9 -7 9 7 -9 7"/><path d="M290 142h48m-9 -7 9 7 -9 7"/><path d="M450 142h48m-9 -7 9 7 -9 7"/><path d="M560 180v58H234v-58" stroke-dasharray="5 5"/></g>
+<rect x="202" y="242" width="274" height="48" rx="10" fill="#14243a" stroke="#7d8ba3"/><text x="339" y="271" fill="#f4f7fb" font-size="13" text-anchor="middle">Checkpoint · Resume · Audit</text>
+<text x="394" y="86" fill="#d9a441" font-size="12" text-anchor="middle">Chưa duyệt → dừng</text><text x="339" y="225" fill="#9fb2ca" font-size="11" text-anchor="middle">Lưu state theo thread</text></svg>
+<figcaption style="color:var(--muted);font-size:13px;text-align:center;margin-top:10px">Graph mô tả luồng điều khiển; checkpointer lưu state để hệ thống có thể tiếp tục sau interrupt hoặc lỗi.</figcaption></figure>
+<h2>LangGraph là gì — và không phải là gì?</h2>
+<p>LangGraph là lớp orchestration mức thấp cho agent và workflow dài hạn. Bạn tự định nghĩa state dùng chung, các node xử lý và edge quyết định bước tiếp theo. Một node có thể là hàm Python thuần, truy vấn database, gọi API hoặc gọi LLM. LangGraph không ép bạn dùng một prompt, một kiến trúc agent hay bắt buộc cài LangChain.</p>
+<ul><li><strong>LangGraph:</strong> runtime điều phối state, control flow, persistence, streaming và human-in-the-loop.</li><li><strong>LangChain:</strong> framework mức cao hơn với abstraction và tích hợp model/tool; agent của LangChain được xây trên LangGraph.</li><li><strong>Deep Agents:</strong> harness mức cao hơn, bổ sung khả năng lập kế hoạch, subagent, filesystem và quản lý context.</li><li><strong>LangSmith:</strong> nền tảng tùy chọn cho tracing, evaluation và deployment; không đồng nhất với thư viện LangGraph mã nguồn mở.</li></ul>
+<p>Chọn LangGraph khi cần kiểm soát rõ từng trạng thái và nhánh xử lý. Nếu chỉ cần một agent loop đơn giản, framework mức cao hơn có thể giảm lượng mã phải tự quản lý.</p>
+<h2>Ba khái niệm cốt lõi: state, node và edge</h2>
+<ul><li><strong>State:</strong> dữ liệu workflow đang mang theo, ví dụ yêu cầu, bản nháp, kết quả kiểm tra quyền, quyết định phê duyệt và kết quả tool. Chỉ lưu trường thực sự cần thiết; không nhét secret hoặc toàn bộ dữ liệu cá nhân vào state.</li><li><strong>Node:</strong> một bước xử lý nhận state và trả về phần cập nhật. Tách bước gọi model, kiểm tra policy và side effect thành các node riêng để dễ test.</li><li><strong>Edge:</strong> xác định bước tiếp theo. Conditional edge cho phép rẽ nhánh theo kết quả như approved, denied, retryable hoặc needs_human.</li></ul>
+<p>Graph giúp workflow hiển thị được đường đi, nhưng không tự làm cho hành động bên ngoài an toàn. Quyền truy cập vẫn phải được xác thực tại backend và hệ thống đích.</p>
+<h2>Ví dụ: dừng trước khi đăng bài và chỉ tiếp tục sau phê duyệt</h2>
+<p>Ví dụ dưới đây tạo một graph nhỏ: chuẩn bị bản nháp, phát tín hiệu interrupt để chờ người duyệt, rồi mới chạy node xuất bản. <code>InMemorySaver</code> phù hợp thử nghiệm cục bộ; không dùng bộ nhớ trong tiến trình làm checkpointer Production.</p>
+<pre><code>from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import interrupt, Command
+
+class State(TypedDict):
+    request: str
+    draft: str
+    approved: bool
+    result: str
+
+def make_draft(state: State):
+    return {"draft": f"Ban nhap cho: {state['request']}"}
+
+def ask_for_approval(state: State):
+    decision = interrupt({
+        "action": "publish",
+        "draft": state["draft"],
+        "question": "Duyet noi dung nay?"
+    })
+    return {"approved": decision == "approve"}
+
+def publish(state: State):
+    if not state["approved"]:
+        raise RuntimeError("Chua co phe duyet")
+    # Thay bang API dich vu co idempotency key va policy gate.
+    return {"result": "Da gui den he thong xuat ban"}
+
+builder = StateGraph(State)
+builder.add_node("draft", make_draft)
+builder.add_node("approval", ask_for_approval)
+builder.add_node("publish", publish)
+builder.add_edge(START, "draft")
+builder.add_edge("draft", "approval")
+builder.add_conditional_edges(
+    "approval",
+    lambda state: "publish" if state["approved"] else END
+)
+builder.add_edge("publish", END)
+
+graph = builder.compile(checkpointer=InMemorySaver())
+config = {"configurable": {"thread_id": "preview-article-001"}}
+
+# Lần đầu: graph dừng tại interrupt và trả về payload chờ duyệt.
+paused = graph.invoke(
+    {"request": "Bai viet ve LangGraph"},
+    config
+)
+print(paused.get("__interrupt__"))
+
+# Chỉ gọi sau khi người có thẩm quyền đã quyết định.
+resumed = graph.invoke(Command(resume="approve"), config)
+print(resumed.get("result"))</code></pre>
+<p>Trong hệ thống thật, đừng coi chuỗi <code>"approve"</code> từ trình duyệt là bằng chứng quyền. Backend phải xác thực danh tính người duyệt, kiểm tra quyền với đúng tài nguyên, gắn quyết định vào payload/version đã xem và ghi audit log. Nếu nội dung thay đổi sau khi duyệt, phải yêu cầu duyệt lại.</p>
+<h2>Checkpoint, thread và memory: đừng nhầm lẫn</h2>
+<p><strong>Checkpointer</strong> lưu snapshot state của graph theo từng super-step và gắn với một <code>thread_id</code>. Thread là định danh của một luồng hội thoại hoặc workflow. Khi tiến trình bị dừng, hệ thống có thể tải checkpoint và tiếp tục từ trạng thái đã lưu. Checkpoint cũng hỗ trợ xem lại lịch sử, debug và human-in-the-loop.</p>
+<p><strong>Store</strong> lưu dữ liệu ứng dụng dài hạn, có thể dùng chung giữa nhiều thread, như sở thích hoặc tri thức đã được kiểm duyệt. Checkpointer và Store giải quyết hai phạm vi khác nhau: checkpointer cho state của một thread; store cho dữ liệu lâu dài xuyên thread. Không nên dùng lịch sử hội thoại thay thế cho hồ sơ nghiệp vụ có schema và quyền truy cập riêng.</p>
+<p>Với môi trường thử nghiệm, <code>InMemorySaver</code> đủ để hiểu luồng. Với vận hành thật, chọn checkpointer bền vững như PostgreSQL, đặt backup, retention, mã hóa kết nối và quy trình khôi phục. Ví dụ cài đặt:</p>
+<pre><code>pip install -U langgraph langgraph-checkpoint-postgres "psycopg[binary]"
+
+from langgraph.checkpoint.postgres import PostgresSaver
+
+DB_URI = "postgresql://USER:PASSWORD@PRIVATE_HOST:5432/agent_state"
+
+with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
+    checkpointer.setup()
+    graph = builder.compile(checkpointer=checkpointer)
+    config = {"configurable": {"thread_id": "case-2026-001"}}
+    # invoke/stream graph trong phạm vi vòng đời kết nối</code></pre>
+<p>Đây là khung minh họa; đưa URI vào secret manager, không commit mật khẩu, và xác minh phiên bản package/schema trước khi triển khai. Cần đánh giá khả năng mở rộng, backup, pruning checkpoint và phân vùng dữ liệu theo tenant.</p>
+<h2>Human-in-the-loop không phải nút xác nhận hình thức</h2>
+<p>Interrupt cho phép node tạm dừng, lưu state và trả payload để ứng dụng bên ngoài trình bày cho người có thẩm quyền. Khi có phản hồi, ứng dụng gọi lại graph với <code>Command(resume=...)</code> và cùng <code>thread_id</code>. Node chứa interrupt có thể chạy lại từ đầu khi resume; vì vậy không đặt side effect trước interrupt trừ khi chúng idempotent và đã được đối soát.</p>
+<ul><li>Hiển thị rõ hành động, tài nguyên, dữ liệu sẽ thay đổi và hậu quả.</li><li>Ràng buộc quyết định vào phiên bản payload bất biến; sửa payload thì mất hiệu lực phê duyệt cũ.</li><li>Kiểm tra quyền người duyệt ở server, không tin role hoặc user ID do client gửi lên.</li><li>Đặt thời hạn chờ, xử lý người duyệt rời quyền và ghi lại ai duyệt, lúc nào, dựa trên bằng chứng nào.</li><li>Với từ chối hoặc hết hạn, kết thúc an toàn; không tự động chuyển sang nhánh thực thi.</li></ul>
+<h2>Retry và side effect: checkpoint không thay thế idempotency</h2>
+<p>Checkpoint giúp khôi phục state của graph, nhưng không thể bảo đảm một API bên ngoài chỉ được gọi đúng một lần. Ví dụ, server đích đã nhận lệnh đăng bài nhưng phản hồi bị timeout; graph có thể không biết lệnh đã thành công hay chưa. Trước khi retry, hãy truy vấn trạng thái thực tế hoặc gửi cùng một idempotency key nếu API đích hỗ trợ.</p>
+<ul><li>Tách node thu thập dữ liệu, quyết định và ghi dữ liệu; không gộp mọi thứ vào một node dài.</li><li>Đặt timeout, retry policy có giới hạn và backoff cho lỗi tạm thời; không retry lỗi xác thực hoặc policy denial.</li><li>Ghi operation ID trước side effect và đối soát với hệ thống đích sau timeout.</li><li>Dùng outbox/queue hoặc cơ chế deduplication khi workflow phát sinh nhiều side effect.</li><li>Chỉ tiếp tục khi trạng thái rõ ràng; nếu kết quả unknown, chuyển hàng chờ xử lý thủ công thay vì đoán.</li></ul>
+<h2>Bảo mật và vận hành trước Production</h2>
+<ol><li>Phân tách state theo tenant và thread; xác minh quyền ở mọi lần đọc/ghi checkpoint và Store.</li><li>Không lưu API key, OAuth token, mật khẩu hoặc dữ liệu nhạy cảm trong state, trace và interrupt payload.</li><li>Giới hạn tool allowlist; kiểm tra schema, tham số và quyền tài nguyên tại backend trước side effect.</li><li>Đặt checkpointer database trong mạng riêng; bật TLS, quyền database tối thiểu, backup và retention có kiểm soát.</li><li>Đặt giới hạn số bước, thời gian, token, concurrency và chi phí cho mỗi workflow.</li><li>Ghi trace/correlation ID, trạng thái node, interrupt, resume, retry và lỗi; lọc dữ liệu nhạy cảm khỏi log.</li><li>Kiểm thử process crash, database outage, checkpoint cũ, replay, quyền bị thu hồi, payload bị sửa và người duyệt không hợp lệ.</li><li>Có kill switch độc lập để dừng node có side effect; chuẩn bị rollback và runbook phục hồi.</li></ol>
+<h2>Chi phí và giấy phép: miễn phí phần mềm không có nghĩa miễn phí vận hành</h2>
+<p>Repository LangGraph công bố giấy phép MIT cho mã nguồn thư viện. Bạn có thể tự triển khai thư viện trên hạ tầng của mình mà không trả phí license cho LangGraph OSS. Tuy nhiên, PostgreSQL, compute, lưu trữ checkpoint, backup, mạng, giám sát và công vận hành vẫn có chi phí. API inference của nhà cung cấp model được tính riêng. Các dịch vụ hosted như LangSmith/Agent Server có điều khoản và giá riêng; không suy luận rằng MIT đồng nghĩa mọi dịch vụ cloud đều miễn phí.</p>
+<p>Đối với dự án ngân sách 0 đồng, bắt đầu bằng graph nhỏ, dữ liệu giả, InMemorySaver và model local hoặc API có quota miễn phí đã được xác minh. Chỉ chuyển sang PostgreSQL/hosted service khi đã đo tải, xác nhận chi phí và có phương án vận hành. Đừng bật workflow 24/7 chỉ vì bản demo chạy thành công.</p>
+<h2>Khi nào nên chọn LangGraph?</h2>
+<table><thead><tr><th>Nhu cầu</th><th>Hướng phù hợp</th></tr></thead><tbody><tr><td>Agent đơn giản, vòng lặp tool ngắn</td><td>Framework agent mức cao hơn có thể đủ.</td></tr><tr><td>Workflow có nhánh, state rõ, cần resume</td><td>LangGraph là lựa chọn phù hợp.</td></tr><tr><td>Workflow nghiệp vụ kéo dài, nhiều Activity và lịch sử bền vững</td><td>Đánh giá Temporal; có thể kết hợp với LangGraph ở lớp agent.</td></tr><tr><td>Cần quan sát trace, prompt và eval</td><td>Kết hợp Langfuse hoặc nền tảng observability tương ứng.</td></tr><tr><td>Cần gateway, quota và routing model</td><td>Đánh giá LiteLLM; gateway không thay thế graph orchestration.</td></tr></tbody></table>
+<h2>Checklist thử nghiệm nhỏ</h2>
+<ul><li>Tạo graph có ba node: draft, review, publish; chạy bằng dữ liệu giả.</li><li>Kiểm tra interrupt trả payload đúng và resume chỉ bằng cùng thread ID.</li><li>Thử reject, timeout, process restart và checkpoint database mất kết nối.</li><li>Thử cùng một operation ID hai lần để chứng minh side effect không bị lặp.</li><li>Thử sửa nội dung sau khi duyệt và xác nhận phải duyệt lại.</li><li>Đo latency, token, số checkpoint và chi phí; xác nhận log không chứa bí mật.</li><li>Chỉ đưa vào Preview sau khi có test tự động, rollback và kill switch.</li></ul>
+<p>LangGraph giúp biến agent từ một chuỗi lời gọi khó theo dõi thành workflow có state và đường đi rõ ràng. Nhưng độ tin cậy vẫn đến từ thiết kế quyền, idempotency, persistence, kiểm thử và người chịu trách nhiệm — không đến từ framework một mình.</p>
+<h2>Tài liệu chính thức tham khảo</h2>
+<ul><li><a href="https://docs.langchain.com/oss/python/langgraph/overview" rel="nofollow">LangGraph Overview — khái niệm và cài đặt</a>.</li><li><a href="https://docs.langchain.com/oss/python/langgraph/persistence" rel="nofollow">Persistence — checkpointer và store</a>.</li><li><a href="https://docs.langchain.com/oss/python/langgraph/interrupts" rel="nofollow">Interrupts — tạm dừng và resume sau phê duyệt</a>.</li><li><a href="https://docs.langchain.com/oss/python/langgraph/checkpointers" rel="nofollow">Checkpointers — checkpoint và fault tolerance</a>.</li><li><a href="https://docs.langchain.com/oss/python/langgraph/use-graph-api" rel="nofollow">Graph API — node, edge, routing và retry</a>.</li><li><a href="https://github.com/langchain-ai/langgraph/blob/main/LICENSE" rel="nofollow">GitHub LICENSE — giấy phép MIT của LangGraph</a>.</li></ul>
+<section class="related-articles" aria-labelledby="related-articles-title"><h2 id="related-articles-title">Bài viết liên quan</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan"><a href="/articles/temporal-durable-execution-ai-agent-workflow"><strong>Temporal: durable execution</strong><span>Workflow dài hạn, retry và phục hồi sau lỗi.</span></a><a href="/articles/langfuse-opentelemetry-giam-sat-ai-agent-tracing-danh-gia"><strong>Langfuse và OpenTelemetry</strong><span>Quan sát trace, token, chi phí và đánh giá.</span></a><a href="/articles/litellm-ai-gateway-quan-ly-model-chi-phi-va-quyen-truy-cap"><strong>LiteLLM AI Gateway</strong><span>Quản lý model, ngân sách và quyền truy cập.</span></a><a href="/articles/promptfoo-danh-gia-va-red-team-ai-agent"><strong>Promptfoo: đánh giá và red-team</strong><span>Kiểm thử prompt, RAG và bảo mật trước phát hành.</span></a></nav></section>
+</main><footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer></body></html>
