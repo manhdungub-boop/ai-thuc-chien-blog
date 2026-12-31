@@ -248,58 +248,18 @@ jobs:
               parser = PreviewTableParser()
               parser.feed(body)
               for row in parser.rows:
-                  if len(row) < 3 or row[2][0].strip() != expected[:7]:
+                  # Cloudflare Worker Preview comments have four columns:
+                  # Worker, Status, Deployment URL, Commit. Use the URL in
+                  # the row for this exact commit only.
+                  if len(row) < 4 or row[3][0].strip() != expected[:7]:
                       continue
-                  url = row[1][1]
+                  url = row[2][1]
                   if url and re.fullmatch(
-                      r"https://[a-f0-9]{8}-ai-thuc-chien-blog-auth-app-preview\.manhdungub\.workers\.dev",
+                      r"https://[a-f0-9]{8}-ai-thuc-chien-blog\.manhdungub\.workers\.dev",
                       url
                   ):
                       print(url)
                       raise SystemExit(0)
-
-          # Cloudflare's stable branch Preview alias can be updated before its
-          # PR comment's per-commit deployment table. Only use it after GitHub
-          # reports a successful Workers Builds check on this exact commit.
-          for body in reversed(bot_comments):
-              match = re.search(
-                  r"### Preview URL: (https://[a-z0-9-]+-ai-thuc-chien-blog-auth-app-preview\.manhdungub\.workers\.dev)",
-                  body
-              )
-              if match:
-                  print(match.group(1))
-                  raise SystemExit(0)
-
-          # Cloudflare's bot comment may retain an "in progress" row after the
-          # exact-SHA Workers Builds check succeeds. Its details URL contains
-          # the Preview slug. Derive the stable alias only from that successful
-          # exact-head check; route and security-header probes remain mandatory.
-          for check in cloudflare:
-              if check.get("status") != "completed" or check.get("conclusion") != "success":
-                  continue
-              details_url = check.get("details_url") or ""
-              match = re.search(
-                  r"/production/previews/([a-z0-9-]+)/builds/[0-9a-f-]+/?$",
-                  details_url
-              )
-              if match:
-                  slug = match.group(1)
-              elif re.search(r"/production/builds/[0-9a-f-]+/?$", details_url):
-                  # Preview builds created by a branch-specific Preview trigger
-                  # use the first 27 characters of the normalized branch name
-                  # as the stable alias. The check name is already restricted
-                  # to the dedicated Preview Worker above; HTTP and header
-                  # probes below remain mandatory.
-                  slug = re.sub(r"-+", "-", re.sub(r"[^a-z0-9-]+", "-", branch.lower())).strip("-")[:27].rstrip("-")
-              else:
-                  continue
-              if slug:
-                  print(
-                      "https://"
-                      + slug
-                      + "-ai-thuc-chien-blog-auth-app-preview.manhdungub.workers.dev"
-                  )
-                  raise SystemExit(0)
           raise SystemExit(1)
           PY
           )" || true
