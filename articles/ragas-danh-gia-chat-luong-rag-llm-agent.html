@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hướng dẫn Ragas đánh giá RAG và ứng dụng LLM: thiết kế evaluation dataset, đo faithfulness, answer relevancy, context precision/recall, chạy experiment v0.4 và đưa quality gate vào CI/CD."><meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/ragas-danh-gia-chat-luong-rag-llm-agent"><link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến"><meta property="og:title" content="Ragas: đánh giá chất lượng RAG và ứng dụng LLM bằng dữ liệu"><meta property="og:description" content="Xây evaluation dataset, đo retrieval và generation, chạy experiment Ragas v0.4 và đặt quality gate trước khi phát hành."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/ragas-danh-gia-chat-luong-rag-llm-agent"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Ragas: đánh giá chất lượng RAG và ứng dụng LLM bằng dữ liệu"><meta name="twitter:description" content="Xây evaluation dataset, đo retrieval và generation, chạy experiment Ragas v0.4 và đặt quality gate trước khi phát hành.">
+<title>Ragas: đánh giá chất lượng RAG và ứng dụng LLM bằng dữ liệu | AI Thực Chiến</title><link rel="stylesheet" href="../styles.css"></head>
+<body><a class="skip-link" href="#main-content">Bỏ qua nội dung</a><header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content"><div class="section-kicker">RAGAS · RAG EVALUATION · LLM QUALITY · CI/CD</div>
+<h1>Ragas: đánh giá chất lượng RAG và ứng dụng LLM bằng dữ liệu</h1><p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI · <strong>Chủ đề:</strong> RAG, LLMOps, Evaluation · <strong>Bài số:</strong> 115</p>
+<p class="lead">Một chatbot RAG có thể trả lời trôi chảy nhưng vẫn lấy sai tài liệu, bỏ sót dữ kiện hoặc bịa thêm chi tiết. Ragas giúp chuyển việc đánh giá từ cảm tính sang một bộ kiểm thử có dữ liệu, metric và lịch sử thí nghiệm — để biết lỗi nằm ở retrieval, generation hay cả hai.</p>
+<div class="article-callout"><strong>Điểm cần hiểu trước:</strong> Ragas là thư viện đánh giá, không phải vector database, framework xây chatbot hay model inference provider. Mã nguồn mở theo Apache-2.0; chi phí LLM judge, embedding và hạ tầng chạy đánh giá là khoản riêng.</div>
+<h2>1. Đánh giá RAG cần đo hai tầng</h2>
+<p>Một pipeline RAG có ít nhất hai nhóm thành phần: retriever tìm các đoạn tài liệu liên quan; generator tạo câu trả lời từ câu hỏi và context. Chỉ chấm câu trả lời cuối không cho biết nguyên nhân lỗi.</p>
+<ul><li><strong>Retrieval:</strong> tài liệu cần thiết có được tìm thấy không, và các đoạn tốt có được xếp ở vị trí hữu ích không?</li><li><strong>Generation:</strong> câu trả lời có bám sát context, đúng trọng tâm và đầy đủ không?</li><li><strong>End-to-end:</strong> người dùng có nhận được câu trả lời đúng mục tiêu, có thể kiểm chứng và an toàn không?</li></ul>
+<p>Ragas cung cấp metric cho RAG, so sánh văn bản, và cả các tình huống agent/tool-use như tool-call accuracy hoặc agent-goal accuracy. Metric cụ thể phụ thuộc phiên bản và loại ứng dụng; không nên mặc định một bộ điểm phù hợp cho mọi hệ thống.</p>
+<h2>2. Chọn metric đúng câu hỏi</h2>
+<table><thead><tr><th>Metric</th><th>Đo điều gì?</th><th>Dùng để phát hiện</th></tr></thead><tbody>
+<tr><td><strong>Faithfulness</strong></td><td>Các tuyên bố trong câu trả lời có được context hỗ trợ?</td><td>Thông tin bịa hoặc suy diễn không có căn cứ.</td></tr>
+<tr><td><strong>Answer / Response Relevancy</strong></td><td>Câu trả lời có thực sự giải quyết câu hỏi?</td><td>Lan man, thiếu trọng tâm hoặc trả lời lệch ý.</td></tr>
+<tr><td><strong>Context Precision</strong></td><td>Các context liên quan có được ưu tiên trong kết quả retrieval?</td><td>Retriever trả quá nhiều đoạn nhiễu hoặc xếp hạng kém.</td></tr>
+<tr><td><strong>Context Recall</strong></td><td>Context có chứa đủ thông tin cần cho câu trả lời tham chiếu?</td><td>Retriever bỏ sót tài liệu hoặc chunk quan trọng.</td></tr>
+<tr><td><strong>Factual Correctness</strong></td><td>Đáp án có đúng so với reference?</td><td>Thông tin sai khi có đáp án chuẩn để đối chiếu.</td></tr>
+<tr><td><strong>Noise Sensitivity</strong></td><td>Hệ thống phản ứng thế nào khi context chứa thông tin nhiễu?</td><td>Model bị đánh lạc hướng bởi tài liệu không liên quan.</td></tr>
+</tbody></table>
+<p>Không nên gộp mọi metric thành một điểm tổng duy nhất. Ví dụ: Faithfulness cao nhưng Answer Relevancy thấp có thể là câu trả lời bám tài liệu nhưng không giải quyết câu hỏi. Context Recall thấp gợi ý lỗi ở retrieval; Faithfulness thấp gợi ý generator không bám context hoặc context chưa đủ rõ.</p>
+<h2>3. Tạo evaluation dataset có chất lượng</h2>
+<p>Mỗi mẫu kiểm thử nên phản ánh một tình huống thực tế và lưu lại đầu vào, tài liệu được truy xuất, câu trả lời của ứng dụng và reference đã được con người xác minh. Với single-turn RAG, cấu trúc dữ liệu thường có các trường:</p>
+<pre><code>{
+  "user_input": "Chính sách đổi trả trong bao nhiêu ngày?",
+  "retrieved_contexts": [
+    "Khách hàng có thể yêu cầu đổi trả trong vòng 14 ngày..."
+  ],
+  "response": "Bạn có thể yêu cầu đổi trả trong 14 ngày.",
+  "reference": "Thời hạn đổi trả là 14 ngày kể từ ngày nhận hàng."
+}</code></pre>
+<p>Reference phải được tạo từ tài liệu nguồn hoặc người có chuyên môn, không sao chép đầu ra của chính hệ thống đang được kiểm thử. Nếu dùng output model làm ground truth, phép đánh giá dễ trở thành vòng lặp tự xác nhận.</p>
+<p>Bộ dữ liệu ban đầu nên bao gồm câu hỏi phổ biến, câu hỏi mơ hồ, tài liệu thiếu, nhiều nguồn mâu thuẫn, dữ liệu cũ, câu hỏi ngoài phạm vi và prompt injection nằm trong tài liệu. Gắn nhãn loại lỗi để sau này phân tích theo nhóm, thay vì chỉ nhìn điểm trung bình.</p>
+<h2>4. Bắt đầu nhanh với Ragas</h2>
+<p>Tài liệu chính thức hiện hướng dẫn tạo project mẫu bằng CLI. Cách này tốt hơn việc sao chép một đoạn API cũ, vì Ragas v0.4 đã chuyển kiến trúc từ đánh giá đơn lẻ sang experiment có cấu trúc.</p>
+<pre><code># Tạo project đánh giá RAG bằng uvx
+uvx ragas quickstart rag_eval
+cd rag_eval
+
+# Cài các dependency của project mẫu
+uv sync
+
+# Đọc và tùy chỉnh evals.py, rag.py theo ứng dụng của bạn
+</code></pre>
+<p>Quickstart mặc định có thể cấu hình một nhà cung cấp model cần API key. Trước khi chạy, kiểm tra provider, model, giới hạn token và chính sách lưu dữ liệu. Có thể cấu hình provider khác hoặc model local; “thư viện miễn phí” không đồng nghĩa mọi lần đánh giá đều miễn phí.</p>
+<h2>5. Ragas v0.4: dùng experiment thay vì bê nguyên API cũ</h2>
+<p>Ragas v0.4 đưa workflow sang hướng experiment-based: định nghĩa kết quả cần đo, chạy trên từng mẫu, lưu kết quả có cấu trúc và so sánh giữa các lần thay đổi. Ví dụ dưới đây minh họa pattern chính thức với hai metric; phần khởi tạo LLM evaluator cần được cấu hình theo provider bạn chọn.</p>
+<pre><code>from pydantic import BaseModel
+from ragas import experiment
+from ragas.metrics.collections import Faithfulness, AnswerRelevancy
+
+# evaluator_llm phải được cấu hình bằng provider/model phù hợp
+class EvalResult(BaseModel):
+    faithfulness: float
+    answer_relevancy: float
+
+@experiment(EvalResult)
+async def evaluate_row(row):
+    faith = Faithfulness(llm=evaluator_llm)
+    relevancy = AnswerRelevancy(llm=evaluator_llm)
+
+    faith_score = await faith.ascore(
+        response=row.response,
+        retrieved_contexts=row.retrieved_contexts,
+    )
+    relevancy_score = await relevancy.ascore(
+        user_input=row.user_input,
+        response=row.response,
+    )
+
+    return EvalResult(
+        faithfulness=faith_score.value,
+        answer_relevancy=relevancy_score.value,
+    )
+
+# dataset là EvaluationDataset đã chuẩn bị
+results = await evaluate_row(dataset)</code></pre>
+<p>Đây là khung tích hợp cần bổ sung cấu hình evaluator và kiểu sample tương ứng với project; không phải script độc lập có thể chạy nguyên xi nếu chưa có provider. Với codebase hiện hữu, hãy khóa phiên bản dependency, chạy thử trên vài mẫu, kiểm tra schema và xác nhận metric nhận đủ trường bắt buộc trước khi đưa vào CI.</p>
+<h2>6. Đưa evaluation vào CI/CD mà không tạo false confidence</h2>
+<p>Quality gate nên kết hợp metric tự động với kiểm tra xác định và đánh giá thủ công:</p>
+<ol><li><strong>Dataset cố định:</strong> lưu bộ câu hỏi chuẩn, reference và phiên bản nguồn tài liệu.</li><li><strong>Baseline:</strong> chạy phiên bản đang hoạt động để có mốc so sánh.</li><li><strong>Candidate:</strong> chạy cùng dataset trên thay đổi prompt, retriever, chunking hoặc model.</li><li><strong>Ngưỡng theo metric:</strong> ví dụ faithfulness không giảm quá mức cho phép; context recall không tụt; exact-match hoặc schema test phải đạt.</li><li><strong>Phân tích mẫu lỗi:</strong> xem từng case giảm điểm, không chỉ nhìn average.</li><li><strong>Human review:</strong> duyệt thay đổi có ảnh hưởng lớn đến người dùng, dữ liệu nhạy cảm hoặc nghiệp vụ quan trọng.</li></ol>
+<p>Không nên đặt một ngưỡng phổ quát như “mọi metric phải trên 0,9”. Ngưỡng phải dựa trên baseline, độ khó của dataset, mức độ rủi ro và biến động của evaluator. Nếu dùng LLM làm judge, kết quả có thể không hoàn toàn xác định; nên cố định evaluator/version, chạy lặp khi cần và dùng khoảng tin cậy hoặc phân tích theo nhóm mẫu.</p>
+<h2>7. Kiểm soát chi phí, quyền riêng tư và rủi ro đánh giá</h2>
+<ul><li><strong>Chi phí:</strong> metric LLM-based có thể gọi evaluator nhiều lần; embedding-based metric cũng cần model embedding. Ước tính số mẫu × metric × số lần gọi trước khi chạy toàn bộ dataset.</li><li><strong>Local-first:</strong> chọn metric không dùng LLM hoặc model local khi phù hợp, nhưng tính cả compute, RAM/VRAM và thời gian vận hành.</li><li><strong>Dữ liệu:</strong> loại bỏ PII, access token, bí mật và dữ liệu khách hàng không cần thiết trước khi gửi sang evaluator bên ngoài.</li><li><strong>Bias của judge:</strong> evaluator có thể có blind spot giống model sinh; đối chiếu bằng reference, kiểm tra thủ công và một evaluator khác khi quyết định quan trọng.</li><li><strong>Dataset leakage:</strong> không dùng cùng một tập kiểm thử để liên tục tinh chỉnh prompt rồi tuyên bố chất lượng tổng quát tăng; giữ holdout set.</li><li><strong>Prompt injection:</strong> tài liệu truy xuất là dữ liệu không đáng tin, không phải chỉ thị cho evaluator hoặc agent. Kiểm thử các mẫu có lệnh độc hại được nhúng trong context.</li></ul>
+<h2>8. Kết hợp Ragas với Langfuse và các công cụ khác</h2>
+<p>Ragas trả lời “chất lượng có đạt tiêu chí không?”; Langfuse giúp quan sát trace, quản lý dataset/experiment và theo dõi vận hành; Promptfoo phù hợp với kiểm thử prompt và red-team; vector database chịu trách nhiệm lưu trữ và truy xuất. Các công cụ bổ trợ nhau, không thay thế lẫn nhau.</p>
+<table><thead><tr><th>Nhu cầu</th><th>Vai trò phù hợp</th></tr></thead><tbody><tr><td>Đánh giá retrieval và câu trả lời</td><td>Ragas</td></tr><tr><td>Trace, session, chi phí và quan sát runtime</td><td>Langfuse / OpenTelemetry</td></tr><tr><td>Prompt test, adversarial test và policy checks</td><td>Promptfoo</td></tr><tr><td>Lưu vector và tìm kiếm ngữ nghĩa</td><td>Qdrant hoặc vector store đang dùng</td></tr></tbody></table>
+<h2>9. Checklist trước khi bật Production</h2>
+<ul><li>Dataset có nguồn, phiên bản, reference và chủ sở hữu.</li><li>Metric được chọn đúng mục tiêu; đã biết metric nào cần LLM/embedding.</li><li>Baseline và holdout set được lưu riêng.</li><li>Ngưỡng được xác định theo rủi ro và có phân tích case-level.</li><li>Chi phí evaluator, timeout, retry và concurrency có giới hạn.</li><li>PII/secrets được lọc; quyền truy cập kết quả đánh giá được kiểm soát.</li><li>CI chặn release khi regression nghiêm trọng; có human approval và rollback.</li></ul>
+<h2>Kết luận</h2>
+<p>Ragas giúp nhóm phát triển biến chất lượng RAG/LLM thành một quy trình có thể đo, lặp lại và cải thiện. Bắt đầu từ dataset nhỏ nhưng được xác minh, chọn metric phản ánh đúng lỗi, thiết lập baseline rồi mới mở rộng. Một điểm số đẹp không thay thế việc kiểm tra bằng chứng, dữ liệu nguồn và trải nghiệm thực tế của người dùng.</p>
+<section class="related-articles" aria-labelledby="related-articles-title"><h2 id="related-articles-title">Bài viết liên quan</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan"><a href="/articles/langfuse-observability-tracing-evaluation-ai-agent-production"><strong>Langfuse</strong><span>Trace, dataset, experiment và quan sát Agent.</span></a><a href="/articles/promptfoo-danh-gia-va-red-team-ai-agent"><strong>Promptfoo</strong><span>Kiểm thử prompt, policy và red-team.</span></a><a href="/articles/arize-phoenix-theo-doi-danh-gia-va-cai-thien-ai-agent"><strong>Arize Phoenix</strong><span>Trace và đánh giá AI Agent.</span></a><a href="/articles/opentelemetry-collector-thu-thap-loc-bao-ve-telemetry-ai-agent"><strong>OpenTelemetry Collector</strong><span>Thu thập và bảo vệ telemetry.</span></a></nav></section>
+<h2>Nguồn tham khảo chính thức</h2><ul><li><a href="https://docs.ragas.io/en/stable/" rel="nofollow">Ragas Documentation</a>.</li><li><a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/" rel="nofollow">Available Metrics</a>.</li><li><a href="https://docs.ragas.io/en/stable/getstarted/quickstart/" rel="nofollow">Quickstart</a>.</li><li><a href="https://docs.ragas.io/en/stable/howtos/migrations/migrate_from_v03_to_v04/" rel="nofollow">Migration guide v0.3 to v0.4</a>.</li><li><a href="https://github.com/vibrantlabsai/ragas" rel="nofollow">Ragas GitHub repository and Apache-2.0 license</a>.</li></ul>
+</main><footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2027 AI Thực Chiến</span></footer></body></html>
