@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-31T00:00:00+07:00",
+  "generated_at": "2026-12-31T14:17:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -2223,6 +2223,45 @@
         "metrics",
         "logs",
         "self-hosted"
+      ]
+    },
+    {
+      "id": "garak",
+      "name": "Garak",
+      "vendor": "NVIDIA / cộng đồng Garak",
+      "website": "https://garak.ai/",
+      "categories": [
+        "ai-security",
+        "llm-red-teaming",
+        "testing",
+        "developer"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Apache-2.0",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "description": "Công cụ dòng lệnh red-team LLM/AI Agent bằng probes và detectors để phát hiện các điểm yếu như prompt injection, rò rỉ dữ liệu, jailbreak, hallucination và misinformation.",
+      "free_tier_summary": "Phần mềm Garak miễn phí và mã nguồn mở theo Apache-2.0. Chi phí chạy model/API, máy tính, GPU, lưu trữ và xử lý kết quả không được bao gồm; chỉ kiểm thử mục tiêu được phép, ưu tiên staging/cục bộ và giới hạn request. Không coi kết quả quét là chứng nhận an toàn.",
+      "official_sources": [
+        "https://github.com/NVIDIA/garak",
+        "https://garak.ai/",
+        "https://reference.garak.ai/",
+        "https://github.com/NVIDIA/garak/blob/main/FAQ.md"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "llm-security",
+        "red-team",
+        "prompt-injection",
+        "data-leakage",
+        "jailbreak",
+        "agent-security"
       ]
     }
   ]

@@ -495,5 +495,13 @@
     <pubDate>Wed, 30 Dec 2026 10:30:00 +0700</pubDate>
     <description>Hướng dẫn kết hợp OpenTelemetry và Langfuse để quan sát AI Agent: trace luồng tool, đo latency/token, đánh giá chất lượng, bảo vệ dữ liệu và chọn mô hình triển khai phù hợp ngân sách.</description>
   </item>
-  </channel>
+    <item>
+    <title>Garak: kiểm thử bảo mật LLM và AI Agent trước khi phát hành</title>
+    <link>https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/garak-kiem-thu-bao-mat-llm-ai-agent-red-team</link>
+    <guid isPermaLink="true">https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/garak-kiem-thu-bao-mat-llm-ai-agent-red-team</guid>
+    <author>DUNG - AI</author>
+    <pubDate>Thu, 31 Dec 2026 14:17:00 +0700</pubDate>
+    <description>Hướng dẫn dùng Garak để red-team LLM và AI Agent: chọn probe, kiểm thử prompt injection, rò rỉ dữ liệu, jailbreak, giới hạn phạm vi và đưa kết quả vào cổng phát hành an toàn.</description>
+  </item>
+</channel>
 </rss>
