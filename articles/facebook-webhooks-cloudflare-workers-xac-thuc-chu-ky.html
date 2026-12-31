@@ -36,7 +36,7 @@
 <p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> Facebook Webhooks, Cloudflare Workers và bảo mật sự kiện · <strong>Thời gian đọc:</strong> 9–11 phút</p>
 <p>Khi Facebook gửi thông báo bình luận hoặc thay đổi trên Page, webhook giúp hệ thống nhận sự kiện thay vì liên tục hỏi API xem có dữ liệu mới hay chưa. Nhưng endpoint công khai cũng là ranh giới tin cậy: bất kỳ ai có thể gửi HTTP request đến URL đó. Vì vậy, không được parse payload rồi hành động ngay. Cần xác minh callback, kiểm tra chữ ký trên đúng raw body, chống xử lý lặp và chỉ chuyển sự kiện hợp lệ sang bước xử lý tiếp theo.</p>
 <h2>1. Hai loại request: verification và event notification</h2>
-<p>Meta mô tả endpoint webhook cần xử lý yêu cầu xác minh khi cấu hình callback và các thông báo sự kiện gửi bằng HTTPS. Ở bước xác minh, endpoint kiểm tra <code>hub.verify_token</code> với token do ứng dụng cấu hình, sau đó trả về đúng giá trị <code>hub.challenge</code>. Không được chấp nhận challenge chỉ vì request có tham số này; phải so khớp token bằng một phép so sánh an toàn.</p>
+<p>Meta mô tả endpoint webhook cần xử lý yêu cầu xác minh khi cấu hình callback và các thông báo sự kiện gửi bằng HTTPS. Ở bước xác minh, endpoint kiểm tra <code>hub.verify_token</code> với token do ứng dụng cấu hình, sau đó trả về đúng giá trị <code>hub.challenge</code>. Không được chấp nhận challenge chỉ vì request có tham số này; hãy so khớp token bằng phép so sánh chống timing attack. Cloudflare Workers cung cấp <code>crypto.subtle.timingSafeEqual()</code>.</p>
 <p>Thông báo sự kiện được gửi bằng HTTP POST với JSON payload và header <code>X-Hub-Signature-256</code>. Header có tiền tố <code>sha256=</code>; phần còn lại là chữ ký SHA-256 dựa trên payload và App Secret. Meta khuyến nghị xác thực chữ ký trước khi tin nội dung.</p>
 <h2>2. Xác thực chữ ký trước khi parse JSON</h2>
 <p>Điểm dễ mắc lỗi là gọi <code>request.json()</code> trước, sau đó serialize object lại để tính hash. Việc serialize lại có thể thay đổi khoảng trắng, thứ tự hoặc biểu diễn JSON; chữ ký phải được kiểm tra trên chính các byte nhận được. Trong Cloudflare Workers, Web Crypto có sẵn qua <code>crypto.subtle</code>, không cần cài thư viện mật mã bên ngoài.</p>
@@ -71,9 +71,16 @@
       const token = url.searchParams.get("hub.verify_token");
       const challenge = url.searchParams.get("hub.challenge");
 
-      if (mode === "subscribe" &&
-          token === env.META_VERIFY_TOKEN &&
-          challenge) {
+      const expected = env.META_VERIFY_TOKEN || "";
+      const supplied = token || "";
+      const tokenMatches = supplied.length === expected.length &&
+        supplied.length > 0 &&
+        crypto.subtle.timingSafeEqual(
+          new TextEncoder().encode(supplied),
+          new TextEncoder().encode(expected)
+        );
+
+      if (mode === "subscribe" && tokenMatches && challenge) {
         return new Response(challenge, { status: 200 });
       }
       return new Response("Forbidden", { status: 403 });
