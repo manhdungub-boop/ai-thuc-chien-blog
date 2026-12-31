@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-31T14:17:00+07:00",
+  "generated_at": "2026-12-31T17:55:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -2262,6 +2262,51 @@
         "data-leakage",
         "jailbreak",
         "agent-security"
+      ]
+    },
+    {
+      "id": "temporal",
+      "name": "Temporal",
+      "vendor": "Temporal Technologies Inc.",
+      "website": "https://temporal.io/",
+      "categories": [
+        "automation",
+        "agents",
+        "workflow",
+        "developer"
+      ],
+      "pricing_model": "self_hosted_free_and_cloud_paid",
+      "pricing_status": "self_hosted_free",
+      "license": "MIT for the Temporal open-source server repository; verify third-party integrations and dependencies separately.",
+      "platforms": [
+        "self_hosted",
+        "cloud",
+        "docker",
+        "kubernetes",
+        "api"
+      ],
+      "description": "Nền tảng durable execution để điều phối workflow nhiều bước, lưu lịch sử tiến trình, retry Activity và phục hồi sau khi Worker hoặc hạ tầng gặp sự cố; phù hợp với AI Agent dài hạn và human-in-the-loop.",
+      "free_tier_summary": "Temporal Server là phần mềm mã nguồn mở MIT, có thể tự host mà không mất phí license. Hạ tầng chạy service, database, backup, lưu trữ, băng thông và công sức vận hành vẫn có thể phát sinh chi phí; tự host không đồng nghĩa 24/7 miễn phí. Temporal Cloud hiện công bố $150 credit trong 90 ngày và $5 usage credit mỗi tháng; Pay-As-You-Go bắt đầu từ $50/một triệu actions, cộng phí storage. Không coi Cloud là gói miễn phí vô hạn và cần theo dõi chi phí trước khi dùng. Activity có thể được retry sau timeout/lỗi; thao tác bên ngoài cần idempotency key hoặc deduplication ở hệ thống đích để tránh tác động trùng. Workflow code phải deterministic; đặt I/O và lời gọi model/tool trong Activity.",
+      "official_sources": [
+        "https://temporal.io/",
+        "https://docs.temporal.io/durable-execution",
+        "https://docs.temporal.io/ai",
+        "https://docs.temporal.io/activity-execution",
+        "https://temporal.io/pricing",
+        "https://github.com/temporalio/temporal/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "durable-execution",
+        "workflow-orchestration",
+        "ai-agent",
+        "retry",
+        "recovery",
+        "human-in-the-loop",
+        "self-hosted",
+        "mit"
       ]
     }
   ]
