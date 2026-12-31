@@ -107,6 +107,13 @@ if (catalog.tools.length === 60) {
   assert.ok(promptfoo.official_sources.includes("https://www.promptfoo.dev/pricing/"), "Promptfoo pricing source must be official");
   assert.ok(promptfoo.free_tier_summary.includes("100.000 probes"), "Promptfoo entry must disclose the signed-out monthly probe limit");
   assert.ok(promptfoo.free_tier_summary.includes("không có nghĩa mọi dữ liệu ở lại máy"), "Promptfoo entry must disclose provider data flows");
+  const litellm = catalog.tools.find(t => t.id === "litellm");
+  assert.ok(litellm, "LiteLLM must exist in the 60-record catalog");
+  assert.equal(litellm.status, "active", "LiteLLM must be active");
+  assert.equal(litellm.verification_status, "verified", "LiteLLM must be source-verified");
+  assert.ok(litellm.license.includes("outside litellm/enterprise"), "LiteLLM license scope must distinguish Enterprise directory");
+  assert.ok(litellm.free_tier_summary.includes("PostgreSQL/database"), "LiteLLM entry must disclose database requirement for budgets");
+  assert.ok(litellm.free_tier_summary.includes("Inference/model/provider APIs tính phí riêng"), "LiteLLM entry must distinguish software license from inference charges");
 }
 if (catalog.tools.length === 56) {
   for (const id of ["amazon-bedrock", "amazon-bedrock-agentcore"]) {
