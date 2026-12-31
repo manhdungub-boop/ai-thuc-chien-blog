@@ -2176,6 +2176,54 @@
         "security-testing",
         "open-source"
       ]
+    },
+    {
+      "id": "opentelemetry-collector",
+      "name": "OpenTelemetry Collector",
+      "vendor": "Cloud Native Computing Foundation (CNCF) / OpenTelemetry project",
+      "website": "https://opentelemetry.io/docs/collector/",
+      "categories": [
+        "observability",
+        "monitoring",
+        "logging",
+        "tracing",
+        "metrics",
+        "developer",
+        "automation"
+      ],
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
+      "license": "Apache License 2.0 for the OpenTelemetry Collector core repository; verify component/distribution dependencies and their individual licenses before deployment.",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos",
+        "docker",
+        "kubernetes",
+        "self_hosted",
+        "cloud"
+      ],
+      "description": "Bộ thu thập telemetry trung lập nhà cung cấp, nhận, xử lý, lọc và xuất traces, metrics, logs qua các pipeline; hỗ trợ kết nối nhiều nguồn và backend.",
+      "free_tier_summary": "Phần mềm OpenTelemetry Collector mã nguồn mở, không thu phí license. Tự vận hành cần máy chủ/container, lưu trữ, băng thông và công sức quản trị; backend SaaS hoặc hạ tầng đích có thể tính phí riêng. Có thể thử local với debug exporter để kiểm tra luồng trước khi kết nối backend trả phí. Mức độ ổn định của từng receiver, processor và exporter khác nhau; kiểm tra component stability, bảo mật endpoint, TLS, auth, sampling và redaction trước Production.",
+      "official_sources": [
+        "https://opentelemetry.io/docs/collector/",
+        "https://opentelemetry.io/docs/collector/architecture/",
+        "https://github.com/open-telemetry/opentelemetry-collector/blob/main/LICENSE"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "open-source",
+        "apache-2.0",
+        "observability",
+        "otel",
+        "collector",
+        "traces",
+        "metrics",
+        "logs",
+        "self-hosted"
+      ]
     }
   ]
 }
