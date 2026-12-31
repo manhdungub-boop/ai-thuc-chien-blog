@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="description" content="Checklist kiểm định công cụ AI trước khi kết nối: xác minh nhà phát hành, quyền truy cập, dữ liệu, prompt injection, chi phí, logging, rollback và phê duyệt.">
+<meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<title>Kiểm định công cụ AI trước khi kết nối: bảo mật, dữ liệu và chi phí</title>
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/kiem-dinh-cong-cu-ai-truoc-khi-ket-noi">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml"><link rel="stylesheet" href="../styles.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến | DUNG - AI">
+<meta property="og:title" content="Kiểm định công cụ AI trước khi kết nối: bảo mật, dữ liệu và chi phí"><meta property="og:description" content="Checklist kiểm định công cụ AI trước khi kết nối: xác minh nhà phát hành, quyền truy cập, dữ liệu, prompt injection, chi phí, logging, rollback và phê duyệt."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/kiem-dinh-cong-cu-ai-truoc-khi-ket-noi">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Kiểm định công cụ AI trước khi kết nối: bảo mật, dữ liệu và chi phí"><meta name="twitter:description" content="Checklist kiểm định công cụ AI trước khi kết nối: xác minh nhà phát hành, quyền truy cập, dữ liệu, prompt injection, chi phí, logging, rollback và phê duyệt.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Kiểm định công cụ AI trước khi kết nối: bảo mật, dữ liệu và chi phí","description":"Checklist kiểm định công cụ AI trước khi kết nối: xác minh nhà phát hành, quyền truy cập, dữ liệu, prompt injection, chi phí, logging, rollback và phê duyệt.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/kiem-dinh-cong-cu-ai-truoc-khi-ket-noi","mainEntityOfPage":{"@type":"WebPage","@id":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/kiem-dinh-cong-cu-ai-truoc-khi-ket-noi"},"datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script>
+</head><body>
+<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content">
+<div class="section-kicker">AI TOOL SECURITY · DUE DILIGENCE · AI BANK</div>
+<h1 style="font-size:clamp(38px,6vw,64px);letter-spacing:-2px">Kiểm định công cụ AI trước khi kết nối: bảo mật, dữ liệu và chi phí</h1>
+<figure class="article-diagram" data-article-diagram="kiem-dinh-cong-cu-ai-truoc-khi-ket-noi" role="group" aria-labelledby="article-diagram-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi" style="max-width:620px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 600 300" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi article-diagram-desc-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi" style="display:block;max-width:100%;height:auto">
+<title id="article-diagram-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi">Quy trình kiểm định công cụ AI trước khi kết nối</title>
+<desc id="article-diagram-desc-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi">Ba cổng: xác minh nhà phát hành và nguồn, đánh giá quyền dữ liệu và bảo mật, thử nghiệm giới hạn rồi phê duyệt hoặc từ chối.</desc>
+<defs><linearGradient id="diagram-accent-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi" x1="0" x2="1"><stop offset="0" stop-color="#55d6b5"/><stop offset="1" stop-color="#8ab4ff"/></linearGradient></defs>
+<text x="300" y="30" text-anchor="middle" fill="#73dfc2" font-size="15" font-weight="700" letter-spacing="2">AI TOOL DUE DILIGENCE</text>
+<rect x="35" y="48" width="530" height="62" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="79" r="16" fill="url(#diagram-accent-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi)"/><text x="68" y="85" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">1</text><text x="98" y="75" fill="#eef4ff" font-size="16" font-weight="700">Xác minh nguồn và nhà phát hành</text><text x="98" y="94" fill="#aebbd0" font-size="12">domain chính thức, pháp nhân, tài liệu và cập nhật</text>
+<rect x="35" y="128" width="530" height="62" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="159" r="16" fill="url(#diagram-accent-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi)"/><text x="68" y="165" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">2</text><text x="98" y="155" fill="#eef4ff" font-size="16" font-weight="700">Đánh giá quyền, dữ liệu và rủi ro</text><text x="98" y="174" fill="#aebbd0" font-size="12">OAuth scope, retention, logs, prompt injection</text>
+<rect x="35" y="208" width="530" height="62" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="239" r="16" fill="url(#diagram-accent-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi)"/><text x="68" y="245" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">3</text><text x="98" y="235" fill="#eef4ff" font-size="16" font-weight="700">Thử nghiệm nhỏ, duyệt hoặc từ chối</text><text x="98" y="254" fill="#aebbd0" font-size="12">sandbox, quota, kill switch và rollback</text>
+</svg>
+<figcaption style="margin-top:10px;color:var(--muted);font-size:13px;line-height:1.6">Không kết nối chỉ vì công cụ có bản miễn phí hoặc được AI giới thiệu. Mọi quyền truy cập phải được chứng minh là cần thiết và có thể thu hồi.</figcaption>
+</figure>
+<p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Khi trích dẫn hoặc sử dụng lại bài viết, vui lòng ghi rõ tác giả <strong>DUNG - AI</strong>, nguồn <strong>AI Thực Chiến Blog</strong> và liên kết về bài viết gốc.</p><p>Bài viết mô tả nguyên tắc triển khai an toàn; hạn mức và tính năng dịch vụ có thể thay đổi, cần đối chiếu trang chính thức trước khi sử dụng.</p></section>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> AI Bank, bảo mật công cụ, quyền dữ liệu và đánh giá nhà cung cấp · <strong>Thời gian đọc:</strong> 10–12 phút</p>
+<p>Một công cụ AI có giao diện đẹp hoặc gói miễn phí chưa đủ điều kiện để kết nối vào quy trình thật. Khi cấp quyền đọc tệp, email, CRM, repository, lịch hoặc đăng nội dung, bạn đang đưa một thành phần bên ngoài vào ranh giới tin cậy của hệ thống. AI Bank vì vậy cần lưu cả lợi ích, chi phí và bằng chứng an toàn — không chỉ tên công cụ.</p>
+<h2>1. Xác minh đúng nhà phát hành và nguồn chính thức</h2>
+<ul>
+<li>Đi từ website chính thức, trang tài liệu, trang giá và trang chính sách quyền riêng tư; không dùng domain quảng cáo hoặc link rút gọn làm nguồn duy nhất.</li>
+<li>Đối chiếu tên pháp nhân/nhà phát hành, domain, trang hỗ trợ, repository chính thức và lịch sử cập nhật.</li>
+<li>Với tiện ích mở rộng, MCP server, plugin hoặc action bên thứ ba, xác minh chủ sở hữu package/repository, nguồn phát hành và cơ chế cập nhật.</li>
+<li>Lưu URL nguồn, ngày kiểm tra và phần thông tin đã xác minh. Nếu không có bằng chứng, đặt trạng thái needs_review thay vì đoán.</li>
+</ul>
+<p>Không nhầm chứng nhận tài khoản, lượt sao GitHub hoặc bài đánh giá cộng đồng với bằng chứng an toàn. Chúng là tín hiệu tham khảo, không thay thế việc đọc tài liệu và kiểm thử.</p>
+<h2>2. Lập bản đồ dữ liệu trước khi cấp quyền</h2>
+<p>Ghi rõ công cụ cần dữ liệu gì, gửi dữ liệu đến đâu, lưu trong bao lâu, ai có thể truy cập và cách xóa. Với OAuth, đọc từng scope thay vì chỉ nhìn nút “Connect”. Với API key, tạo key riêng cho tích hợp, chỉ cấp quyền cần thiết, đặt giới hạn và khả năng thu hồi.</p>
+<table>
+<thead><tr><th>Nhóm dữ liệu</th><th>Câu hỏi bắt buộc</th><th>Quy tắc mặc định</th></tr></thead>
+<tbody>
+<tr><td>Tệp và tài liệu</td><td>Có tải lên máy chủ bên thứ ba? Có dùng để huấn luyện?</td><td>Không đưa dữ liệu nhạy cảm vào thử nghiệm.</td></tr>
+<tr><td>Email, lịch, CRM</td><td>Chỉ đọc hay có thể gửi, sửa, xóa?</td><td>Ưu tiên read-only; tách quyền ghi.</td></tr>
+<tr><td>Repository và cloud</td><td>Token có thể sửa code, secrets hoặc hạ tầng?</td><td>Scope nhỏ, repo riêng, môi trường Preview.</td></tr>
+<tr><td>Hội thoại và log</td><td>Log có chứa prompt, PII, token hoặc nội dung riêng tư?</td><td>Redact, giới hạn retention và quyền xem.</td></tr>
+</tbody></table>
+<h2>3. Kiểm tra các rủi ro đặc thù của AI</h2>
+<p>OWASP nêu các nhóm rủi ro quan trọng như prompt injection, xử lý đầu ra không an toàn, lộ thông tin nhạy cảm, plugin thiết kế thiếu an toàn và excessive agency. Hãy kiểm tra cả đầu vào lẫn đầu ra: văn bản lấy từ web, email, file và bình luận đều là dữ liệu không tin cậy, không phải chỉ dẫn hệ thống.</p>
+<ul>
+<li><strong>Prompt injection:</strong> thử nội dung yêu cầu agent bỏ qua quy tắc, tiết lộ dữ liệu hoặc gọi công cụ ngoài mục đích.</li>
+<li><strong>Excessive agency:</strong> xác định rõ công cụ nào chỉ đọc, công cụ nào ghi, và hành động nào cần con người phê duyệt.</li>
+<li><strong>Insecure output handling:</strong> xác thực schema, URL, SQL, HTML và tham số trước khi chuyển cho hệ thống khác.</li>
+<li><strong>Data leakage:</strong> kiểm tra log, telemetry, prompt history, file tải lên và dữ liệu được gửi tới nhà cung cấp.</li>
+<li><strong>Supply chain:</strong> pin phiên bản, kiểm tra nguồn package và đánh giá quyền của plugin/action/MCP server.</li>
+</ul>
+<h2>4. Thử nghiệm trong sandbox, không dùng dữ liệu thật</h2>
+<p>Tạo tài khoản thử hoặc workspace riêng, dùng dữ liệu giả lập và chỉ cấp quyền tối thiểu. Kiểm tra luồng thành công, lỗi xác thực, timeout, rate limit, retry, xóa dữ liệu và thu hồi token. Ghi lại kết quả cùng phiên bản ứng dụng, ngày kiểm tra và giới hạn đã phát hiện.</p>
+<pre><code>tool_candidate = {
+  "publisher_verified": true,
+  "official_docs": true,
+  "data_map_complete": true,
+  "permissions_minimized": true,
+  "sandbox_test_passed": true,
+  "cost_and_limits_verified": true,
+  "rollback_and_revoke_tested": true
+}
+
+if not all(tool_candidate.values()):
+    status = "needs_review"
+else:
+    status = "eligible_for_human_approval"</code></pre>
+<p>Đây là pseudo-code minh họa tiêu chí. Không dùng nó như chương trình tự cấp quyền. Việc đưa công cụ vào danh mục active vẫn cần người có thẩm quyền duyệt và kiểm tra lại bằng chứng.</p>
+<h2>5. Tính chi phí thật, không chỉ nhìn nhãn “Free”</h2>
+<p>Ghi rõ gói miễn phí áp dụng cho cá nhân hay tổ chức, số lượt gọi, token, dung lượng, số người dùng, thời hạn dùng thử, giới hạn API, giới hạn xuất dữ liệu và điều kiện nâng cấp. Phân biệt free tier duy trì lâu dài với trial có ngày hết hạn. Tính thêm chi phí phát sinh do lưu trữ, egress, inference, automation runs và dịch vụ phụ thuộc.</p>
+<p>Nếu bảng giá không công bố rõ hạn mức hoặc tài liệu mâu thuẫn, ghi “chưa xác minh” và không quảng bá công cụ là miễn phí không giới hạn. Với yêu cầu 0 đồng, lựa chọn an toàn là không bật tính năng có thể tự động tính phí và đặt hard-stop trước ngưỡng.</p>
+<h2>6. Chấm điểm và quyết định đưa vào AI Bank</h2>
+<p>Có thể dùng thang nội bộ 100 điểm để sắp xếp mức ưu tiên, không xem đây là chứng nhận bảo mật:</p>
+<ul>
+<li>Nhà phát hành và tài liệu chính thức: 15 điểm.</li>
+<li>Quyền truy cập, bảo vệ dữ liệu và khả năng thu hồi: 25 điểm.</li>
+<li>Kiểm thử sandbox, độ ổn định và xử lý lỗi: 20 điểm.</li>
+<li>Giá, quota và chi phí phụ thuộc: 15 điểm.</li>
+<li>Khả năng xuất dữ liệu, xóa dữ liệu và tránh khóa nhà cung cấp: 10 điểm.</li>
+<li>Hỗ trợ, cập nhật và lịch sử bảo trì: 10 điểm.</li>
+<li>Khả năng rollback/kill switch: 5 điểm.</li>
+</ul>
+<p>Đề xuất quy tắc nội bộ: từ 80 điểm trở lên mới chuyển sang hàng chờ duyệt; 60–79 điểm giữ needs_review; dưới 60 điểm từ chối hoặc không kết nối. Bất kỳ lỗi nghiêm trọng nào về lộ dữ liệu, quyền không thể thu hồi hoặc hành vi không minh bạch đều là điều kiện loại trực tiếp, bất kể tổng điểm.</p>
+<h2>7. Duy trì vòng đời và phát hiện công cụ lỗi thời</h2>
+<p>Mỗi bản ghi AI Bank nên có ngày xác minh gần nhất, người/tiến trình xác minh, nguồn chính thức, trạng thái giá, trạng thái bảo mật và ngày xem xét tiếp theo. Kiểm tra lại khi nhà cung cấp thay đổi điều khoản, scope OAuth, API, bảng giá, domain hoặc chủ sở hữu repository. Khi không xác minh được, chuyển needs_review; khi dịch vụ ngừng hoặc có rủi ro không thể chấp nhận, chuyển deprecated và giữ lịch sử thay vì xóa dấu vết.</p>
+<p>Chu kỳ 30 ngày là gợi ý vận hành cho công cụ có rủi ro vừa phải, không phải bảo đảm. Công cụ có quyền ghi, xử lý dữ liệu nhạy cảm hoặc thường xuyên thay đổi cần kiểm tra sớm hơn; sự kiện bảo mật phải kích hoạt đánh giá ngay.</p>
+<h2>Kết luận</h2>
+<p>AI Bank đáng tin cậy phải trả lời được bốn câu hỏi: ai phát hành công cụ, dữ liệu đi đâu, quyền nào được cấp và chi phí thật là bao nhiêu. Chỉ khi nguồn chính thức, kiểm thử sandbox, giới hạn quyền và phương án thu hồi đều rõ ràng mới nên kết nối. Nếu thiếu bằng chứng, giữ công cụ ở trạng thái chờ xác minh — không đánh đổi an toàn để tăng số lượng danh mục.</p>
+<section class="article-author-note" aria-label="Nguồn tham khảo chính thức">
+<h2>Nguồn tham khảo chính thức</h2><ul>
+<li><a href="https://owasp.org/projects/top-10-for-large-language-model-applications" target="_blank" rel="noopener noreferrer">OWASP — Top 10 for Large Language Model Applications</a></li>
+<li><a href="https://genai.owasp.org/llm-top-10/" target="_blank" rel="noopener noreferrer">OWASP GenAI — LLM Top 10</a></li>
+<li><a href="https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence" target="_blank" rel="noopener noreferrer">NIST — AI Risk Management Framework: Generative AI Profile</a></li>
+<li><a href="https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10" target="_blank" rel="noopener noreferrer">NIST — AI Risk Management Framework 1.0</a></li>
+<li><a href="https://docs.github.com/en/actions/reference/security/secure-use" target="_blank" rel="noopener noreferrer">GitHub Docs — Secure use reference</a></li>
+<li><a href="https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles" target="_blank" rel="noopener noreferrer">GitHub Docs — Workflow dependency lockfiles</a></li>
+</ul><p><strong>Tác giả:</strong> DUNG - AI · AI Thực Chiến Blog. Khi trích dẫn hoặc sử dụng lại nội dung, vui lòng ghi rõ nguồn và đặt liên kết về bài viết gốc.</p></section>
+<section class="related-articles" aria-labelledby="related-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi"><h2 id="related-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi">Đọc tiếp</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan">
+<a href="/articles/van-hanh-ngan-hang-ai-tu-cap-nhat-kiem-chung-nguon">Vận hành Ngân hàng AI tự cập nhật</a>
+<a href="/articles/bao-mat-mcp-server-oauth-ai">Bảo mật MCP Server: OAuth và token</a>
+<a href="/articles/xay-ai-agent-dieu-khien-trinh-duyet-an-toan">Xây AI Agent điều khiển trình duyệt an toàn</a>
+</nav></section>
+<section class="related-articles" aria-labelledby="related-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi"><h2 id="related-title-kiem-dinh-cong-cu-ai-truoc-khi-ket-noi">Đọc tiếp</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan">
+<a href="/articles/facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">Facebook Webhooks trên Cloudflare Workers</a>
+<a href="/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent">MCP Inspector: kiểm thử MCP Server</a>
+<a href="/articles/tu-dong-dang-facebook-bang-ai-agent">Tự động đăng Facebook bằng AI Agent</a>
+</nav></section>
+</main>
+<footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer>
+</body></html>
