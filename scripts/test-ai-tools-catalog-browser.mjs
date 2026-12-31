@@ -9,7 +9,7 @@ const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
 const activeTools = catalog.tools.filter(t => t && t.status === "active");
 const needsReview = catalog.tools.filter(t => t.verification_status === "needs_review");
 const activeNeedsReview = activeTools.filter(t => t.verification_status === "needs_review");
-const newIds = ["anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak"];
+const newIds = ["anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak", "temporal"];
 const expandedIds = ["invideo", "heygen", "metricool", "vidiq", "higgsfield"];
 const searchNames = [
   ["anythingllm", "AnythingLLM"], ["opencode", "OpenCode"], ["comfyui", "ComfyUI"],
@@ -20,12 +20,12 @@ const searchNames = [
   ["invideo", "InVideo"], ["heygen", "HeyGen"],
   ["metricool", "Metricool"], ["vidiq", "vidIQ"], ["higgsfield", "Higgsfield"],
   ["amazon-bedrock", "Amazon Bedrock"], ["amazon-bedrock-agentcore", "Amazon Bedrock AgentCore"],
-  ["cline", "Cline"], ["jan", "Jan"], ["librechat", "LibreChat"], ["browser-use", "Browser Use"], ["open-webui", "Open WebUI"], ["ragas", "Ragas"], ["promptfoo", "Promptfoo"], ["opentelemetry", "OpenTelemetry"], ["mcp-inspector", "MCP Inspector"], ["opentelemetry-collector", "OpenTelemetry Collector"], ["garak", "Garak"]
+  ["cline", "Cline"], ["jan", "Jan"], ["librechat", "LibreChat"], ["browser-use", "Browser Use"], ["open-webui", "Open WebUI"], ["ragas", "Ragas"], ["promptfoo", "Promptfoo"], ["opentelemetry", "OpenTelemetry"], ["mcp-inspector", "MCP Inspector"], ["opentelemetry-collector", "OpenTelemetry Collector"], ["garak", "Garak"], ["temporal", "Temporal"]
 ].filter(([id]) => catalog.tools.some(tool => tool.id === id)).map(([, name]) => name);
-const expectedActiveByTotal = new Map([[36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58]]);
+const expectedActiveByTotal = new Map([[36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58], [60, 59]]);
 const expectedActive = expectedActiveByTotal.get(catalog.tools.length);
 
-assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59)`);
+assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60)`);
 assert.equal(activeTools.length, expectedActive, "public AI Bank active count must match the approved catalog baseline; deprecated Flowise stays hidden");
 assert.deepEqual(needsReview.map(t => t.id).sort(), [], "all active catalog records have verified editorial status");
 assert.equal(activeNeedsReview.length, 0, "no active record should remain in the needs-review filter");
@@ -81,6 +81,17 @@ if (catalog.tools.length === 59) {
   assert.equal(tool.verification_status, "verified", "garak must be source-verified");
   assert.equal(tool.pricing_model, "free", "Garak software must be recorded as free/open-source");
   assert.equal(tool.pricing_status, "verified_free", "Garak software must remain verified free");
+}
+if (catalog.tools.length === 60) {
+  const tool = catalog.tools.find(t => t.id === "temporal");
+  assert.ok(tool, "temporal must exist in the verified 60-record catalog");
+  assert.equal(tool.status, "active", "temporal must be active");
+  assert.equal(tool.verification_status, "verified", "temporal must be source-verified");
+  assert.equal(tool.pricing_model, "self_hosted_free_and_cloud_paid", "Temporal must distinguish self-hosted software from Cloud usage");
+  assert.equal(tool.pricing_status, "self_hosted_free", "Temporal self-hosted license status must remain explicit");
+  assert.match(tool.license, /MIT/i, "Temporal OSS license must be recorded as MIT");
+  assert.ok(tool.official_sources.includes("https://temporal.io/pricing"), "Temporal pricing source must be official");
+  assert.ok(tool.free_tier_summary.includes("không đồng nghĩa 24/7 miễn phí"), "Temporal entry must disclose infrastructure costs");
 }
 if (catalog.tools.length === 56) {
   for (const id of ["amazon-bedrock", "amazon-bedrock-agentcore"]) {
