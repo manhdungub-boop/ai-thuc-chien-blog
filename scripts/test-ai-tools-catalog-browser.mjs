@@ -87,7 +87,7 @@ if (catalog.tools.length === 61) {
   assert.ok(langgraph, "LangGraph must exist in the verified 61-record catalog");
   assert.equal(langgraph.status, "active", "LangGraph must be active");
   assert.equal(langgraph.verification_status, "verified", "LangGraph must be source-verified");
-  assert.equal(langgraph.pricing_model, "open_source_self_hosted_and_hosted_services", "LangGraph must distinguish OSS self-hosting from hosted services");
+  assert.equal(langgraph.pricing_model, "self_hosted_free_and_cloud_paid", "LangGraph must distinguish OSS self-hosting from hosted services");
   assert.equal(langgraph.pricing_status, "verified_free", "LangGraph OSS license must remain free");
   assert.match(langgraph.license, /MIT/i, "LangGraph OSS license must be recorded as MIT");
   assert.ok(langgraph.official_sources.includes("https://docs.langchain.com/oss/python/langgraph/interrupts"), "LangGraph interrupt documentation must be official");
