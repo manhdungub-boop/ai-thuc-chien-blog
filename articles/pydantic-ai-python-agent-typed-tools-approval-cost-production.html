@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hướng dẫn Pydantic AI xây dựng Python Agent có kiểu dữ liệu, tool calling, structured output, giới hạn sử dụng, human approval, durable execution và kiểm thử trước Production."><meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/pydantic-ai-python-agent-typed-tools-approval-cost-production"><link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến"><meta property="og:title" content="Pydantic AI: xây dựng Python Agent có kiểu dữ liệu và kiểm soát Production"><meta property="og:description" content="Typed dependencies, structured output, tool calling, approval, usage limits và durable execution cho Python AI Agent."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/pydantic-ai-python-agent-typed-tools-approval-cost-production"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Pydantic AI: xây dựng Python Agent có kiểu dữ liệu và kiểm soát Production"><meta name="twitter:description" content="Thiết kế agent Python có schema, quyền tool, giới hạn chi phí, phê duyệt và phục hồi sau lỗi.">
+<title>Pydantic AI: xây dựng Python Agent có kiểu dữ liệu và kiểm soát Production | AI Thực Chiến</title><link rel="stylesheet" href="../styles.css"><style>@media(max-width:640px){.site-header .header-cta{display:inline-flex;align-items:center;font-size:11px;padding:8px 10px;white-space:nowrap}}</style></head>
+<body><a class="skip-link" href="#main-content">Bỏ qua nội dung</a><header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content"><div class="section-kicker">PYTHON AGENTS · TYPED WORKFLOWS · PRODUCTION SAFETY</div>
+<h1>Pydantic AI: xây dựng Python Agent có kiểu dữ liệu và kiểm soát Production</h1><p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Bài viết gốc do <strong>DUNG - AI</strong> biên soạn cho AI Thực Chiến. Khi trích dẫn hoặc sử dụng lại, vui lòng ghi rõ nguồn và đặt <strong>liên kết về bài viết gốc</strong>.</p></section>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> Python AI Agent, typed interface, quản trị chi phí và độ tin cậy · <strong>Thời gian đọc:</strong> 10–13 phút</p>
+<p>Một AI Agent không chỉ cần prompt tốt. Khi đưa vào ứng dụng thật, đầu vào phải có hợp đồng dữ liệu, kết quả phải kiểm tra được, tool chỉ được chạm đúng tài nguyên được cấp quyền, chi phí phải có giới hạn và lỗi phải có đường phục hồi. <strong>Pydantic AI</strong> là Python framework để xây dựng agent theo hướng typed: khai báo dependency, tool và kiểu output bằng Python; tích hợp nhiều model provider; kiểm thử bằng test model; và mở rộng sang human approval hoặc durable execution khi workflow cần tồn tại lâu hơn một tiến trình.</p>
+<figure class="article-diagram" role="group" aria-labelledby="pa-diagram-title" style="max-width:700px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 640 280" role="img" aria-labelledby="pa-diagram-title pa-diagram-desc" xmlns="http://www.w3.org/2000/svg"><title id="pa-diagram-title">Kiến trúc Python Agent có kiểm soát với Pydantic AI</title><desc id="pa-diagram-desc">Input được kiểm tra schema, agent gọi model và tool trong giới hạn, hành động rủi ro chờ người duyệt, output được validate và trace trước khi trả về.</desc>
+<rect x="18" y="90" width="104" height="70" rx="12" fill="#14243a" stroke="#5b8def"/><rect x="165" y="90" width="112" height="70" rx="12" fill="#14243a" stroke="#39c6a2"/><rect x="320" y="90" width="112" height="70" rx="12" fill="#14243a" stroke="#d9a441"/><rect x="475" y="90" width="145" height="70" rx="12" fill="#14243a" stroke="#39c6a2"/>
+<g fill="#f4f7fb" font-family="sans-serif" text-anchor="middle"><text x="70" y="119" font-size="14">Input</text><text x="70" y="139" font-size="11">Schema</text><text x="221" y="119" font-size="14">Agent</text><text x="221" y="139" font-size="11">Model · Tools</text><text x="376" y="119" font-size="14">Approval</text><text x="376" y="139" font-size="11">Human gate</text><text x="547" y="119" font-size="14">Output</text><text x="547" y="139" font-size="11">Validate · Trace</text></g>
+<g stroke="#9fb2ca" stroke-width="2" fill="none"><path d="M122 125h43m-8 -7 8 7 -8 7"/><path d="M277 125h43m-8 -7 8 7 -8 7"/><path d="M432 125h43m-8 -7 8 7 -8 7"/><path d="M221 160v62h326v-62" stroke-dasharray="5 5"/></g>
+<rect x="205" y="222" width="345" height="42" rx="10" fill="#14243a" stroke="#7d8ba3"/><text x="377" y="248" fill="#f4f7fb" font-size="13" text-anchor="middle">Usage limits · Durable execution · Audit</text></svg>
+<figcaption style="color:var(--muted);font-size:13px;text-align:center;margin-top:10px">Framework giúp chuẩn hóa giao diện agent; policy, quyền truy cập và xác nhận side effect vẫn phải do ứng dụng kiểm soát.</figcaption></figure>
+<h2>Pydantic AI là gì — và không phải là gì?</h2>
+<p>Pydantic AI là SDK Python cho agent loop: model nhận instructions, có thể gọi tools, dùng dependencies do ứng dụng cung cấp và trả kết quả theo kiểu dữ liệu đã khai báo. Framework hỗ trợ nhiều nhà cung cấp model, streaming, structured output và các thành phần phục vụ testing/observability.</p>
+<ul><li><strong>Pydantic AI:</strong> lõi SDK để xây dựng và chạy agent trong process Python của ứng dụng.</li><li><strong>Pydantic Evals:</strong> bộ công cụ đánh giá output và hành vi trên tập dữ liệu hoặc các trường hợp kiểm thử.</li><li><strong>Pydantic AI Harness:</strong> gói bổ sung cho các capability như planning, sandbox, persistence, SpendLimits và tích hợp durable execution.</li><li><strong>Pydantic Logfire:</strong> dịch vụ observability tùy chọn; SDK cũng có thể xuất OpenTelemetry sang backend khác.</li><li><strong>Pydantic AI Gateway:</strong> dịch vụ gateway model tùy chọn; không bắt buộc để chạy SDK và có điều khoản/chi phí riêng.</li></ul>
+<p>Điểm quan trọng: Pydantic AI không phải dịch vụ agent cloud hosted do Pydantic vận hành. Agent chạy trong process và hạ tầng do bạn quản lý; khi cần durable execution, bạn kết nối một engine mà bạn vận hành hoặc dịch vụ cloud của engine đó.</p>
+<h2>Typed dependencies và structured output</h2>
+<p>Dependencies cho phép ứng dụng truyền database connection, tenant context, quyền người dùng hoặc client API vào tool mà không nhúng các giá trị đó vào prompt. Khai báo kiểu giúp IDE và type checker phát hiện sai hợp đồng trước khi chạy. Structured output dùng model Pydantic để xác thực dữ liệu đầu ra, thay vì dựa vào việc LLM luôn trả JSON đúng định dạng.</p>
+<p>Ví dụ tối giản sau minh họa agent có dependency và output schema. Thay model string bằng provider đã cấu hình trong môi trường của bạn; API inference vẫn có thể tính phí riêng.</p>
+<pre><code>from dataclasses import dataclass
+from pydantic import BaseModel
+from pydantic_ai import Agent, RunContext, UsageLimits
+
+@dataclass
+class AppDeps:
+    tenant_id: str
+    allowed_customer_ids: set[str]
+
+class CustomerSummary(BaseModel):
+    customer_id: str
+    summary: str
+    confidence: float
+
+agent = Agent(
+    "openai:gpt-4.1-mini",
+    deps_type=AppDeps,
+    output_type=CustomerSummary,
+    instructions=(
+        "Tóm tắt dữ liệu khách hàng được phép truy cập. "
+        "Không suy đoán khi thiếu dữ liệu."
+    ),
+)
+
+@agent.tool
+async def get_customer(
+    ctx: RunContext[AppDeps],
+    customer_id: str,
+) -> str:
+    if customer_id not in ctx.deps.allowed_customer_ids:
+        raise PermissionError("Customer is outside the caller's scope")
+    # Thay bằng truy vấn DB có tenant filter ở server.
+    return f"Customer record for {customer_id}"
+
+async def main():
+    deps = AppDeps(
+        tenant_id="tenant-preview",
+        allowed_customer_ids={"customer-001"},
+    )
+    result = await agent.run(
+        "Tóm tắt customer-001",
+        deps=deps,
+        usage_limits=UsageLimits(
+            request_limit=5,
+            tool_calls_limit=8,
+        ),
+    )
+    print(result.output.model_dump())</code></pre>
+<p>Đây là skeleton minh họa, không phải bản triển khai hoàn chỉnh. Trong ứng dụng đa tenant, tenant ID phải được xác thực từ session/token phía server; không nhận tenant do model hoặc client tự khai báo. Truy vấn dữ liệu phải áp ACL ở database/API, không chỉ kiểm tra một danh sách trong prompt.</p>
+<h2>Tool calling: schema không thay thế authorization</h2>
+<p>Tool là điểm nối giữa mô hình và hệ thống bên ngoài. Pydantic AI có thể mô tả tham số tool và dependency bằng kiểu Python, nhưng việc một lời gọi hợp lệ về schema không có nghĩa người dùng được phép thực hiện hành động đó.</p>
+<ul><li>Chỉ đăng ký tool cần thiết; không đưa toàn bộ API nội bộ vào agent.</li><li>Kiểm tra caller, tenant, resource ownership và scope ở backend trước khi gọi hệ thống đích.</li><li>Validate tham số, giới hạn độ dài/kích thước và từ chối input ngoài allowlist.</li><li>Phân tách tool đọc dữ liệu với tool ghi/xóa/thanh toán/đăng công khai.</li><li>Gắn operation ID hoặc idempotency key cho side effect; lưu audit record và kết quả đối soát.</li></ul>
+<p>Đối với hành động rủi ro, mô hình chỉ nên đề xuất một kế hoạch có kiểu dữ liệu. Ứng dụng hiển thị chính xác tài nguyên và thay đổi dự kiến cho người có thẩm quyền duyệt; backend xác thực quyết định rồi mới thực thi. Không cho model tự cấp quyền cho chính nó.</p>
+<h2>Human approval và deferred tools</h2>
+<p>Pydantic AI hỗ trợ deferred tools: agent có thể phát ra yêu cầu tool cần được duyệt hoặc cần thực thi ở một tiến trình/hệ thống khác. Ứng dụng kết thúc lượt hiện tại, lưu trạng thái cần thiết, trình bày yêu cầu cho người duyệt; sau khi có quyết định và kết quả thực thi, một lượt chạy tiếp theo tiếp tục với thông tin đó.</p>
+<ol><li>Agent tạo đề xuất có schema: action, target, diff, lý do và rủi ro.</li><li>Backend kiểm tra quyền và tạo approval record gắn với hash/version của đề xuất.</li><li>UI hiển thị toàn bộ tác động; người duyệt xác thực bằng phiên đăng nhập của họ.</li><li>Backend xác minh approval record còn hiệu lực, đúng người và đúng payload; nếu nội dung thay đổi thì yêu cầu duyệt lại.</li><li>Worker thực thi tool với idempotency key, sau đó ghi kết quả và audit log.</li></ol>
+<p>Không dùng cờ <code>approved=true</code> do browser gửi lên làm bằng chứng. Không để agent tự quyết định rằng hành động đã được duyệt. Nếu kết quả gọi API không rõ do timeout, truy vấn trạng thái thực tế trước khi retry.</p>
+<h2>Giới hạn lượt chạy và ngân sách</h2>
+<p><code>UsageLimits</code> giúp đặt giới hạn cho một lần chạy, ví dụ số request model hoặc số lần gọi tool. Đây là hàng rào chống loop quá dài, nhưng không phải bộ kiểm soát ngân sách toàn hệ thống: một ngày có thể có nhiều run, nhiều user hoặc nhiều worker cùng chạy.</p>
+<ul><li>Đặt giới hạn per-run: request, tool calls, thời gian và kích thước context.</li><li>Đặt quota per-user/per-tenant/per-day ở tầng ứng dụng hoặc Harness SpendLimits nếu đã xác minh phiên bản và cấu hình.</li><li>Đặt hard cap tại provider/gateway khi khả dụng; cảnh báo không thay thế hard cap.</li><li>Ghi nhận model, token, retry, tool calls và cost estimate theo request ID.</li><li>Dừng an toàn khi vượt hạn mức; không âm thầm đổi sang model đắt hơn.</li></ul>
+<p>Model API, hosted gateway và một số model weights có thể phát sinh chi phí riêng. Chỉ SDK mã nguồn mở miễn phí không đồng nghĩa inference miễn phí. Nếu ngân sách 0 đồng, ưu tiên model local hoặc quota miễn phí có điều kiện rõ ràng; theo dõi giới hạn và không giả định quota tồn tại vĩnh viễn.</p>
+<h2>Conversation state khác durable execution</h2>
+<p>Lưu conversation giúp ứng dụng tiếp tục trao đổi trong lượt sau; nó không tự bảo đảm một workflow đang chạy sẽ sống sót qua process crash. Nếu agent đang thực hiện một bước dài, đã gọi một số tool rồi tiến trình dừng, việc chạy lại từ đầu có thể lặp side effect hoặc tốn thêm inference.</p>
+<p>Pydantic AI hỗ trợ tích hợp các durable execution engine như Temporal, DBOS, Prefect, Restate, Hatchet và những lựa chọn khác. Engine ghi journal cho model request/tool call được bọc, cho phép replay các bước đã hoàn tất và retry bước đang chạy theo semantics của engine. Chỉ chọn durable execution khi một run thực sự cần sống qua deploy/crash hoặc chờ người nhiều giờ/ngày.</p>
+<ul><li>Agent đơn giản, có thể chạy lại rẻ: lưu conversation trong database có thể đã đủ.</li><li>Workflow dài, side effect tốn kém hoặc chờ phê duyệt lâu: đánh giá durable execution.</li><li>Không gắn hai durable engine vào cùng một agent/run.</li><li>Side effect phải idempotent và tuân thủ quy tắc replay của engine; không gọi I/O tùy tiện trong workflow code.</li></ul>
+<h2>Testing và evaluation trước khi phát hành</h2>
+<p>Dùng test model/fake dependencies để kiểm thử logic không cần gọi API thật; kiểm tra schema output, nhánh tool, quyền và giới hạn. Sau đó dùng dataset evaluation cho những lỗi khó mô tả bằng unit test: câu trả lời thiếu căn cứ, từ chối sai, prompt injection, tool selection sai hoặc chất lượng giảm sau thay đổi prompt/model.</p>
+<ol><li>Unit test từng tool và policy function bằng dữ liệu giả.</li><li>Test structured output hợp lệ, dữ liệu thiếu, kiểu sai và response không thể parse.</li><li>Test user không có quyền, tenant chéo và tool ngoài allowlist.</li><li>Test request/tool limit, timeout, provider outage và retry cap.</li><li>Test deferred approval: pending, approve, reject, expired, revoked và payload bị sửa.</li><li>Test durable replay và side effect deduplication bằng sandbox.</li><li>Chạy eval trên tập mẫu cố định; so sánh chất lượng, latency và chi phí trước/sau.</li></ol>
+<h2>Observability và dữ liệu nhạy cảm</h2>
+<p>Pydantic AI có instrumentation theo chuẩn OpenTelemetry cho model/tool calls. Logfire là một lựa chọn có free tier; bạn cũng có thể gửi spans đến backend OpenTelemetry khác. Trước khi bật tracing, xác định trường nào có thể chứa prompt, dữ liệu khách hàng, tool arguments hoặc secrets; áp dụng redaction, access control và retention. Không đưa API key, OAuth token hay thông tin định danh nhạy cảm vào trace.</p>
+<h2>Chi phí và giấy phép</h2>
+<p>Repository Pydantic AI, Pydantic Evals và Pydantic AI Harness công bố giấy phép MIT cho các gói mã nguồn mở. Có thể chạy SDK trong process và hạ tầng của mình mà không mất phí license. Nhưng compute, database, queue, durable engine, backup, observability và công vận hành vẫn có thể tốn chi phí. Model provider API được tính riêng; Logfire có gói dịch vụ riêng; Pydantic AI Gateway là dịch vụ hosted tùy chọn. Kiểm tra điều khoản và bảng giá hiện hành trước khi bật dịch vụ cloud.</p>
+<p>Với môi trường 0 đồng, bắt đầu bằng local development, fake/test model và dữ liệu giả; sau đó thử model local nếu phần cứng đáp ứng. Không triển khai agent 24/7 trên một gói miễn phí chưa xác minh giới hạn, và không đưa bí mật production vào Preview.</p>
+<h2>Khi nào nên chọn Pydantic AI?</h2>
+<table><thead><tr><th>Nhu cầu</th><th>Hướng phù hợp</th></tr></thead><tbody><tr><td>Python agent, typed dependency, structured output</td><td>Pydantic AI là lựa chọn phù hợp.</td></tr><tr><td>Graph control flow phức tạp, state node/edge rõ</td><td>Đánh giá LangGraph; có thể dùng chung với agent framework tùy kiến trúc.</td></tr><tr><td>Workflow nghiệp vụ dài, replay và retry bền vững</td><td>Kết hợp Pydantic AI với Temporal/DBOS hoặc engine phù hợp.</td></tr><tr><td>Quan sát traces, token và tool calls</td><td>OpenTelemetry, Logfire hoặc backend tương thích.</td></tr><tr><td>Đánh giá prompt, RAG và red-team</td><td>Kết hợp evals với Promptfoo hoặc bộ kiểm thử riêng.</td></tr></tbody></table>
+<h2>Checklist Preview trước Production</h2>
+<ul><li>Định nghĩa typed dependencies, output schema và tool allowlist.</li><li>Xác thực caller/tenant/resource ở backend; kiểm tra quyền ở mọi tool call.</li><li>Đặt per-run usage limits và quota toàn hệ thống.</li><li>Đưa hành động rủi ro qua approval record bất biến; không tin cờ từ client.</li><li>Đặt idempotency, audit log và đối soát timeout cho side effect.</li><li>Chọn persistence/durable engine dựa trên yêu cầu khôi phục thực tế.</li><li>Kiểm thử quyền, replay, provider outage, dữ liệu độc hại và chi phí.</li><li>Ẩn secrets, giới hạn trace, backup và chuẩn bị kill switch/rollback.</li></ul>
+<p>Pydantic AI giúp xây dựng agent Python có hợp đồng dữ liệu rõ ràng và tích hợp với hệ sinh thái typed Python. Tuy nhiên, framework không thay thế kiến trúc bảo mật, authorization, idempotency, ngân sách và trách nhiệm vận hành. Hãy bắt đầu bằng một agent nhỏ có test; chỉ mở rộng quyền và độ tự chủ khi bằng chứng kiểm thử đủ mạnh.</p>
+<h2>Tài liệu chính thức tham khảo</h2>
+<ul><li><a href="https://pydantic.dev/docs/ai/overview/" rel="nofollow">Pydantic AI Overview — SDK, tools, dependencies và structured output</a>.</li><li><a href="https://pydantic.dev/docs/ai/production/" rel="nofollow">Going to Production — giới hạn, approvals, testing và deployment</a>.</li><li><a href="https://github.com/pydantic/pydantic-ai/blob/main/docs/deferred-tools.md" rel="nofollow">Deferred Tools — phê duyệt và thực thi tool ngoài agent run</a>.</li><li><a href="https://github.com/pydantic/pydantic-ai/blob/main/docs/durable_execution/overview.md" rel="nofollow">Durable Execution — Temporal, DBOS và các engine</a>.</li><li><a href="https://github.com/pydantic/pydantic-ai/blob/main/docs/agent.md" rel="nofollow">Agents — run, tools, output type và usage limits</a>.</li><li><a href="https://github.com/pydantic/pydantic-ai/blob/main/LICENSE" rel="nofollow">GitHub LICENSE — giấy phép mã nguồn</a>.</li></ul>
+<section class="related-articles" aria-labelledby="related-articles-title"><h2 id="related-articles-title">Bài viết liên quan</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan"><a href="/articles/langgraph-ai-agent-co-trang-thai-checkpoint-human-in-loop"><strong>LangGraph: stateful agents</strong><span>Graph, checkpoint và human-in-the-loop.</span></a><a href="/articles/temporal-durable-execution-ai-agent-workflow"><strong>Temporal: durable execution</strong><span>Workflow dài hạn, retry và phục hồi sau lỗi.</span></a><a href="/articles/litellm-ai-gateway-quan-ly-model-chi-phi-va-quyen-truy-cap"><strong>LiteLLM AI Gateway</strong><span>Quản lý model, ngân sách và quyền truy cập.</span></a><a href="/articles/promptfoo-danh-gia-va-red-team-ai-agent"><strong>Promptfoo: đánh giá và red-team</strong><span>Kiểm thử prompt, RAG và bảo mật trước phát hành.</span></a></nav></section>
+</main><footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer></body></html>
