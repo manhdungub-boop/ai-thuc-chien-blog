@@ -2174,6 +2174,42 @@
         "security-testing",
         "open-source"
       ]
+    },
+    {
+      "id": "github-actions",
+      "name": "GitHub Actions",
+      "vendor": "GitHub",
+      "website": "https://github.com/features/actions",
+      "categories": [
+        "automation",
+        "ci-cd",
+        "devops",
+        "testing"
+      ],
+      "pricing_model": "freemium",
+      "pricing_status": "verified_free_tier",
+      "license": "proprietary",
+      "platforms": [
+        "web",
+        "cloud"
+      ],
+      "description": "Dịch vụ tự động hóa CI/CD tích hợp GitHub để kiểm thử, đóng gói và triển khai theo workflow.",
+      "free_tier_summary": "GitHub Actions sử dụng runner tiêu chuẩn do GitHub-hosted trong repository công khai là miễn phí. Repository riêng tư có hạn mức compute/lưu trữ tùy gói; vượt mức có thể bị tính phí. Larger runners có thể phát sinh phí. Để giữ chi phí 0 đồng, ưu tiên standard runner trên repository công khai, theo dõi Billing and usage, tránh larger runners và dịch vụ ngoài trả phí. Hạn mức và điều kiện có thể thay đổi.",
+      "official_sources": [
+        "https://docs.github.com/en/actions/concepts/billing-and-usage",
+        "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+        "https://docs.github.com/en/actions/reference/security/secure-use"
+      ],
+      "last_verified": "2026-12-31",
+      "verification_status": "verified",
+      "status": "active",
+      "tags": [
+        "workflow",
+        "ci-cd",
+        "release-gates",
+        "free-tier",
+        "security"
+      ]
     }
   ]
 }
