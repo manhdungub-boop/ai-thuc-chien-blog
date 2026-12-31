@@ -831,3 +831,91 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
     button.addEventListener('click', () => ask(button.getAttribute('data-chat-prompt')));
   });
 })();
+
+
+// Article social sharing: progressive enhancement; no third-party SDKs or tracking.
+(() => {
+  const main = document.querySelector('main#main-content');
+  const heading = main?.querySelector(':scope > h1');
+  const byline = main?.querySelector('.article-byline');
+  if (!main || !heading || !byline || document.querySelector('.article-share')) return;
+
+  const canonical = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
+  const pageUrl = new URL(canonical, window.location.href).href;
+  const pageTitle = (document.querySelector('meta[property="og:title"]')?.content || heading.textContent || document.title).trim();
+  const pageText = encodeURIComponent(pageTitle);
+  const encodedUrl = encodeURIComponent(pageUrl);
+
+  const share = document.createElement('section');
+  share.className = 'article-share';
+  share.setAttribute('aria-label', 'Chia sẻ bài viết');
+  const label = document.createElement('span');
+  label.className = 'article-share-label';
+  label.textContent = 'CHIA SẺ BÀI VIẾT';
+  const links = document.createElement('div');
+  links.className = 'article-share-links';
+
+  const networks = [
+    ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + encodedUrl, 'facebook'],
+    ['Zalo', 'https://zalo.me/share?url=' + encodedUrl, 'zalo'],
+    ['X', 'https://twitter.com/intent/tweet?url=' + encodedUrl + '&text=' + pageText, 'x'],
+    ['LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodedUrl, 'linkedin'],
+    ['Telegram', 'https://t.me/share/url?url=' + encodedUrl + '&text=' + pageText, 'telegram'],
+    ['WhatsApp', 'https://api.whatsapp.com/send?text=' + pageText + '%20' + encodedUrl, 'whatsapp']
+  ];
+
+  networks.forEach(([name, href, key]) => {
+    const link = document.createElement('a');
+    link.className = 'article-share-link article-share-' + key;
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = name;
+    link.setAttribute('aria-label', 'Chia sẻ bài viết qua ' + name);
+    links.appendChild(link);
+  });
+
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'article-share-action';
+  copy.textContent = 'Sao chép liên kết';
+  copy.setAttribute('aria-label', 'Sao chép liên kết bài viết');
+  copy.addEventListener('click', async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pageUrl);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = pageUrl;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('copy-unavailable');
+      }
+      copy.textContent = 'Đã sao chép!';
+    } catch (_error) {
+      copy.textContent = 'Không sao chép được';
+    }
+    window.setTimeout(() => { copy.textContent = 'Sao chép liên kết'; }, 2200);
+  });
+  links.appendChild(copy);
+
+  if (navigator.share) {
+    const native = document.createElement('button');
+    native.type = 'button';
+    native.className = 'article-share-action article-share-native';
+    native.textContent = 'Chia sẻ…';
+    native.addEventListener('click', async () => {
+      try { await navigator.share({ title: pageTitle, url: pageUrl }); }
+      catch (error) { if (error?.name !== 'AbortError') native.textContent = 'Chưa thể chia sẻ'; }
+    });
+    links.appendChild(native);
+  }
+
+  share.append(label, links);
+  byline.insertAdjacentElement('afterend', share);
+})();
