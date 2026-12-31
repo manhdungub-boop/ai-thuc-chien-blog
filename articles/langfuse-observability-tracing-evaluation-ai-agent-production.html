@@ -21,7 +21,7 @@ from langfuse import get_client, observe
 
 langfuse = get_client()
 
-@observe()
+@observe(capture_input=False, capture_output=False)
 def answer_question(question: str) -> str:
     # Gọi retriever/model/tool trong ứng dụng của bạn.
     # Không ghi raw secrets hoặc dữ liệu cá nhân không cần thiết.
