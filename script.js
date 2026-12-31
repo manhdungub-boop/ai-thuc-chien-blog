@@ -837,7 +837,8 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
 (() => {
   const main = document.querySelector('main#main-content');
   const heading = main?.querySelector(':scope > h1');
-  if (!main || !heading || document.querySelector('.article-share')) return;
+  const byline = main?.querySelector('.article-byline');
+  if (!main || !heading || !byline || document.querySelector('.article-share')) return;
 
   const canonical = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
   const pageUrl = new URL(canonical, window.location.href).href;
@@ -916,6 +917,5 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
   }
 
   share.append(label, links);
-  const byline = main.querySelector('.article-byline');
-  (byline || heading).insertAdjacentElement('afterend', share);
+  byline.insertAdjacentElement('afterend', share);
 })();
