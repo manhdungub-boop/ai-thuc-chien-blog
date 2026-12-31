@@ -447,6 +447,14 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
     memberPanel.hidden = true;
     loginPrompt.hidden = true;
     chatForm.hidden = true;
+    // Authentication is intentionally restricted to the canonical and dedicated auth hosts.
+    // On other Worker previews, send the header login actions to the canonical community
+    // instead of leaving the user on a page where the form is deliberately hidden.
+    document.querySelectorAll('#header-login-link, #header-login-cta').forEach((headerLink) => {
+      headerLink.href = `https://${primaryHost}/#cong-dong`;
+      headerLink.setAttribute('aria-label', 'Đăng nhập trên website chính');
+      headerLink.setAttribute('title', 'Mở trang đăng nhập trên website chính.');
+    });
     const link = document.createElement('a');
     link.href = `https://${primaryHost}/#cong-dong`;
     link.textContent = 'Mở cộng đồng trên website chính';
