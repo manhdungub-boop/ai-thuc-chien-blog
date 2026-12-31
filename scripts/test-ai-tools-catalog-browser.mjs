@@ -99,6 +99,14 @@ if (catalog.tools.length === 60) {
   assert.match(inspector.description, /2\.21\.0/, "MCP Inspector release must be current");
   assert.ok(inspector.official_sources.includes("https://modelcontextprotocol.org/docs/2026-07-28/tools/inspector/security"), "MCP Inspector security source must be official");
   assert.ok(inspector.free_tier_summary.includes("secrets.json"), "MCP Inspector entry must disclose headless secret-storage risk");
+  const promptfoo = catalog.tools.find(t => t.id === "promptfoo");
+  assert.ok(promptfoo, "promptfoo must exist in the 60-record catalog");
+  assert.equal(promptfoo.status, "active", "promptfoo must be active");
+  assert.equal(promptfoo.verification_status, "verified", "promptfoo must be source-verified");
+  assert.equal(promptfoo.license, "MIT", "Promptfoo license must remain MIT");
+  assert.ok(promptfoo.official_sources.includes("https://www.promptfoo.dev/pricing/"), "Promptfoo pricing source must be official");
+  assert.ok(promptfoo.free_tier_summary.includes("100.000 probes"), "Promptfoo entry must disclose the signed-out monthly probe limit");
+  assert.ok(promptfoo.free_tier_summary.includes("không có nghĩa mọi dữ liệu ở lại máy"), "Promptfoo entry must disclose provider data flows");
 }
 if (catalog.tools.length === 56) {
   for (const id of ["amazon-bedrock", "amazon-bedrock-agentcore"]) {
