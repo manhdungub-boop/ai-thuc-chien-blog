@@ -9,7 +9,7 @@ const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
 const activeTools = catalog.tools.filter(t => t && t.status === "active");
 const needsReview = catalog.tools.filter(t => t.verification_status === "needs_review");
 const activeNeedsReview = activeTools.filter(t => t.verification_status === "needs_review");
-const newIds = ["anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak", "temporal"];
+const newIds = ["anythingllm", "opencode", "comfyui", "qdrant", "whisper-cpp", "mlflow", "pydantic-ai", "haystack", "elevenlabs", "embeddinggemma-2", "google-ai-edge-gallery", "gemini-4-hydrogen", "pocketpal-ai", "draw-things", "opentelemetry-collector", "garak", "temporal", "langgraph"];
 const expandedIds = ["invideo", "heygen", "metricool", "vidiq", "higgsfield"];
 const searchNames = [
   ["anythingllm", "AnythingLLM"], ["opencode", "OpenCode"], ["comfyui", "ComfyUI"],
@@ -20,12 +20,12 @@ const searchNames = [
   ["invideo", "InVideo"], ["heygen", "HeyGen"],
   ["metricool", "Metricool"], ["vidiq", "vidIQ"], ["higgsfield", "Higgsfield"],
   ["amazon-bedrock", "Amazon Bedrock"], ["amazon-bedrock-agentcore", "Amazon Bedrock AgentCore"],
-  ["cline", "Cline"], ["jan", "Jan"], ["librechat", "LibreChat"], ["browser-use", "Browser Use"], ["open-webui", "Open WebUI"], ["ragas", "Ragas"], ["promptfoo", "Promptfoo"], ["opentelemetry", "OpenTelemetry"], ["mcp-inspector", "MCP Inspector"], ["opentelemetry-collector", "OpenTelemetry Collector"], ["garak", "Garak"], ["temporal", "Temporal"]
+  ["cline", "Cline"], ["jan", "Jan"], ["librechat", "LibreChat"], ["browser-use", "Browser Use"], ["open-webui", "Open WebUI"], ["ragas", "Ragas"], ["promptfoo", "Promptfoo"], ["opentelemetry", "OpenTelemetry"], ["mcp-inspector", "MCP Inspector"], ["opentelemetry-collector", "OpenTelemetry Collector"], ["garak", "Garak"], ["temporal", "Temporal"], ["langgraph", "LangGraph"]
 ].filter(([id]) => catalog.tools.some(tool => tool.id === id)).map(([, name]) => name);
-const expectedActiveByTotal = new Map([[36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58], [60, 59]]);
+const expectedActiveByTotal = new Map([[61, 60], [36, 35], [39, 38], [44, 43], [46, 45], [49, 48], [51, 50], [52, 51], [53, 52], [54, 53], [56, 55], [57, 56], [58, 57], [59, 58], [60, 59]]);
 const expectedActive = expectedActiveByTotal.get(catalog.tools.length);
 
-assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60)`);
+assert.ok(expectedActive !== undefined, `catalog total ${catalog.tools.length} is not an approved baseline (36), reconciled catalog (39), expanded catalog (44), verified update (46), local-AI expansion (49), or browser-agent expansion (51), or RAG expansion (52), or Promptfoo security expansion (53), or OpenTelemetry observability expansion (54), or MCP Inspector security-testing expansion (57), or OpenTelemetry Collector expansion (58), or Garak red-team expansion (59), or Temporal durable-execution expansion (60) or LangGraph stateful-agent expansion (61)`);
 assert.equal(activeTools.length, expectedActive, "public AI Bank active count must match the approved catalog baseline; deprecated Flowise stays hidden");
 assert.deepEqual(needsReview.map(t => t.id).sort(), [], "all active catalog records have verified editorial status");
 assert.equal(activeNeedsReview.length, 0, "no active record should remain in the needs-review filter");
@@ -82,7 +82,16 @@ if (catalog.tools.length === 59) {
   assert.equal(tool.pricing_model, "free", "Garak software must be recorded as free/open-source");
   assert.equal(tool.pricing_status, "verified_free", "Garak software must remain verified free");
 }
-if (catalog.tools.length === 60) {
+if (catalog.tools.length === 61) {
+  const langgraph = catalog.tools.find(t => t.id === "langgraph");
+  assert.ok(langgraph, "LangGraph must exist in the verified 61-record catalog");
+  assert.equal(langgraph.status, "active", "LangGraph must be active");
+  assert.equal(langgraph.verification_status, "verified", "LangGraph must be source-verified");
+  assert.equal(langgraph.pricing_model, "open_source_self_hosted_and_hosted_services", "LangGraph must distinguish OSS self-hosting from hosted services");
+  assert.equal(langgraph.pricing_status, "verified_free", "LangGraph OSS license must remain free");
+  assert.match(langgraph.license, /MIT/i, "LangGraph OSS license must be recorded as MIT");
+  assert.ok(langgraph.official_sources.includes("https://docs.langchain.com/oss/python/langgraph/interrupts"), "LangGraph interrupt documentation must be official");
+  assert.ok(langgraph.free_tier_summary.includes("không cung cấp model inference"), "LangGraph entry must disclose separate model inference costs");
   const tool = catalog.tools.find(t => t.id === "temporal");
   assert.ok(tool, "temporal must exist in the verified 60-record catalog");
   assert.equal(tool.status, "active", "temporal must be active");
