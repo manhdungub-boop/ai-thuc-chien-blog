@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-31T19:00:00+07:00",
+  "generated_at": "2026-12-31T19:05:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -1307,23 +1307,31 @@
         "macos",
         "windows"
       ],
-      "description": "Python SDK mã nguồn mở để xây dựng AI Agent có kiểu dữ liệu, tool calling, structured output và tích hợp nhiều model provider.",
-      "free_tier_summary": "Pydantic AI là framework Python mã nguồn mở MIT, chạy trong process/hạ tầng do người dùng quản lý; không có runtime agent hosted do Pydantic cung cấp. Có thể kết nối nhiều provider hoặc model local. Model API có thể tính phí riêng. Pydantic Logfire có free tier, nhưng đây là dịch vụ observability riêng; có thể dùng backend OpenTelemetry khác. Không bật AI Gateway/hosted services có phí nếu ngân sách 0 đồng.",
+      "description": "Python SDK mã nguồn mở để xây dựng AI Agent có kiểu dữ liệu, typed dependencies, tool calling, structured output, usage limits, deferred tools và tích hợp durable execution.",
+      "free_tier_summary": "Pydantic AI, Pydantic Evals và Pydantic AI Harness là các gói mã nguồn mở MIT chạy trong process/hạ tầng do người dùng quản lý; không có Pydantic-hosted agent runtime. Model-provider APIs và model weights có điều khoản/chi phí riêng. Pydantic Logfire có free tier nhưng là dịch vụ observability tùy chọn; có thể dùng backend OpenTelemetry khác. Pydantic AI Gateway là hosted service tùy chọn với điều khoản/chi phí riêng. Durable execution cần engine do người dùng vận hành hoặc cloud của engine; compute, database, queue, backup và vận hành không mặc nhiên miễn phí.",
       "official_sources": [
-        "https://ai.pydantic.dev/",
+        "https://pydantic.dev/docs/ai/overview/",
+        "https://pydantic.dev/docs/ai/production/",
         "https://github.com/pydantic/pydantic-ai/blob/main/LICENSE",
-        "https://github.com/pydantic/pydantic-ai/blob/main/docs/production.md",
-        "https://github.com/pydantic/pydantic-ai/blob/main/docs/install.md"
+        "https://github.com/pydantic/pydantic-ai/blob/main/docs/deferred-tools.md",
+        "https://github.com/pydantic/pydantic-ai/blob/main/docs/durable_execution/overview.md",
+        "https://github.com/pydantic/pydantic-ai/blob/main/docs/agent.md"
       ],
-      "last_verified": "2026-12-30",
+      "last_verified": "2026-12-31",
       "verification_status": "verified",
       "status": "active",
       "tags": [
+        "deferred-tools",
+        "durable-execution",
+        "human-approval",
+        "multimodal",
+        "production",
         "python-agent-sdk",
-        "typed-agents",
-        "tool-calling",
         "structured-output",
-        "multimodal"
+        "tool-calling",
+        "typed-agents",
+        "typed-dependencies",
+        "usage-limits"
       ]
     },
     {
