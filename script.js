@@ -287,6 +287,30 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
   };
   const showMember = (member, currentIp = null) => {
     currentMember = member || null;
+    // Keep the global header synchronized with the same session state as the community panel.
+    const headerLoginLinks = document.querySelectorAll('#header-login-link, #header-login-cta');
+    headerLoginLinks.forEach((link) => {
+      link.dataset.authenticated = currentMember ? 'true' : 'false';
+      if (currentMember) {
+        const accountLabel = currentMember.username ? `@${currentMember.username}` : (currentMember.displayName || 'Tài khoản');
+        link.textContent = accountLabel;
+        link.href = '#cong-dong';
+        link.setAttribute('aria-label', `Tài khoản đã đăng nhập: ${accountLabel}`);
+        link.setAttribute('title', 'Bạn đã đăng nhập. Mở khu vực tài khoản.');
+        link.classList.add('is-authenticated');
+      } else {
+        link.textContent = 'Đăng nhập';
+        if (link.id === 'header-login-cta') {
+          const arrow = document.createElement('span');
+          arrow.textContent = '↗';
+          link.appendChild(arrow);
+        }
+        link.href = '#cong-dong';
+        link.setAttribute('aria-label', 'Đăng nhập cộng đồng AI Thực Chiến');
+        link.removeAttribute('title');
+        link.classList.remove('is-authenticated');
+      }
+    });
     authPanel.hidden = Boolean(currentMember);
     if (socialAuthContainer) socialAuthContainer.hidden = !googleOAuthReady || Boolean(verificationToken) || Boolean(passwordResetToken) || Boolean(currentMember);
     memberPanel.hidden = !currentMember;
@@ -423,6 +447,14 @@ if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
     memberPanel.hidden = true;
     loginPrompt.hidden = true;
     chatForm.hidden = true;
+    // Authentication is intentionally restricted to the canonical and dedicated auth hosts.
+    // On other Worker previews, send the header login actions to the canonical community
+    // instead of leaving the user on a page where the form is deliberately hidden.
+    document.querySelectorAll('#header-login-link, #header-login-cta').forEach((headerLink) => {
+      headerLink.href = `https://${primaryHost}/#cong-dong`;
+      headerLink.setAttribute('aria-label', 'Đăng nhập trên website chính');
+      headerLink.setAttribute('title', 'Mở trang đăng nhập trên website chính.');
+    });
     const link = document.createElement('a');
     link.href = `https://${primaryHost}/#cong-dong`;
     link.textContent = 'Mở cộng đồng trên website chính';
