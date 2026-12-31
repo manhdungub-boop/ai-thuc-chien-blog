@@ -91,6 +91,7 @@ if (catalog.tools.length === 62) {
   assert.match(langfuse.license, /MIT/i, "Langfuse OSS core must be recorded as MIT");
   assert.ok(langfuse.official_sources.includes("https://langfuse.com/resources/engineering/clarifications"), "Langfuse 2026 licensing clarification must be linked");
   assert.match(langfuse.free_tier_summary, /50\.000 units\/tháng/i, "Langfuse Cloud Hobby quota must be disclosed in Vietnamese");
+  assert.match(langfuse.free_tier_summary, /Cloud Hobby[^.]*30 ngày data access/i, "30-day data access must be attributed to Cloud Hobby");
   assert.match(langfuse.free_tier_summary, /không host hoặc chạy agent runtime/i, "Langfuse must not be misrepresented as an agent runtime");
   assert.match(langfuse.free_tier_summary, /máy chủ/i, "Langfuse summary must preserve Vietnamese infrastructure search terms");
   assert.match(langfuse.free_tier_summary, /hạ tầng/i, "Langfuse summary must preserve Vietnamese infrastructure search terms");
