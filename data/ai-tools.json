@@ -451,7 +451,7 @@
         "developer",
         "automation"
       ],
-      "pricing_model": "open_source_self_hosted_and_hosted_services",
+      "pricing_model": "self_hosted_free_and_cloud_paid",
       "pricing_status": "verified_free",
       "license": "MIT for the LangGraph open-source repository; LangSmith and hosted Agent Server services have separate terms and pricing.",
       "platforms": [
