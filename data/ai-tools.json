@@ -2236,8 +2236,8 @@
         "testing",
         "developer"
       ],
-      "pricing_model": "free_open_source",
-      "pricing_status": "verified_free_software",
+      "pricing_model": "free",
+      "pricing_status": "verified_free",
       "license": "Apache-2.0",
       "platforms": [
         "linux",
