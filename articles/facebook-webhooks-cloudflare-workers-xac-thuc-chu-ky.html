@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="description" content="Xây endpoint Facebook Webhooks an toàn trên Cloudflare Workers: xác minh callback, kiểm tra HMAC SHA-256 từ raw body, chống xử lý trùng, retry và chuyển sự kiện vào hàng đợi có kiểm soát.">
+<meta name="theme-color" content="#0b1020"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="DUNG - AI">
+<title>Facebook Webhooks trên Cloudflare Workers: xác thực chữ ký và chống xử lý lặp</title>
+<link rel="canonical" href="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg"><link rel="alternate" type="application/rss+xml" title="AI Thực Chiến RSS" href="../feed.xml"><link rel="stylesheet" href="../styles.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="AI Thực Chiến | DUNG - AI">
+<meta property="og:title" content="Facebook Webhooks trên Cloudflare Workers: xác thực chữ ký và chống xử lý lặp"><meta property="og:description" content="Xây endpoint Facebook Webhooks an toàn trên Cloudflare Workers: xác minh callback, kiểm tra HMAC SHA-256 từ raw body, chống xử lý trùng, retry và chuyển sự kiện vào hàng đợi có kiểm soát."><meta property="og:url" content="https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Facebook Webhooks trên Cloudflare Workers: xác thực chữ ký và chống xử lý lặp"><meta name="twitter:description" content="Xây endpoint Facebook Webhooks an toàn trên Cloudflare Workers: xác minh callback, kiểm tra HMAC SHA-256 từ raw body, chống xử lý trùng, retry và chuyển sự kiện vào hàng đợi có kiểm soát.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Facebook Webhooks trên Cloudflare Workers: xác thực chữ ký và chống xử lý lặp","description":"Xây endpoint Facebook Webhooks an toàn trên Cloudflare Workers: xác minh callback, kiểm tra HMAC SHA-256 từ raw body, chống xử lý trùng, retry và chuyển sự kiện vào hàng đợi có kiểm soát.","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky","mainEntityOfPage":{"@type":"WebPage","@id":"https://ai-thuc-chien-blog.manhdungub.workers.dev/articles/facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky"},"datePublished":"2026-12-31","dateModified":"2026-12-31","inLanguage":"vi-VN","author":{"@type":"Person","name":"DUNG - AI"},"publisher":{"@type":"Organization","name":"AI Thực Chiến","url":"https://ai-thuc-chien-blog.manhdungub.workers.dev/"}}</script>
+</head><body>
+<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<header class="site-header"><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><a class="header-cta" href="../thu-vien.html">Thư viện bài viết ↗</a></header>
+<main class="section" style="max-width:900px;margin:auto" id="main-content">
+<div class="section-kicker">FACEBOOK · WEBHOOKS · CLOUDFLARE WORKERS</div>
+<h1 style="font-size:clamp(38px,6vw,64px);letter-spacing:-2px">Facebook Webhooks trên Cloudflare Workers: xác thực chữ ký và chống xử lý lặp</h1>
+<figure class="article-diagram" data-article-diagram="facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky" role="group" aria-labelledby="article-diagram-title-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky" style="max-width:620px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
+<svg viewBox="0 0 600 350" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky article-diagram-desc-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky" style="display:block;max-width:100%;height:auto">
+<title id="article-diagram-title-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">Luồng tiếp nhận Facebook Webhooks an toàn</title>
+<desc id="article-diagram-desc-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">Bốn bước: xác minh endpoint, kiểm tra chữ ký HMAC trên raw body, chống xử lý trùng và đưa sự kiện hợp lệ vào hàng đợi.</desc>
+<defs><linearGradient id="diagram-accent-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky" x1="0" x2="1"><stop offset="0" stop-color="#55d6b5"/><stop offset="1" stop-color="#8ab4ff"/></linearGradient></defs>
+<text x="300" y="30" text-anchor="middle" fill="#73dfc2" font-size="15" font-weight="700" letter-spacing="2">WEBHOOK TRUST BOUNDARY</text>
+<rect x="35" y="48" width="530" height="58" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="77" r="16" fill="url(#diagram-accent-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky)"/><text x="68" y="83" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">1</text><text x="98" y="73" fill="#eef4ff" font-size="16" font-weight="700">Xác minh callback HTTPS</text><text x="98" y="92" fill="#aebbd0" font-size="12">verify_token và challenge</text>
+<rect x="35" y="120" width="530" height="58" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="149" r="16" fill="url(#diagram-accent-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky)"/><text x="68" y="155" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">2</text><text x="98" y="145" fill="#eef4ff" font-size="16" font-weight="700">Xác thực HMAC SHA-256</text><text x="98" y="164" fill="#aebbd0" font-size="12">raw body + X-Hub-Signature-256</text>
+<rect x="35" y="192" width="530" height="58" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="221" r="16" fill="url(#diagram-accent-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky)"/><text x="68" y="227" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">3</text><text x="98" y="217" fill="#eef4ff" font-size="16" font-weight="700">Chống trùng và kiểm tra policy</text><text x="98" y="236" fill="#aebbd0" font-size="12">dedupe key, giới hạn payload, allowlist</text>
+<rect x="35" y="264" width="530" height="58" rx="12" fill="#14243b" stroke="#36506f" stroke-width="2"/><circle cx="68" cy="293" r="16" fill="url(#diagram-accent-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky)"/><text x="68" y="299" text-anchor="middle" fill="#081421" font-size="15" font-weight="800">4</text><text x="98" y="289" fill="#eef4ff" font-size="16" font-weight="700">Lưu bền vững rồi trả 200</text><text x="98" y="308" fill="#aebbd0" font-size="12">queue → worker xử lý → audit log</text>
+</svg>
+<figcaption style="margin-top:10px;color:var(--muted);font-size:13px;line-height:1.6">Chỉ sự kiện đã xác thực mới được chuyển vào hàng đợi. Retry có thể xảy ra; handler phải idempotent và không tin nội dung bình luận như chỉ dẫn hệ thống.</figcaption>
+</figure>
+<p class="article-byline" style="font-size:14px;color:var(--muted);margin:0 0 10px"><strong>Tác giả:</strong> DUNG - AI</p>
+<section class="article-author-note" aria-label="Ghi chú tác giả và sử dụng nội dung"><p>Khi trích dẫn hoặc sử dụng lại bài viết, vui lòng ghi rõ tác giả <strong>DUNG - AI</strong>, nguồn <strong>AI Thực Chiến Blog</strong> và liên kết về bài viết gốc.</p><p>Bài viết hướng dẫn kiến trúc và kiểm thử. Không thay thế việc rà soát quyền Meta, chính sách nền tảng hoặc kiểm thử bảo mật độc lập.</p></section>
+<p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> Facebook Webhooks, Cloudflare Workers và bảo mật sự kiện · <strong>Thời gian đọc:</strong> 9–11 phút</p>
+<p>Khi Facebook gửi thông báo bình luận hoặc thay đổi trên Page, webhook giúp hệ thống nhận sự kiện thay vì liên tục hỏi API xem có dữ liệu mới hay chưa. Nhưng endpoint công khai cũng là ranh giới tin cậy: bất kỳ ai có thể gửi HTTP request đến URL đó. Vì vậy, không được parse payload rồi hành động ngay. Cần xác minh callback, kiểm tra chữ ký trên đúng raw body, chống xử lý lặp và chỉ chuyển sự kiện hợp lệ sang bước xử lý tiếp theo.</p>
+<h2>1. Hai loại request: verification và event notification</h2>
+<p>Meta mô tả endpoint webhook cần xử lý yêu cầu xác minh khi cấu hình callback và các thông báo sự kiện gửi bằng HTTPS. Ở bước xác minh, endpoint kiểm tra <code>hub.verify_token</code> với token do ứng dụng cấu hình, sau đó trả về đúng giá trị <code>hub.challenge</code>. Không được chấp nhận challenge chỉ vì request có tham số này; phải so khớp token bằng một phép so sánh an toàn.</p>
+<p>Thông báo sự kiện được gửi bằng HTTP POST với JSON payload và header <code>X-Hub-Signature-256</code>. Header có tiền tố <code>sha256=</code>; phần còn lại là chữ ký SHA-256 dựa trên payload và App Secret. Meta khuyến nghị xác thực chữ ký trước khi tin nội dung.</p>
+<h2>2. Xác thực chữ ký trước khi parse JSON</h2>
+<p>Điểm dễ mắc lỗi là gọi <code>request.json()</code> trước, sau đó serialize object lại để tính hash. Việc serialize lại có thể thay đổi khoảng trắng, thứ tự hoặc biểu diễn JSON; chữ ký phải được kiểm tra trên chính các byte nhận được. Trong Cloudflare Workers, Web Crypto có sẵn qua <code>crypto.subtle</code>, không cần cài thư viện mật mã bên ngoài.</p>
+<pre><code>async function verifyMetaSignature(rawBody, header, appSecret) {
+  if (!header || !header.startsWith("sha256=")) return false;
+
+  const hex = header.slice("sha256=".length);
+  if (!/^[a-f0-9]{64}$/i.test(hex)) return false;
+
+  const signature = new Uint8Array(
+    hex.match(/.{2}/g).map((byte) => parseInt(byte, 16))
+  );
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(appSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"]
+  );
+
+  return crypto.subtle.verify("HMAC", key, signature, rawBody);
+}</code></pre>
+<p>Trong handler, đọc raw body đúng một lần bằng <code>await request.arrayBuffer()</code>, lấy header và gọi hàm xác thực. Chỉ khi hàm trả về <code>true</code> mới chuyển bytes thành UTF-8 và parse JSON. Không log App Secret, access token, toàn bộ raw payload hoặc dữ liệu cá nhân trong bình luận.</p>
+<h2>3. Endpoint mẫu: xác minh callback và nhận sự kiện</h2>
+<pre><code>export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === "GET") {
+      const mode = url.searchParams.get("hub.mode");
+      const token = url.searchParams.get("hub.verify_token");
+      const challenge = url.searchParams.get("hub.challenge");
+
+      if (mode === "subscribe" &&
+          token === env.META_VERIFY_TOKEN &&
+          challenge) {
+        return new Response(challenge, { status: 200 });
+      }
+      return new Response("Forbidden", { status: 403 });
+    }
+
+    if (request.method !== "POST") {
+      return new Response("Method Not Allowed", { status: 405 });
+    }
+
+    const rawBody = await request.arrayBuffer();
+    const signature = request.headers.get("x-hub-signature-256");
+    const valid = await verifyMetaSignature(
+      rawBody, signature, env.META_APP_SECRET
+    );
+    if (!valid) return new Response("Invalid signature", { status: 401 });
+
+    let event;
+    try {
+      event = JSON.parse(new TextDecoder().decode(rawBody));
+    } catch {
+      return new Response("Invalid JSON", { status: 400 });
+    }
+
+    // Kiểm tra object/field và enqueue bằng cơ chế lưu bền vững.
+    // Chỉ trả 200 sau khi sự kiện đã được nhận an toàn.
+    await env.EVENT_QUEUE.send({
+      event,
+      receivedAt: new Date().toISOString()
+    });
+
+    return new Response("EVENT_RECEIVED", { status: 200 });
+  }
+};</code></pre>
+<p>Đây là khung minh họa, không phải mã có thể triển khai nguyên trạng: cần bổ sung kiểm tra kích thước body, cấu trúc schema, object/field được đăng ký, quyền Page, giới hạn tốc độ và cơ chế queue đã cấu hình trong môi trường riêng. Biến <code>META_APP_SECRET</code> và <code>META_VERIFY_TOKEN</code> phải nằm trong secret store; không đặt giá trị thật trong GitHub, file cấu hình hoặc mã frontend.</p>
+<h2>4. Chống retry và xử lý trùng</h2>
+<p>Meta cho biết các thông báo không được xác nhận có thể được gửi lại trong khoảng thời gian tối đa 36 giờ. Vì thế, webhook consumer nên giả định giao nhận là at-least-once: một sự kiện có thể đến nhiều lần, đến trễ hoặc đến theo batch. Không được coi mỗi lần nhận request là một hành động mới cần đăng trả lời.</p>
+<ul>
+<li>Tạo khóa idempotency ổn định từ hash raw payload hoặc định danh sự kiện cùng object, field và timestamp.</li>
+<li>Ghi dấu sự kiện đã nhận bằng thao tác nguyên tử có TTL dài hơn cửa sổ retry dự kiến; kiểm tra trùng trước khi enqueue hoặc xử lý.</li>
+<li>Consumer cũng phải idempotent: nếu job được giao lại, không gửi bình luận hoặc tin nhắn lần thứ hai.</li>
+<li>Chỉ trả <code>200 OK</code> sau khi đã xác thực và lưu bền vững/enqueue thành công. Nếu lưu trữ hoặc queue lỗi, trả lỗi phù hợp để hệ thống gửi lại.</li>
+<li>Không loại bỏ sự kiện chỉ vì timestamp cũ mà chưa đối chiếu cửa sổ retry và chính sách xử lý sự kiện đến muộn.</li>
+</ul>
+<h2>5. Không để nội dung bình luận điều khiển agent</h2>
+<p>Webhook chỉ xác nhận nguồn gốc payload, không chứng minh nội dung bình luận là đáng tin cậy. Một bình luận có thể chứa prompt injection, yêu cầu tiết lộ secret hoặc thúc giục agent gọi công cụ ngoài phạm vi. Hãy coi text bình luận là dữ liệu không đáng tin cậy, không phải system prompt hay lệnh quản trị.</p>
+<ul>
+<li>Allowlist Page ID, object type và các field đã đăng ký.</li>
+<li>Phân loại intent trước khi tạo bản nháp trả lời; câu hỏi đơn giản có thể gợi ý câu trả lời dẫn nguồn.</li>
+<li>Khiếu nại, dữ liệu cá nhân, yêu cầu hoàn tiền, nội dung pháp lý/tài chính/y tế và mọi hành động nhạy cảm phải chuyển người duyệt.</li>
+<li>Policy engine độc lập kiểm tra quyền, giới hạn tần suất và trạng thái phê duyệt trước khi gọi API phản hồi.</li>
+<li>Có kill switch để dừng enqueue hoặc gửi phản hồi mà không ảnh hưởng website.</li>
+</ul>
+<h2>6. Checklist kiểm thử trước khi bật Production</h2>
+<ol>
+<li>GET verification đúng token trả challenge; sai token trả 403.</li>
+<li>POST có chữ ký đúng được nhận; thiếu header, sai HMAC hoặc payload bị sửa trả 401.</li>
+<li>JSON lỗi, body quá lớn, object/field không nằm trong allowlist đều bị từ chối an toàn.</li>
+<li>Gửi lại cùng payload nhiều lần chỉ tạo một công việc logic; thử song song để kiểm tra race condition.</li>
+<li>Queue/storage lỗi không bị đánh dấu đã xử lý; retry không tạo phản hồi trùng.</li>
+<li>Log không chứa App Secret, token hoặc dữ liệu cá nhân không cần thiết; alert và kill switch hoạt động.</li>
+<li>Kiểm tra quyền Meta và Page thực tế; chạy thử trên môi trường tách biệt trước khi bật nhận sự kiện Production.</li>
+</ol>
+<h2>Kết luận</h2>
+<p>Webhook an toàn không chỉ là một endpoint trả HTTP 200. Đó là chuỗi kiểm soát gồm xác minh callback, xác thực HMAC trên raw bytes, kiểm tra schema, chống trùng, lưu bền vững và xử lý theo policy. Với Cloudflare Workers, Web Crypto cung cấp nền tảng xác thực chữ ký mà không cần thư viện bổ sung; phần còn lại là thiết kế idempotency, quyền tối thiểu, quan sát và phê duyệt con người.</p>
+<section class="article-author-note" aria-label="Nguồn tham khảo chính thức">
+<h2>Nguồn tham khảo chính thức</h2><ul>
+<li><a href="https://developers.facebook.com/docs/graph-api/webhooks/getting-started/" target="_blank" rel="noopener noreferrer">Meta for Developers — Getting Started with Webhooks</a></li>
+<li><a href="https://developers.facebook.com/docs/graph-api/webhooks/" target="_blank" rel="noopener noreferrer">Meta for Developers — Webhooks overview, permissions and subscriptions</a></li>
+<li><a href="https://developers.cloudflare.com/workers/runtime-apis/web-crypto/" target="_blank" rel="noopener noreferrer">Cloudflare Workers — Web Crypto API</a></li>
+<li><a href="https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries" target="_blank" rel="noopener noreferrer">GitHub Docs — Validating webhook deliveries (HMAC SHA-256 and constant-time comparison)</a></li>
+</ul><p><strong>Tác giả:</strong> DUNG - AI · AI Thực Chiến Blog. Khi trích dẫn hoặc sử dụng lại nội dung, vui lòng ghi rõ nguồn và đặt liên kết về bài viết gốc.</p></section>
+<section class="related-articles" aria-labelledby="related-title-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky"><h2 id="related-title-facebook-webhooks-cloudflare-workers-xac-thuc-chu-ky">Đọc tiếp</h2><nav class="related-articles-grid" aria-label="Bài viết liên quan">
+<a href="/articles/tu-dong-dang-facebook-bang-ai-agent">Tự động đăng Facebook bằng AI Agent</a>
+<a href="/articles/mcp-inspector-kiem-thu-mcp-server-ai-agent">MCP Inspector: kiểm thử MCP Server</a>
+<a href="/articles/chong-trung-va-idempotency-workflow">Chống chạy trùng: idempotency cho workflow</a>
+</nav></section>
+</main>
+<footer><a class="brand" href="../"><span class="brand-mark">AI</span><span>AI <b>Thực Chiến</b></span></a><span>Học thật · Thử thật · Tối ưu từng bước</span><span>© 2026 AI Thực Chiến</span></footer>
+</body></html>
