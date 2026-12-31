@@ -186,6 +186,14 @@ if (catalog.tools.length === 49) {
   }
 }
 
+const ragas = catalog.tools.find(t => t.id === "ragas");
+assert.ok(ragas, "Ragas must remain in the AI Bank");
+assert.equal(ragas.status, "active", "Ragas must remain active");
+assert.equal(ragas.verification_status, "verified", "Ragas must remain source-verified");
+assert.match(ragas.license, /Apache-2\.0/, "Ragas license must be explicit");
+assert.match(ragas.free_tier_summary, /experiment-based/i, "Ragas v0.4 experiment architecture must be disclosed");
+assert.match(ragas.free_tier_summary, /LLM judge/i, "Ragas evaluator API cost caveat must be disclosed");
+
 const flowise = catalog.tools.find(t => t.id === "flowise");
 assert.equal(flowise?.status, "deprecated", "Flowise must remain marked deprecated after its official sunset");
 assert.equal(flowise?.pricing_model, "unknown", "Flowise pricing model must not be inferred after sunset");
