@@ -255,7 +255,7 @@ jobs:
                       continue
                   url = row[2][1]
                   if url and re.fullmatch(
-                      r"https://[a-f0-9]{8}-ai-thuc-chien-blog\\.manhdungub\\.workers\\.dev",
+                      r"https://[a-f0-9]{8}-ai-thuc-chien-blog\.manhdungub\.workers\.dev",
                       url
                   ):
                       print(url)
