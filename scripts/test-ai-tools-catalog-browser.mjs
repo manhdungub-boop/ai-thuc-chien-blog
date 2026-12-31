@@ -90,8 +90,10 @@ if (catalog.tools.length === 62) {
   assert.equal(langfuse.pricing_model, "freemium", "Langfuse Cloud and OSS must be distinguished");
   assert.match(langfuse.license, /MIT/i, "Langfuse OSS core must be recorded as MIT");
   assert.ok(langfuse.official_sources.includes("https://langfuse.com/resources/engineering/clarifications"), "Langfuse 2026 licensing clarification must be linked");
-  assert.match(langfuse.free_tier_summary, /50,000 units\/month/i, "Langfuse Cloud Hobby quota must be disclosed");
-  assert.match(langfuse.free_tier_summary, /does not host or execute the agent runtime/i, "Langfuse must not be misrepresented as an agent runtime");
+  assert.match(langfuse.free_tier_summary, /50\.000 units\/tháng/i, "Langfuse Cloud Hobby quota must be disclosed in Vietnamese");
+  assert.match(langfuse.free_tier_summary, /không host hoặc chạy agent runtime/i, "Langfuse must not be misrepresented as an agent runtime");
+  assert.match(langfuse.free_tier_summary, /máy chủ/i, "Langfuse summary must preserve Vietnamese infrastructure search terms");
+  assert.match(langfuse.free_tier_summary, /hạ tầng/i, "Langfuse summary must preserve Vietnamese infrastructure search terms");
 }
 if (catalog.tools.length === 62) {
   const adk = catalog.tools.find(t => t.id === "google-adk");
