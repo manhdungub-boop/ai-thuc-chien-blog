@@ -20,19 +20,23 @@
 <p><strong>Cập nhật:</strong> 31/12/2026 · <strong>Chủ đề:</strong> RAG, vector database và bảo mật đa tenant · <strong>Thời gian đọc:</strong> 12–15 phút</p>
 <figure class="article-diagram" data-article-diagram="rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu" role="group" aria-labelledby="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu" style="max-width:680px;margin:30px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:#0b1424">
 <svg viewBox="0 0 640 290" width="100%" height="auto" role="img" aria-labelledby="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu article-diagram-desc-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu" style="display:block;max-width:100%;height:auto">
-<title id="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Luồng RAG có kiểm soát tenant</title>
-<desc id="article-diagram-desc-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Xác thực danh tính, máy chủ tự xác định tenant và quyền, truy xuất vector với bộ lọc tenant bắt buộc, kiểm tra quyền từng tài liệu rồi mới đưa context cho mô hình.</desc>
-<text x="320" y="24" text-anchor="middle" fill="#73dfc2" font-size="15" font-weight="700" letter-spacing="2">TRUST BOUNDARY · RAG</text>
-<rect x="18" y="54" width="132" height="76" rx="12" fill="#14243b" stroke="#8ab4ff" stroke-width="2"/><text x="84" y="84" text-anchor="middle" fill="#eef4ff" font-size="13" font-weight="700">USER</text><text x="84" y="105" text-anchor="middle" fill="#aebbd0" font-size="11">authenticated</text>
-<path d="M150 92 H177" stroke="#73dfc2" stroke-width="2"/><path d="M170 85 L178 92 L170 99" fill="none" stroke="#73dfc2" stroke-width="2"/>
-<rect x="180" y="54" width="145" height="76" rx="12" fill="#14243b" stroke="#55d6b5" stroke-width="2"/><text x="252" y="84" text-anchor="middle" fill="#eef4ff" font-size="13" font-weight="700">AUTH + POLICY</text><text x="252" y="105" text-anchor="middle" fill="#aebbd0" font-size="11">server derives tenant</text>
-<path d="M325 92 H352" stroke="#73dfc2" stroke-width="2"/><path d="M345 85 L353 92 L345 99" fill="none" stroke="#73dfc2" stroke-width="2"/>
-<rect x="355" y="54" width="132" height="76" rx="12" fill="#14243b" stroke="#f0bd69" stroke-width="2"/><text x="421" y="84" text-anchor="middle" fill="#eef4ff" font-size="13" font-weight="700">VECTOR DB</text><text x="421" y="105" text-anchor="middle" fill="#aebbd0" font-size="11">tenant filter required</text>
-<path d="M487 92 H514" stroke="#73dfc2" stroke-width="2"/><path d="M507 85 L515 92 L507 99" fill="none" stroke="#73dfc2" stroke-width="2"/>
-<rect x="517" y="54" width="105" height="76" rx="12" fill="#14243b" stroke="#55d6b5" stroke-width="2"/><text x="569" y="84" text-anchor="middle" fill="#eef4ff" font-size="13" font-weight="700">ACL</text><text x="569" y="105" text-anchor="middle" fill="#aebbd0" font-size="11">doc-level check</text>
-<path d="M569 130 V184 H320 V207" stroke="#73dfc2" stroke-width="2" fill="none"/><path d="M313 199 L320 208 L327 199" stroke="#73dfc2" stroke-width="2" fill="none"/>
-<rect x="235" y="210" width="170" height="58" rx="12" fill="#18352f" stroke="#55d6b5" stroke-width="2"/><text x="320" y="235" text-anchor="middle" fill="#eef4ff" font-size="13" font-weight="700">SAFE CONTEXT → LLM</text><text x="320" y="252" text-anchor="middle" fill="#aebbd0" font-size="10">authorized chunks only</text>
-</svg><figcaption style="color:var(--muted);font-size:.9rem;text-align:center;margin-top:10px">Tenant filter phải được tạo từ danh tính đã xác thực ở backend; không tin tenant_id do client tự gửi.</figcaption></figure>
+<title id="article-diagram-title-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Ba lớp kiểm soát RAG đa tenant</title>
+<desc id="article-diagram-desc-rag-phan-quyen-theo-tenant-ngan-truy-xuat-cheo-du-lieu">Ba bước gồm xác thực danh tính và xác định tenant ở backend, truy xuất vector với tenant filter bắt buộc, sau đó kiểm tra ACL từng tài liệu trước khi đưa context vào mô hình.</desc>
+<text x="320" y="25" text-anchor="middle" fill="#73dfc2" font-size="15" font-weight="700" letter-spacing="2">RAG TENANT ISOLATION</text>
+<rect x="24" y="68" width="176" height="130" rx="14" fill="#14243b" stroke="#8ab4ff" stroke-width="2"/>
+<circle cx="112" cy="104" r="16" fill="#24476a" stroke="#8ab4ff" stroke-width="2"/>
+<text x="112" y="145" text-anchor="middle" fill="#eef4ff" font-size="14" font-weight="700">IDENTITY</text><text x="112" y="167" text-anchor="middle" fill="#aebbd0" font-size="11">Backend xác thực</text><text x="112" y="183" text-anchor="middle" fill="#aebbd0" font-size="11">và suy ra tenant</text>
+<path d="M200 133 H230 M222 125 L230 133 L222 141" stroke="#73dfc2" stroke-width="2" fill="none"/>
+<rect x="232" y="68" width="176" height="130" rx="14" fill="#14243b" stroke="#55d6b5" stroke-width="2"/>
+<circle cx="320" cy="104" r="16" fill="#1d594b" stroke="#55d6b5" stroke-width="2"/>
+<text x="320" y="145" text-anchor="middle" fill="#eef4ff" font-size="14" font-weight="700">RETRIEVAL</text><text x="320" y="167" text-anchor="middle" fill="#aebbd0" font-size="11">Tenant filter bắt buộc</text><text x="320" y="183" text-anchor="middle" fill="#aebbd0" font-size="11">trước top-K</text>
+<path d="M408 133 H438 M430 125 L438 133 L430 141" stroke="#73dfc2" stroke-width="2" fill="none"/>
+<rect x="440" y="68" width="176" height="130" rx="14" fill="#14243b" stroke="#f0bd69" stroke-width="2"/>
+<circle cx="528" cy="104" r="16" fill="#6b4b20" stroke="#f0bd69" stroke-width="2"/>
+<text x="528" y="145" text-anchor="middle" fill="#eef4ff" font-size="14" font-weight="700">DOCUMENT ACL</text><text x="528" y="167" text-anchor="middle" fill="#aebbd0" font-size="11">Kiểm tra từng tài liệu</text><text x="528" y="183" text-anchor="middle" fill="#aebbd0" font-size="11">trước khi dùng context</text>
+<path d="M528 198 V226 H320 V242" stroke="#73dfc2" stroke-width="2" fill="none"/><path d="M312 234 L320 243 L328 234" stroke="#73dfc2" stroke-width="2" fill="none"/>
+<text x="320" y="266" text-anchor="middle" fill="#73dfc2" font-size="13" font-weight="700">AUTHORIZED CHUNKS → LLM</text>
+</svg><figcaption style="color:var(--muted);font-size:.9rem;text-align:center;margin-top:10px">Không tin tenant_id do client tự gửi; chỉ dùng tenant và ACL đã được backend xác minh.</figcaption></figure>
 <h2>1. Tách xác thực, tenant và quyền truy cập</h2>
 <p>Ba khái niệm này không đồng nghĩa:</p>
 <ul><li><strong>Authentication:</strong> ai đang gọi? Ví dụ user ID lấy từ session/token đã được backend xác minh.</li><li><strong>Tenant resolution:</strong> người đó đang thao tác trong tổ chức/workspace nào? Xác định từ membership đã được kiểm tra ở máy chủ.</li><li><strong>Authorization:</strong> user có quyền đọc tài liệu cụ thể này không? Kiểm tra role, project, classification, trạng thái chia sẻ và chính sách tài liệu.</li></ul>
