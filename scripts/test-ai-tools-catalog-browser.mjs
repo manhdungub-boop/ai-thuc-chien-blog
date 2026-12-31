@@ -92,6 +92,13 @@ if (catalog.tools.length === 60) {
   assert.match(tool.license, /MIT/i, "Temporal OSS license must be recorded as MIT");
   assert.ok(tool.official_sources.includes("https://temporal.io/pricing"), "Temporal pricing source must be official");
   assert.ok(tool.free_tier_summary.includes("không đồng nghĩa 24/7 miễn phí"), "Temporal entry must disclose infrastructure costs");
+  const inspector = catalog.tools.find(t => t.id === "mcp-inspector");
+  assert.ok(inspector, "mcp-inspector must exist in the 60-record catalog");
+  assert.equal(inspector.status, "active", "mcp-inspector must be active");
+  assert.equal(inspector.verification_status, "verified", "mcp-inspector must be source-verified");
+  assert.match(inspector.description, /2\.21\.0/, "MCP Inspector release must be current");
+  assert.ok(inspector.official_sources.includes("https://modelcontextprotocol.org/docs/2026-07-28/tools/inspector/security"), "MCP Inspector security source must be official");
+  assert.ok(inspector.free_tier_summary.includes("secrets.json"), "MCP Inspector entry must disclose headless secret-storage risk");
 }
 if (catalog.tools.length === 56) {
   for (const id of ["amazon-bedrock", "amazon-bedrock-agentcore"]) {

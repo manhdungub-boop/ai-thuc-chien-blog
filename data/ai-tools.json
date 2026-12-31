@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-31T17:55:00+07:00",
+  "generated_at": "2026-12-31T18:30:00+07:00",
   "catalog_policy": {
     "default_locale": "vi",
     "currency": "USD",
@@ -2157,12 +2157,14 @@
         "self_hosted",
         "ci_cd"
       ],
-      "description": "Công cụ tham chiếu để kiểm tra và gỡ lỗi MCP Server; cung cấp Web UI, CLI và TUI để khám phá tools, schema, gọi thử công cụ và tích hợp smoke test vào CI.",
-      "free_tier_summary": "MCP Inspector là phần mềm mã nguồn mở, có thể chạy local qua npx và không thu phí license. Cần Node.js theo phiên bản yêu cầu của release đang dùng; việc gọi model/provider, máy chủ MCP bên ngoài hoặc hạ tầng tích hợp có thể phát sinh chi phí riêng. Inspector không phải dịch vụ hosting, không chứng nhận server an toàn và không tự thay thế OAuth, policy enforcement hay quyền tối thiểu. Dùng sandbox, dữ liệu giả và credential thử nghiệm.",
+      "description": "MCP Inspector 2.21.0 là công cụ tham chiếu để kiểm tra và gỡ lỗi MCP Server qua Web UI, CLI và TUI; khám phá tools/schema, resources, prompts, kiểm tra transport và tích hợp smoke test vào CI.",
+      "free_tier_summary": "Phần mềm mã nguồn mở, chạy local qua npx và không thu phí license. Release 2.21.0 (26/12/2026) gồm các sửa lỗi bảo mật; yêu cầu Node.js 22.23.4+, 24.22.1+ hoặc 26.12.1+ theo tài liệu hiện hành. Việc gọi model/provider, server từ xa và hạ tầng tích hợp có thể phát sinh chi phí riêng. Inspector có thể spawn process và giữ credential; không phơi cổng ra mạng không tin cậy. Trên môi trường headless không có OS keychain, secrets.json có thể ở dạng plaintext nếu không cấu hình khóa. Chỉ dùng sandbox, dữ liệu giả, credential thử nghiệm và tài khoản ít quyền.",
       "official_sources": [
         "https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector",
-        "https://github.com/modelcontextprotocol/inspector",
-        "https://github.com/modelcontextprotocol/inspector/blob/main/LICENSE"
+        "https://modelcontextprotocol.org/docs/2026-07-28/tools/inspector/security",
+        "https://github.com/modelcontextprotocol/inspector/releases",
+        "https://github.com/modelcontextprotocol/inspector/blob/main/LICENSE",
+        "https://modelcontextprotocol.io/docs/2026-07-28/tools/debugging"
       ],
       "last_verified": "2026-12-31",
       "verification_status": "verified",
